@@ -136,9 +136,80 @@ Validation on 28 November 2026:
 
 Reference: https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html
 
+## 4. Authorization, administrator MFA and gate credentials — implemented on security/authorization-gates
+
+[Authorization inventory](AUTHORIZATION.md) lists all 43 registered routes and their authority/scope. Tests
+enumerate the route source, reject unclassified additions and exercise anonymous and unrelated-role access.
+Object-scope cases cover cross-hostel guard operations, another student's inbox IDs, forged role/hostel
+fields and SQL-like identifiers. Eligible accounts must still match the server allowlist; students need an
+active record/current assignment. New logins and existing sessions enforce the same eligibility.
+
+The remaining signed-in write groups now revalidate sessions in their write transaction. Guard student
+writes lock/recheck current allocation. Gate writes lock/recheck the kiosk key/epoch, student assignment
+and live PIN inside the transaction. PIN revocation uses the same student serialization; a request that
+was paused after initial authorization cannot commit after revocation/transfer is applied through these
+controls. Guard cancellation follows the same student-before-enrolment lock order as activation. Database
+operators changing state directly must still follow the documented locking protocol; arbitrary concurrent
+SQL outside the application is not made safe by an HTTP pre-handler.
+
+Administrator MFA is mandatory in every environment, with no application test/dev bypass. Password login
+alone permits only restricted authentication/setup flows. Initial enrolment requires password and email
+proof within fifteen minutes. Pending setup is encrypted, session-bound and expires after ten minutes.
+The UI supports manual setup-key entry in a standard authenticator app. It does not use an external QR
+image service. Production bootstrap still needs the real email provider; the demo mailbox remains blocked.
+
+OTPAuth 9.6.0 implements standard six-digit SHA1 TOTP, a thirty-second period and a ±one-period drift
+window. An account lock plus persisted last_counter prevents code replay, including across app instances.
+Password step-up and factor attempts have separate persistent eight-attempt/ten-minute account quotas,
+enrolment has five/ten minutes, and MFA requests share a 100/ten-minute source-IP ceiling. Failures commit
+their counters. Privileged admin writes require both password and MFA proof within fifteen minutes.
+
+Authenticator secrets are AES-256-GCM encrypted with randomized twelve-byte nonces and account-bound AAD.
+The key is HKDF-SHA256 derived from APP_SECRET with a dedicated purpose. This protects secrets in a database
+copy without the master key; losing/stealing the master key remains critical. Secret management/rotation
+and encrypted off-device backup are later steps. Pending ciphertext is cleared on expiry by the existing
+auth retention sweep. There is no plaintext-secret readback endpoint.
+
+Ten random 128-bit recovery codes are displayed once after confirmation. Only purpose/account-bound HMACs
+are stored; each code is consumed atomically. Email/password recovery alone does not disable or replace an
+existing factor. Replacement requires fresh password and existing-factor/recovery proof, revokes other
+sessions and invalidates older recovery codes/OTPs. Losing the authenticator and every recovery code can
+lock out the administrator. No email-only support backdoor has been added; a documented, independently
+verified break-glass/restore process remains step 6. A token refresh after verification does not extend its
+absolute session lifetime. TOTP is not phishing-resistant; passkeys/security keys remain a future option.
+
+Administrator Hostels controls rotate or revoke a gate key with a required reason and fresh password/MFA.
+Keys are random bearer credentials, stored only as HMACs; raw replacement keys are returned once with
+no-store and remain only in the current UI until hidden/navigation. Audit records contain reason, gate ID
+and epoch, never the key. Rotation/revocation increments the epoch and invalidates old signed grants even
+if uploaded with a replacement key. Seed-tool rotations also increment the epoch. A revoked gate can be
+re-enabled only by issuing another key. The gate UI can pair again while preserving its IndexedDB outbox;
+old-epoch queued records need staff review and are not silently discarded. Migration 007 also rejects
+previously issued unversioned grants; resolve queued demo records before migrating a running gate.
+
+Gate keys remain in localStorage and can be copied from a compromised browser until revoked. The design
+does not establish hardware attestation or offline PIN identification. PIN is still a shareable demo
+credential. Browser/CSP hardening, persistent gate/login throttling and hosted configuration remain step 5.
+
+Validation on 28 November 2026:
+- Seventeen new tests pass, including independent RFC 6238 vectors, encryption tampering/account binding,
+  real MFA enrolment/recovery/replay, the complete route-role matrix, IDOR/hostel boundaries and key/PIN
+  revocation races. Existing suites use explicit fictional MFA fixture setup only when testing other areas.
+- Full suite: 81 passed locally; TypeScript/Vite, repository hygiene and real HTTP/SSE/restart smoke passed.
+- Disposable browser fixture: password login shows an MFA challenge, a valid authenticator unlocks admin,
+  and MFA replacement/gate-credential controls render; no console errors observed. API tests exercise actual
+  enrolment and rotation. No real account/factor was changed or new physical-device result claimed.
+- CI runs authentication and authorization suites with pooled PostgreSQL 17; see the PR result. Locked
+  dependency installation reported zero known vulnerabilities at this check, not a permanent guarantee.
+
+References:
+- https://github.com/hectorm/otpauth
+- https://www.rfc-editor.org/rfc/rfc6238
+- https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html
+- https://cheatsheetseries.owasp.org/cheatsheets/Multifactor_Authentication_Cheat_Sheet.html
+
 ## Remaining, one step at a time
 
-4. Authorization and gate credentials: complete endpoint scope audit, administration MFA, gate-key rotation.
 5. Production, proxy/database and browser controls: trusted forwarding, CSRF/CSP, TLS and least privilege.
 6. Recovery, monitoring and the complete explicit abuse-test suite; independent review before official data.
 

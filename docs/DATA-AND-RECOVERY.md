@@ -12,6 +12,11 @@ these records; the account is not recreated because the hostel or year changes. 
 - Persistent local database: `.local/pgdata` (embedded PGlite), owned by one process at a time.
 - Server HMAC secret: `.local/dev-secret`; kiosk pairing keys: `.local/kiosk-keys.json`.
   Back up the secret with the database or the HMAC-backed credentials cannot be verified after restore.
+- Administrator factor secrets: encrypted in `admin_mfa`; decryption also requires APP_SECRET. Recovery
+  codes are shown once to the administrator and stored only as keyed hashes. Keep saved recovery codes
+  private and separate from the authenticator. A database-only restore without the master key cannot
+  recover these factors. Live gate rotations return a replacement key once; older local key files may
+  be stale after rotation. The database stores the current key hash/epoch, not a retrievable raw key.
 - Gate's unsynced events: that gate browser's IndexedDB `hostelmate-gate-outbox`; pairing key is in that
   browser's localStorage. Raw PINs/passwords are never saved to the gate outbox.
 - Auth email/OTP-step checkpoint: that browser tab's sessionStorage; actual verified stage: server database.

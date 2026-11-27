@@ -49,6 +49,7 @@ transfer; cancelling on that event broke iPhone swipes. Text-editing controls ke
 | `crypto.ts` | Password hashes, HMACs, random codes and single-instance rate limiter |
 | `otpSecurity.ts` | Persistent OTP quotas, per-email database serialization and code retention |
 | `sessionSecurity.ts` | Role/idle bounds, session validation, account locks and valid duty lookup |
+| `mfa.ts` | Standard TOTP verification, encrypted factor secrets and random recovery credentials |
 | `seed.ts`, `cli.ts` | Idempotent fictional roster and migration/seed commands |
 | `email.ts` | Development outbox adapter; no real provider yet |
 | `bus.ts` | Single-process live-update signals; clients refetch scoped endpoints |
@@ -72,6 +73,8 @@ as features grow instead of duplicating permission logic in a second API.
   outpass branch; 005 is additive and works before or after 004 is merged.
 - `006_session_security.sql`: account/OTP revocation epochs, live-session account index and shorter existing
   staff lifetimes. In-flight authentication checks the epoch; guard writes serialize with takeover.
+- `007_authorization_gates.sql`: session password/email/MFA proofs, encrypted admin factors/recovery hashes,
+  and gate credential epochs/revocation. Unversioned pre-migration grants are rejected after upgrade.
 
 A stable student UUID joins history. New migrations must be additive and ordered; hostel/year changes must
 not rewrite old gate events. A missing scan is not proof of absence. Record occurrence and server receipt

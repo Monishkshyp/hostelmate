@@ -20,6 +20,10 @@
 - Offline gate queuing supports an action selected shortly after online identification, with automatic syncing.
   Full disconnected identification needs a validated local hardware/cache design later.
 - Keep secrets, official records and future biometric data outside source control.
+- Administration requires an authenticator after password proof in every environment. Email alone cannot
+  replace an enrolled factor. Recovery codes are shown once, hashed in storage and single-use.
+- Gate credentials can be rotated/revoked only by a recently password/MFA-verified administrator. Versioned
+  grants and transaction-time PIN/allocation checks prevent use after revocation; old queued records need review.
 - Security hardening proceeds one reviewed step at a time. OTP resends/verification use database locks
   and persistent quotas; the production server must refuse the development mailbox. Real recovery email
   delivery remains required before public hosting. See SECURITY-PROGRESS.md for limits and remaining work.

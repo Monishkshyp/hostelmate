@@ -20,6 +20,7 @@ export const clearDemoOtp = (q:Q,email:string) => q.query("DELETE FROM dev_outbo
 /** Retention uses wall-clock DB time; expired hashes/counters are retained at most a day plus one sweep. */
 export async function cleanupOtpState(q:Q,ttlMs:number):Promise<void> {
  await q.query("DELETE FROM dev_outbox WHERE subject='Your verification code' AND created_at<=clock_timestamp()-($1||' milliseconds')::interval",[String(ttlMs)]);
+ await q.query("UPDATE admin_mfa SET pending_cipher=NULL,pending_session=NULL,pending_expires_at=NULL WHERE pending_expires_at<=clock_timestamp()");
  await q.query("DELETE FROM auth_rate_limits WHERE expires_at<clock_timestamp()-interval '1 day'");
  await q.query("DELETE FROM email_otps WHERE expires_at<clock_timestamp()-interval '1 day'");
 }

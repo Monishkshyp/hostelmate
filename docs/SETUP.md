@@ -13,6 +13,13 @@ OTP email is currently a private local demo mailbox. Production intentionally re
 until a real mail delivery adapter is implemented; do not expose the demo mailbox to work around this.
 OTP limits/retention and the remaining security steps are documented in [security progress](SECURITY-PROGRESS.md).
 
+Administration now requires authenticator setup after initial email/password verification. In an
+authenticator app, choose manual setup-key entry with time-based six-digit codes and a 30-second period.
+Save the ten recovery codes privately when shown; they cannot be read back. Existing demo password-only
+accounts must verify their email and password before first enrolment. This does not enable MFA on a real
+external account or send real mail. See [authorization](AUTHORIZATION.md) for route scope and key rotation.
+Migration 007 invalidates older unversioned gate grants; resolve unsynced demo records before upgrading.
+
 ## Fresh clone
 
 ```sh

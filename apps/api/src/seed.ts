@@ -31,7 +31,7 @@ export async function seedDemo(db: Db, secret: string, opts: { rotateKiosks?: bo
       const key = 'kiosk_' + randomToken();
       await q.query(
         `INSERT INTO kiosks(id,hostel_id,name,key_hash) VALUES ($1,$2,$3,$4)
-         ON CONFLICT (id) DO UPDATE SET key_hash=EXCLUDED.key_hash`, [k.id, k.hostel, k.name, hmac(secret, 'kiosk', key)]);
+         ON CONFLICT (id) DO UPDATE SET key_hash=EXCLUDED.key_hash,key_epoch=kiosks.key_epoch+1,disabled=false`, [k.id, k.hostel, k.name, hmac(secret, 'kiosk', key)]);
       kioskKeys[k.id] = key;
     }
   });
