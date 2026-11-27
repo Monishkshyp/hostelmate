@@ -60,3 +60,6 @@ Use a device/network test or separate server controls; do not clear browser stor
 checkpoint recovery, enrolment, gate queue/reload/reconnect, student/security updates, mess-to-student notices,
 partial navigation drag, responsive layout, profile, admin demo time and persistent snooze.
 Demo clock affects daily rules only; authentication expiry and signed gate permits always use real time.
+
+A separate real-network check is available with `node scripts/http-smoke.mjs`. It uses disposable data
+on loopback port 3111, never the active demo database, and checks SSE and graceful restart persistence.

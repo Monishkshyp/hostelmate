@@ -1,0 +1,14 @@
+# Hostel Mate project guidance
+
+- This folder is the canonical local app. `docs/STATUS.md` distinguishes working functionality from remaining work.
+- Preserve the approved design references in `design/previews/`. Keep the dark/list direction and original font
+  scale; avoid replacing the accepted phone layout or forcing a viewport taller than the drawable screen.
+- Keep real college contacts, secrets, runtime databases, pairing keys and biometric data outside Git/source archives.
+  Checked-in demo identities use example.com only.
+- Run `node scripts/project.mjs test` for behavioural changes and `node scripts/project.mjs build` for source changes.
+  `node scripts/http-smoke.mjs` verifies real HTTP/SSE and restart behaviour using disposable data on port 3111.
+- Only one process may own a local PGlite directory. Stop the local server before seeding or backing up.
+- Missing verification must never be described as proof of absence. An evening return must not invent a morning
+  departure. Browser-only UI checks do not establish physical-device compatibility or production security.
+- Keep external hosting, real email/push, official roster sync and hardware status explicit. Do not publish or
+  provision a new service merely to perform local development.

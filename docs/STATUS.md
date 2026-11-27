@@ -50,6 +50,8 @@ send queue and announcement correction workflow are still pending.
   holiday rules, notices, parcel and mess deduplication, new enrolment, delayed upload, replay protection,
   stopped-database backup restoration, single-process locking and abrupt-process-exit persistence.
 - API and React TypeScript checks pass; Vite production bundle builds.
+- Separate real HTTP smoke test passes: current guard-issued enrolment, gate actions, live SSE, retry
+  deduplication and authenticated sessions/data retained across graceful server restart, using disposable data.
 - Browser: OTP signup, password checkpoint after reload, student and security screens, guard-issued setup,
   PIN activation, gate recording during a stopped-server outage, queue survival after reload, automatic
   reconnect upload and both dashboards updating. Mess announcement reached the student inbox.
