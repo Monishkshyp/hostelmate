@@ -16,7 +16,7 @@ The original Downloads source and earlier phone previews are preserved outside t
   large viewport height and no translucent iOS status-bar workaround. Manifest and public-shell service worker.
 - Server allowlist, OTP expiry/attempt limits, Argon2id password hashes with legacy scrypt upgrade, session cookies, role and hostel scope.
 - Signup email/OTP checkpoint in session storage; verified account state resumes on the server. Passwords/OTP values are not checkpointed.
-- Guard Start duty; previous phone loses write/approval access. Identity-checked guard-issued five-minute
+- Guard Start duty; previous phone loses read and write access. Identity-checked guard-issued five-minute
   setup code, gate code redemption, emailed demo PIN, activation at the gate, replacement/revocation.
 - PIN identification, single-action signed identification, explicit repeat confirmation, immutable gate events,
   occurrence and receipt times, idempotent client IDs and same-identification replay rejection.
@@ -50,7 +50,7 @@ send queue and announcement correction workflow are still pending.
 
 ## Verified
 
-- 44 automated tests pass: the original auth/gate tests plus password/OTP hardening, deadlines, snooze, scope, leave/declarations,
+- 64 automated tests pass: the original auth/gate tests plus password/OTP/session hardening, deadlines, snooze, scope, leave/declarations,
   holiday rules, notices, parcel and mess deduplication, new enrolment, delayed upload, replay protection,
   stopped-database backup restoration, single-process locking and abrupt-process-exit persistence.
 - API and React TypeScript checks pass; Vite production bundle builds.
@@ -111,3 +111,18 @@ The complete suite has 44 passing tests; build, repository hygiene and real HTTP
 CI includes a separate pooled PostgreSQL run and lock-wait regression; see the PR for its result.
 Production refuses the development mailer; a real delivery adapter/queue is still required before hosting.
 This step is stacked on the unmerged password PR. Sessions/guard handover are next and are not changed here.
+
+## Session and guard handover hardening — 28 November 2026
+
+Role-specific absolute and idle expiry now apply to new and legacy sessions. Background polling/SSE do not
+keep a session active. Start duty requires a recent sign-in on a new phone, rotates its token and fully
+revokes previous hostel guard sessions. Protected guard writes recheck after locks, so stale requests
+cannot commit after takeover. Administrator Settings includes audited sign-out-everywhere with a reason.
+Password replacement and logout clear stale duty; session epochs prevent older OTPs and racing logins
+from bypassing revocation. Browser sessions return to sign-in after expiry/revocation.
+
+Twenty new tests pass locally (18 API, two browser-activity logic tests); full suite 64, build, repository
+hygiene and HTTP/restart smoke pass. Disposable browser checks verified admin self-revocation, return to
+sign-in and guard token rotation/reload; no new physical iPhone compatibility result is claimed. CI also
+runs pooled PostgreSQL regressions. See SECURITY-PROGRESS.md for exact limits and remaining shared-password
+limitations. This PR is stacked on OTP PR #9; none of these security PRs has been merged or deployed here.

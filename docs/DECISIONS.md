@@ -8,6 +8,9 @@
 - Demo gate PIN replaces fingerprint hardware. A Mac Touch ID reader is not a multi-student biometric database.
 - Guard checks identity and issues the setup code; the student then completes activation at the gate.
 - A shared hostel security account plus Start duty selects the active phone; no individual guard identity is claimed.
+- Taking duty on a recently signed-in phone signs out all other guard sessions for that hostel. The active
+  phone can retry Start duty without extending its session. Role/idle limits and audited administrator
+  revocation are enforced by the server; foreground interaction, rather than polling, records activity.
 - Daily verification is separate from outpasses, formal paper-approved leave and food collection.
 - Missing verification never establishes physical absence. A later return closes follow-up while preserving
   the missing morning departure in historical data.

@@ -81,5 +81,5 @@ test('delayed upload keeps capture time and is accepted once after the short ide
 });
 
 test('cross-origin mutations denied and old duty phone cannot write',async()=>{
- assert.equal((await guard.post('/api/security/start-duty',{}, {origin:'https://evil.example'})).status,403);const second=new Client();await second.post('/api/auth/login',{email:'anna.security@example.com',password:PW});await second.post('/api/security/start-duty');assert.equal((await guard.post(`/api/security/students/${alex}/followup`,{note:'Old phone'})).body.error,'not_on_duty');
+ assert.equal((await guard.post('/api/security/start-duty',{}, {origin:'https://evil.example'})).status,403);const second=new Client();await second.post('/api/auth/login',{email:'anna.security@example.com',password:PW});await second.post('/api/security/start-duty');assert.equal((await guard.post(`/api/security/students/${alex}/followup`,{note:'Old phone'})).status,401);
 });
