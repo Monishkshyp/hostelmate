@@ -12,8 +12,12 @@
 - Missing verification never establishes physical absence. A later return closes follow-up while preserving
   the missing morning departure in historical data.
 - College-day calendar controls morning checks. Evening verification remains daily except recorded approved leave;
-  active outpass exemptions will be implemented with the outpass module.
+  departed outpasses use their own planned-return follow-up instead of ordinary evening follow-up.
 - Notifications are currently in-app; real email, Google and OS push require later provider setup.
 - Offline gate queuing supports an action selected shortly after online identification, with automatic syncing.
   Full disconnected identification needs a validated local hardware/cache design later.
 - Keep secrets, official records and future biometric data outside source control.
+
+- Demo outpasses use one gate PIN action to verify and record departure; no institution approval is inferred
+  from creation. Trips use the planned same-day window, departure by 7:30 PM and planned return by 9 PM.
+  Late returns, including next-day arrivals, are recorded and flagged. See [outpass contract](OUTPASSES.md).

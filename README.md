@@ -6,7 +6,7 @@ A college-hostel web app for students, security, mess staff and administration. 
 register entries with a verified digital record and keeps hostel updates in one place.
 
 **Current stage:** working local demo with fictional data. Daily verification, gate PIN setup, reminders and
-snooze, mess announcements and parcel notices are implemented. Outpasses, complaints, official college
+snooze, mess announcements, parcel notices and demo outpasses are implemented. Complaints, official college
 sync, real email/push, hardware and cloud deployment are still pending. See [current status](docs/STATUS.md).
 
 ## Start here

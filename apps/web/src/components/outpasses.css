@@ -1,0 +1,9 @@
+.outpass-times{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+.outpass-form input,.outpass-form textarea{min-width:0;max-width:100%}
+.outpass-card{margin-top:18px;overflow-wrap:anywhere}
+.outpass-card h2{min-width:0}
+.outpass-card>.row{gap:12px;align-items:flex-start}
+.outpass-card .badge{flex-shrink:0}
+.outpass-warning{margin-top:14px;color:#f2b4b4;font-size:13px}
+.outpass-details summary{cursor:pointer;color:var(--muted,#aaa)}
+.outpass-card a{color:inherit;text-decoration:underline}

@@ -31,6 +31,9 @@ The original Downloads source and earlier phone previews are preserved outside t
   These are IN-APP notifications. Delivery while the app is closed via OS push is not implemented.
 - Mess Start breakfast/lunch/dinner, duplicate warning, retry deduplication, today/yesterday history,
   hostel-specific student notification recipients. A send is confirmed only after server acknowledgement.
+- Outpass creation/cancellation, gate-verified departure by 7:30 PM and return history. Returns after 9 PM
+  are recorded and flagged. Active outpasses get separate overdue follow-up and do not appear as ordinary
+  missing evening verifications. Guard recent activity contains outpass check-ins only.
 - Generic parcel-received student notice; no parcel photo or marketplace identification.
 - IndexedDB gate outbox written before transmission, automatic retry every 15 seconds, reconnect/resume retry,
   preserved IDs and captured times. A lost acknowledgement cannot create a duplicate action.
@@ -50,17 +53,22 @@ send queue and announcement correction workflow are still pending.
 
 ## Verified
 
-- 25 automated tests pass: the original auth/gate tests plus deadlines, snooze, scope, leave/declarations,
+- 36 automated tests pass: the original auth/gate tests plus deadlines, snooze, scope, leave/declarations,
   holiday rules, notices, parcel and mess deduplication, new enrolment, delayed upload, replay protection,
-  stopped-database backup restoration, single-process locking and abrupt-process-exit persistence.
+  stopped-database backup restoration, single-process locking and abrupt-process-exit persistence. New outpass
+  coverage includes validation/scope, concurrent scans, duplicate requests, cutoffs, late/next-day returns,
+  cancellation/expiry, delayed capture, chronology and three-to-four-migration upgrade.
 - API and React TypeScript checks pass; Vite production bundle builds.
 - Separate real HTTP smoke test passes: current guard-issued enrolment, gate actions, live SSE, retry
-  deduplication and authenticated sessions/data retained across graceful server restart, using disposable data.
+  deduplication, outpass departure/return and authenticated sessions/data retained across graceful server restart,
+  using disposable data.
 - Browser: OTP signup, password checkpoint after reload, student and security screens, guard-issued setup,
   PIN activation, gate recording during a stopped-server outage, queue survival after reload, automatic
   reconnect upload and both dashboards updating. Mess announcement reached the student inbox.
 - Browser: forgiving partial tab drag; 300px and 390px effective viewports without horizontal overflow;
   original font sizing and dock position; admin access, corrected demo clock, persisted snooze and profile.
+- Browser: outpass form draft recovery, native time-field submission, gate departure/return, live student
+  updates and guard history. Effective 300px/390px layouts had no horizontal overflow and retained 14px base.
 - The project owner confirmed the corrected React finger-swipe behaviour on a physical iPhone. Broader
   Android/physical-device coverage is still pending; browser emulation does not establish that.
 
@@ -68,14 +76,14 @@ send queue and announcement correction workflow are still pending.
   check, all tests, production build, HTTP/restart smoke, seed and demo account creation.
 - Repository includes setup/architecture/contribution guides, issue and PR templates, and a pinned CI workflow.
 - Private source remote: https://github.com/Monishkshyp/hostelmate. First GitHub-hosted Ubuntu CI run passed
-  locked installation, repository hygiene, 25 tests, TypeScript/build and HTTP/restart smoke.
+  locked installation, repository hygiene, the then-current 25 tests, TypeScript/build and HTTP/restart smoke.
   Evidence: https://github.com/Monishkshyp/hostelmate/actions/runs/46040893586
 - Six unassigned issues capture the remaining feature/deployment/hardware work. No collaborator invitation
   has been sent; the owner will choose whom to invite. Branch protection is not configured.
 
 ## Remaining
 
-1. Outpass creation/approval/card verification/departure/return and 7:30 PM / 9 PM rules; food-collection logging.
+1. Physical card/fingerprint replacement for demo outpass PIN verification; food-collection logging.
 2. Complaints, service contacts and their guard actions.
 3. College source import/connection, hostel/year transfers, graduation and biometric provisioning/deletion.
 4. Real email, Google sign-in, OS push notifications, durable mess queue and announcement corrections.

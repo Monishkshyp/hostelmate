@@ -17,5 +17,5 @@ export function useLive<T>(url:string){
 }
 export const fmt=(iso:string)=>new Date(iso).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
 export const time=(iso:string)=>new Date(iso).toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata',hour:'numeric',minute:'2-digit'});
-export const actionLabel=(a:string)=>a==='OUT_COLLEGE'?'Left for college':a==='IN_HOSTEL'?'Hostel return verified':a;
+export const actionLabel=(a:string)=>a==='OUT_COLLEGE'?'Left for college':a==='IN_HOSTEL'?'Hostel return verified':a==='OUTPASS_DEPARTURE'?'Outpass departure verified':a==='OUTPASS_RETURN'?'Outpass check-in':a;
 export const requestId=()=>{const a=new Uint8Array(16);crypto.getRandomValues(a);return 'evt_'+Array.from(a,x=>x.toString(16).padStart(2,'0')).join('')};

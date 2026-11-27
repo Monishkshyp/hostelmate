@@ -2,9 +2,9 @@
   "date": "2026-11-27",
   "automated": {
     "command": "node scripts/project.mjs test",
-    "passed": 25,
+    "passed": 36,
     "failed": 0,
-    "scope": "API integration, frontend gesture regressions, local persistence, closed-database backup restoration, single-owner locking and abrupt-process exit",
+    "scope": "API integration, frontend gesture regressions, local persistence, closed-database backup restoration, single-owner locking and abrupt-process exit; outpass scope, validation, state/concurrency, deadlines, late returns, queued chronology and additive migration upgrade",
     "hosted_postgresql": "Not tested"
   },
   "build": "API TypeScript, web TypeScript and Vite production bundle passed",
@@ -29,7 +29,7 @@
   "http_smoke": {
     "command": "node scripts/http-smoke.mjs",
     "status": "Passed",
-    "scope": "Disposable on-disk database, actual HTTP/SSE, guard-issued setup, gate events, deduplication, session/data persistence after graceful restart"
+    "scope": "Disposable on-disk database, actual HTTP/SSE, guard-issued setup, gate events, deduplication, session/data persistence after graceful restart; outpass departure/return persists across restart"
   },
   "touch_capture_fix": {
     "cause": "Child lostpointercapture bubbled during implicit-to-parent touch capture transfer and cancelled the gesture",
@@ -48,5 +48,12 @@
     "url": "https://github.com/Monishkshyp/hostelmate/actions/runs/46040893586",
     "runner": "GitHub-hosted Ubuntu, Node 24",
     "scope": "Locked install, repository hygiene, 25 tests, TypeScript and production bundle, HTTP/SSE/restart smoke"
-  }
+  },
+  "outpass_browser": [
+    "Native time form normalized and submitted with preserved non-sensitive draft",
+    "PIN gate departure and 8:50 PM return for a 9 PM pass",
+    "Live student status and scoped guard Outpass check-in/history",
+    "300px and 390px effective width without horizontal overflow; original typography retained"
+  ],
+  "outpass_physical_devices": "New form not yet physically verified on iPhone/Android"
 }
