@@ -47,6 +47,7 @@ transfer; cancelling on that event broke iPhone swipes. Text-editing controls ke
 | `daily.ts` | IST calendar, declarations, deadlines, follow-up derivation and in-app reminders |
 | `db.ts` | PostgreSQL/PGlite adapter, migrations and single-owner local DB lock |
 | `crypto.ts` | Password hashes, HMACs, random codes and single-instance rate limiter |
+| `otpSecurity.ts` | Persistent OTP quotas, per-email database serialization and code retention |
 | `seed.ts`, `cli.ts` | Idempotent fictional roster and migration/seed commands |
 | `email.ts` | Development outbox adapter; no real provider yet |
 | `bus.ts` | Single-process live-update signals; clients refetch scoped endpoints |
@@ -66,6 +67,8 @@ as features grow instead of duplicating permission logic in a second API.
 - `002_daily_loop.sql`: declarations, paper-approved leave, calendar, persisted notices/read/snooze,
   follow-up notes, demo clock and mess announcements.
 - `003_gate_replay.sql`: one accepted action per signed identification.
+- `005_otp_security.sql`: shared OTP quotas and per-email locks. Number 004 is reserved by the separate
+  outpass branch; 005 is additive and works before or after 004 is merged.
 
 A stable student UUID joins history. New migrations must be additive and ordered; hostel/year changes must
 not rewrite old gate events. A missing scan is not proof of absence. Record occurrence and server receipt

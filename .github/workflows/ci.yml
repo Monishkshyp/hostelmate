@@ -18,6 +18,20 @@ jobs:
     name: Repository, tests and build
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: hostelmate_test
+          POSTGRES_PASSWORD: ci-only-fictional-password
+          POSTGRES_DB: hostelmate_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U hostelmate_test -d hostelmate_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - name: Check out source
         uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
@@ -34,6 +48,12 @@ jobs:
         run: npm run check:repo
       - name: Run automated tests
         run: npm test
+      - name: Verify OTP security against pooled PostgreSQL
+        run: node --import tsx --test apps/api/test/otp.test.ts
+        env:
+          TEST_POSTGRES_URL: postgresql://127.0.0.1:5432/hostelmate_test
+          PGUSER: hostelmate_test
+          PGPASSWORD: ci-only-fictional-password
       - name: Type-check and build
         run: npm run build
       - name: Verify HTTP, live updates and restart persistence
