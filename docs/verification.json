@@ -2,7 +2,7 @@
   "date": "2026-11-27",
   "automated": {
     "command": "node scripts/project.mjs test",
-    "passed": 20,
+    "passed": 23,
     "failed": 0,
     "scope": "API integration, local persistence, closed-database backup restoration, single-owner locking and abrupt-process exit",
     "hosted_postgresql": "Not tested"
@@ -18,7 +18,10 @@
     "Partial navigation-bar drag selects next tab",
     "Effective 300px and 390px viewports: no horizontal overflow; 14px base and 34px headline",
     "Admin login, corrected IST demo-clock form and persisted student snooze",
-    "Calendar override and non-college-day status; restored real time afterwards"
+    "Calendar override and non-college-day status; restored real time afterwards",
+    "Swipes starting on notification cards and action buttons select adjacent pages without submitting their buttons",
+    "Tabs retain separate scroll positions; profile right-swipe returns to the retained base page",
+    "Continuous mounted-page track with original 14px base; physical touch hold/reverse still requires iPhone review"
   ],
   "physical_device": "New React version still requires physical iPhone and Android review",
   "security": "Scoped controls tested; not a complete independent security audit",

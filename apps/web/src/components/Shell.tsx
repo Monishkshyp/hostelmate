@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type PointerEvent as ReactPointerEvent } from 'react';
+import { boundedPosition, dockTarget, pageTarget } from './gesture';
 
 const paths:Record<string,ReactNode>={
  home:<><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M9 21v-8h6v8"/></>,
@@ -27,25 +28,171 @@ export function Row({icon='chevron',title,sub,onClick,children,notice=false}:{ic
 }
 export function Empty({title,copy}:{title:string;copy:string}){return <div className="empty"><Icon name="check"/><h2>{title}</h2><p className="mute">{copy}</p></div>}
 export function Badge({status}:{status:string}){const good=['returned','returned_late','verified','verified_late'].includes(status);return <span className={`badge ${good?'green':status==='not_verified'?'red':'grey'}`}>{({returned:'Returned',returned_late:'Returned late',verified:'Verified',verified_late:'Verified late',not_verified:'Return not verified',on_leave:'On leave',staying_back:'Staying back',not_required:'Not required'} as any)[status]??status}</span>}
-export function Shell({children,tab,tabs,onTab,profile,onProfile,title='Student',detail,onBack,unread=0}:{children:ReactNode;tab:string;tabs:string[];onTab:(t:string)=>void;profile:string;onProfile:()=>void;title?:string;detail?:string|null;onBack?:()=>void;unread?:number}){
- const [compact,setCompact]=useState(false),[drag,setDrag]=useState<number|null>(null);const main=useRef<HTMLElement>(null),nav=useRef<HTMLElement>(null),gesture=useRef<any>(null),navGesture=useRef<any>(null),blockClick=useRef(false),lastScroll=useRef(0);
- useEffect(()=>{const fit=()=>{const h=Math.min(window.innerHeight,window.visualViewport?.height??Infinity);const w=Math.min(window.innerWidth,window.visualViewport?.width??Infinity);document.documentElement.style.setProperty('--app-h',`${h}px`);document.documentElement.style.setProperty('--app-w',`${w}px`);};fit();window.addEventListener('resize',fit);window.addEventListener('pageshow',fit);window.visualViewport?.addEventListener('resize',fit);return()=>{window.removeEventListener('resize',fit);window.removeEventListener('pageshow',fit);window.visualViewport?.removeEventListener('resize',fit)}},[]);
- useEffect(()=>{main.current?.scrollTo(0,0);lastScroll.current=0;setCompact(false);},[tab,detail]);
- const moveTab=(next:string)=>{if(next!==tab)onTab(next)};
+type Gesture={id:number;kind:'pages'|'detail'|'dock';x:number;y:number;lastX:number;lastAt:number;velocity:number;axis:'pending'|'x'|'y';base:number;anchor:number;width:number;position:number};
+type ShellProps={children?:ReactNode;renderPage:(page:string)=>ReactNode;tab:string;tabs:string[];onTab:(t:string)=>void;profile:string;onProfile:()=>void;title?:string;detail?:string|null;onBack?:()=>void;unread?:number};
+
+export function Shell({children,renderPage,tab,tabs,onTab,profile,onProfile,title='Student',detail,onBack,unread=0}:ShellProps){
+ const [compact,setCompact]=useState(false);
+ const body=useRef<HTMLDivElement>(null),viewport=useRef<HTMLDivElement>(null),track=useRef<HTMLDivElement>(null),layer=useRef<HTMLDivElement>(null),nav=useRef<HTMLElement>(null);
+ const gesture=useRef<Gesture|null>(null),suppressClick=useRef(false),scrolls=useRef(new Map<string,number>());
+ const frame=useRef<number>(0),finishTimer=useRef<number>(0),pendingFinish=useRef<(()=>void)|null>(null),settlingElement=useRef<HTMLElement|null>(null),previousDetail=useRef<string|null>(null),painted=useRef(0);
+ const current=useRef({tab,tabs,detail,onTab,onBack});current.current={tab,tabs,detail,onTab,onBack};
+ const index=Math.max(0,tabs.indexOf(tab));
+ const width=()=>viewport.current?.clientWidth??body.current?.clientWidth??1;
+ const reduced=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const readX=(el:HTMLElement|null)=>{
+  if(!el)return 0;const transform=getComputedStyle(el).transform;
+  return transform==='none'?0:new DOMMatrixReadOnly(transform).m41;
+ };
+ const cancelFinish=()=>{clearTimeout(finishTimer.current);pendingFinish.current=null;settlingElement.current=null;};
+ const finish=()=>{cancelAnimationFrame(frame.current);const done=pendingFinish.current;cancelFinish();body.current?.removeAttribute('data-settling');done?.();};
+ const selection=(fraction:number,animate=false)=>{
+  const selected=nav.current?.querySelector<HTMLElement>('.dock-selection');if(!selected)return;
+  selected.style.transition=animate&&!reduced()?'transform 240ms cubic-bezier(.2,.75,.25,1)':'none';
+  selected.style.transform=`translateX(${fraction*100}%)`;
+ };
+ const paint=(x:number)=>{
+  painted.current=x;if(track.current)track.current.style.transform=`translate3d(${x}px,0,0)`;
+  selection(Math.max(0,Math.min(tabs.length-1,-x/width())));
+ };
+ const freeze=(el:HTMLElement|null)=>{
+  const x=readX(el);if(el){el.style.transition='none';el.style.transform=`translate3d(${x}px,0,0)`;}return x;
+ };
+ const settle=(el:HTMLElement|null,x:number,done?:()=>void)=>{
+  cancelAnimationFrame(frame.current);cancelFinish();
+  if(!el){done?.();return;}
+  const start=freeze(el);
+  if(reduced()||Math.abs(start-x)<.5){el.style.transform=`translate3d(${x}px,0,0)`;done?.();return;}
+  body.current?.setAttribute('data-settling','true');
+  // Start from the actual interrupted position, including a drag reversed during an earlier transition.
+  void el.offsetWidth;
+  el.style.transition='transform 240ms cubic-bezier(.2,.75,.25,1)';
+  el.style.transform=`translate3d(${x}px,0,0)`;
+  pendingFinish.current=done??(()=>{});settlingElement.current=el;finishTimer.current=window.setTimeout(finish,300);
+ };
+ const snapTo=(next:number)=>{
+  const x=-next*width();painted.current=x;settle(track.current,x);selection(next,true);
+ };
+ const chooseTab=(next:number)=>{
+  if(next<0||next>=tabs.length)return;
+  if(tabs[next]===current.current.tab)snapTo(next);
+  else current.current.onTab(tabs[next]);
+ };
+ const closeDetail=()=>settle(layer.current,width(),()=>current.current.onBack?.());
+
+ // Preserve the previously fixed iPhone drawable viewport and the accepted font scale.
+ useEffect(()=>{
+  const fit=()=>{
+   document.documentElement.style.setProperty('--app-h',`${Math.min(innerHeight,visualViewport?.height??Infinity)}px`);
+   document.documentElement.style.setProperty('--app-w',`${Math.min(innerWidth,visualViewport?.width??Infinity)}px`);
+  };
+  fit();window.addEventListener('resize',fit);window.addEventListener('pageshow',fit);visualViewport?.addEventListener('resize',fit);
+  return()=>{window.removeEventListener('resize',fit);window.removeEventListener('pageshow',fit);visualViewport?.removeEventListener('resize',fit)};
+ },[]);
+ useLayoutEffect(()=>{
+  setCompact(false);snapTo(index);
+  const focused=document.activeElement as HTMLElement|null;
+  if(focused?.closest('.pager-panel[inert]'))focused.blur();
+ },[tab]);
+ useLayoutEffect(()=>{
+  if(detail&&!previousDetail.current&&layer.current){
+   const el=layer.current;el.style.transition='none';el.style.transform=`translate3d(${width()}px,0,0)`;
+   settle(el,0);
+  }
+  previousDetail.current=detail??null;
+ },[detail]);
+ useEffect(()=>{
+  let lastWidth=width();
+  const observer=new ResizeObserver(()=>{
+   const w=width();if(Math.abs(w-lastWidth)<1)return;lastWidth=w;
+   gesture.current=null;cancelAnimationFrame(frame.current);cancelFinish();body.current?.removeAttribute('data-dragging');
+   if(track.current)track.current.style.transition='none';paint(-Math.max(0,current.current.tabs.indexOf(current.current.tab))*w);
+   if(layer.current){layer.current.style.transition='none';layer.current.style.transform='translate3d(0,0,0)';}
+  });
+  if(viewport.current)observer.observe(viewport.current);
+  return()=>{observer.disconnect();cancelAnimationFrame(frame.current);cancelFinish()};
+ },[]);
+
+ const start=(e:ReactPointerEvent<HTMLElement>,kind:Gesture['kind'])=>{
+  suppressClick.current=false;
+  if(!e.isPrimary||(e.pointerType==='mouse'&&e.button!==0)||gesture.current)return;
+  const target=e.target as HTMLElement;
+  // Buttons/cards participate. Only editing controls and deliberate inner horizontal controls opt out.
+  if(target.closest('input,textarea,select,[contenteditable="true"],[data-no-page-swipe]'))return;
+  if(kind!=='dock'&&target.closest('.dock'))return;
+  const selectedText=window.getSelection();
+  if(selectedText&&!selectedText.isCollapsed&&selectedText.containsNode(target,true))return;
+  const w=width(),base=readX(kind==='detail'?layer.current:track.current);
+  gesture.current={id:e.pointerId,kind,x:e.clientX,y:e.clientY,lastX:e.clientX,lastAt:performance.now(),velocity:0,axis:'pending',base,anchor:Math.max(0,Math.min(tabs.length-1,Math.round(-base/w))),width:w,position:base};
+ };
+ const move=(e:ReactPointerEvent<HTMLElement>)=>{
+  const g=gesture.current;if(!g||g.id!==e.pointerId)return;
+  const dx=e.clientX-g.x,dy=e.clientY-g.y;
+  if(g.axis==='pending'){
+   if(Math.max(Math.abs(dx),Math.abs(dy))<7)return;
+   if(Math.abs(dy)>Math.abs(dx)*1.1){g.axis='y';return;}
+   if(Math.abs(dx)<=Math.abs(dy)*1.1)return;
+   g.axis='x';cancelFinish();g.base=freeze(g.kind==='detail'?layer.current:track.current);
+   g.anchor=Math.max(0,Math.min(tabs.length-1,Math.round(-g.base/g.width)));
+   body.current?.setAttribute('data-dragging','true');suppressClick.current=true;
+   e.currentTarget.setPointerCapture(e.pointerId);
+  }
+  if(g.axis!=='x')return;
+  e.preventDefault();const now=performance.now(),dt=now-g.lastAt;
+  if(dt>0){const sample=(e.clientX-g.lastX)/dt;g.velocity=dt>100?sample:g.velocity*.25+sample*.75;}
+  g.lastX=e.clientX;g.lastAt=now;
+  if(g.kind==='detail')g.position=Math.max(0,Math.min(g.width,g.base+dx));
+  else if(g.kind==='dock'){
+   const rect=nav.current!.getBoundingClientRect(),cell=(rect.width-12)/tabs.length;
+   const fraction=Math.max(0,Math.min(tabs.length-1,(e.clientX-rect.left-6)/cell-.5));g.position=-fraction*g.width;
+  }else g.position=boundedPosition(g.base+dx,g.width,tabs.length);
+  cancelAnimationFrame(frame.current);
+  frame.current=requestAnimationFrame(()=>{
+   if(gesture.current!==g)return;
+   if(g.kind==='detail'){if(layer.current)layer.current.style.transform=`translate3d(${g.position}px,0,0)`;}
+   else paint(g.position);
+  });
+ };
+ const end=(e:ReactPointerEvent<HTMLElement>,cancelled=false)=>{
+  const g=gesture.current;if(!g||g.id!==e.pointerId)return;
+  gesture.current=null;cancelAnimationFrame(frame.current);body.current?.removeAttribute('data-dragging');
+  if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId);
+  if(g.axis!=='x')return;
+  const velocity=performance.now()-g.lastAt>90?0:g.velocity;
+  if(g.kind==='detail'){
+   if(layer.current)layer.current.style.transform=`translate3d(${g.position}px,0,0)`;
+   const complete=!cancelled&&pageTarget(1,g.position,g.width,velocity,2)===0;
+   if(complete)closeDetail();else settle(layer.current,0);
+  }else{
+   paint(g.position);
+   const target=cancelled?Math.max(0,tabs.indexOf(current.current.tab)):g.kind==='dock'?dockTarget(g.anchor,-g.position/g.width,tabs.length):pageTarget(g.anchor,g.position+g.anchor*g.width,g.width,velocity,tabs.length);
+   chooseTab(target);
+  }
+ };
+ const scroll=(name:string,el:HTMLElement)=>{
+  const y=el.scrollTop,previous=scrolls.current.get(name)??0;scrolls.current.set(name,y);
+  if(name!==tab||detail||gesture.current?.axis==='x')return;
+  if(y<24)setCompact(false);else if(Math.abs(y-previous)>5)setCompact(y>previous);
+ };
+
  return <div className="app-shell">
- <header className="brand-header"><span className="brand">hostelmate<span>.</span></span><button className="avatar" onClick={onProfile} aria-label={`Open ${title.toLowerCase()} profile`}>{profile}</button></header>
- <main ref={main} className="main-scroll" onScroll={e=>{const y=e.currentTarget.scrollTop,d=y-lastScroll.current;if(y<24)setCompact(false);else if(Math.abs(d)>5)setCompact(d>0);lastScroll.current=y;}}
- onTouchStart={e=>{if((e.target as HTMLElement).closest('input,textarea,select,button'))return;gesture.current={x:e.touches[0].clientX,y:e.touches[0].clientY};}}
- onTouchEnd={e=>{const g=gesture.current;gesture.current=null;if(!g)return;const dx=e.changedTouches[0].clientX-g.x,dy=e.changedTouches[0].clientY-g.y;if(Math.abs(dx)<70||Math.abs(dy)>Math.abs(dx)*.5)return;if(detail){if(dx>0)onBack?.();return;}const i=tabs.indexOf(tab)+(dx<0?1:-1);if(tabs[i])moveTab(tabs[i]);}}>
- {detail&&<button className="back" onClick={onBack}><Icon name="back"/><span>{detail}</span></button>}
- <div className="page" key={detail??tab}>{children}</div></main>
- {!detail&&<div className="dock-space"><nav ref={nav} className={`dock ${compact?'compact':''}`} aria-label={`${title} navigation`}
- onPointerDown={e=>{if(e.pointerType==='mouse'&&e.button!==0)return;navGesture.current={x:e.clientX,index:tabs.indexOf(tab),id:e.pointerId};blockClick.current=false;}}
- onPointerMove={e=>{const g=navGesture.current;if(!g)return;if(Math.abs(e.clientX-g.x)<8&&!blockClick.current)return;blockClick.current=true;nav.current?.setPointerCapture(e.pointerId);const r=nav.current!.getBoundingClientRect(),cell=(r.width-12)/tabs.length;const raw=(e.clientX-r.left-6)/cell-.5;const delta=raw-g.index;setDrag(Math.max(0,Math.min(tabs.length-1,g.index+(Math.abs(delta)>.35?Math.sign(delta)*Math.max(1,Math.round(Math.abs(delta))):0))));}}
- onPointerUp={e=>{if(blockClick.current&&drag!==null)moveTab(tabs[drag]);if(nav.current?.hasPointerCapture(e.pointerId))nav.current.releasePointerCapture(e.pointerId);navGesture.current=null;setDrag(null);setTimeout(()=>blockClick.current=false,0);}}
- onPointerCancel={()=>{navGesture.current=null;setDrag(null);blockClick.current=false;}}>
- <span className="dock-selection" style={{width:`calc((100% - 12px) / ${tabs.length})`,transform:`translateX(${(drag??tabs.indexOf(tab))*100}%)`}}/>
- {tabs.map(t=><button key={t} className={`dock-button ${tab===t?'on':''}`} aria-current={tab===t?'page':undefined} onClick={()=>{if(!blockClick.current)moveTab(t)}}><Icon name={t}/><span>{t[0].toUpperCase()+t.slice(1)}</span>{t==='inbox'&&unread>0&&<i className="unread-dot"/>}</button>)}
- </nav></div>}
+  <header className="brand-header"><span className="brand">hostelmate<span>.</span></span><button className="avatar" onClick={onProfile} aria-label={`Open ${title.toLowerCase()} profile`}>{profile}</button></header>
+  <div className="shell-body" ref={body}
+   onPointerDown={e=>start(e,detail?'detail':'pages')} onPointerMove={move} onPointerUp={e=>end(e)} onPointerCancel={e=>end(e,true)} onLostPointerCapture={e=>end(e,true)}
+   onKeyDownCapture={()=>{suppressClick.current=false;}} onClickCapture={e=>{if(suppressClick.current){e.preventDefault();e.stopPropagation();suppressClick.current=false;}}}>
+   <div className="pager-viewport" ref={viewport} aria-label={`${title} pages`}>
+    <div className="pager-track" ref={track} onTransitionEnd={e=>{if(e.target===track.current&&settlingElement.current===track.current&&e.propertyName==='transform')finish();}}>
+     {tabs.map(name=><section key={name} className="pager-panel main-scroll" data-page={name} aria-label={name[0].toUpperCase()+name.slice(1)} aria-hidden={name!==tab||!!detail} inert={name!==tab||!!detail} onScroll={e=>scroll(name,e.currentTarget)}><div className="page">{renderPage(name)}</div></section>)}
+    </div>
+   </div>
+   <div className="dock-space" aria-hidden={!!detail} inert={!!detail}>
+    <nav ref={nav} className={`dock ${compact?'compact':''}`} aria-label={`${title} navigation`}
+     onPointerDown={e=>{e.stopPropagation();start(e,'dock')}} onPointerMove={e=>{e.stopPropagation();move(e)}} onPointerUp={e=>{e.stopPropagation();end(e)}} onPointerCancel={e=>{e.stopPropagation();end(e,true)}} onLostPointerCapture={e=>{e.stopPropagation();end(e,true)}}>
+     <span className="dock-selection" aria-hidden="true" style={{width:`calc((100% - 12px) / ${tabs.length})`}}/>
+     {tabs.map((name,i)=><button key={name} className={`dock-button ${tab===name?'on':''}`} aria-current={tab===name?'page':undefined} onClick={()=>chooseTab(i)}><Icon name={name}/><span>{name[0].toUpperCase()+name.slice(1)}</span>{name==='inbox'&&unread>0&&<i className="unread-dot"/>}</button>)}
+    </nav>
+   </div>
+   {detail&&<div ref={layer} className="detail-layer" onTransitionEnd={e=>{if(e.target===layer.current&&settlingElement.current===layer.current&&e.propertyName==='transform')finish();}}><main className="main-scroll detail-scroll" aria-label={detail}><button className="back" onClick={closeDetail}><Icon name="back"/><span>{detail}</span></button><div className="page">{children}</div></main></div>}
+  </div>
  </div>
 }

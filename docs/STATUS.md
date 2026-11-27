@@ -8,6 +8,10 @@ The original Downloads source and earlier phone previews are preserved outside t
 - React screens for sign-up/sign-in, student, shared hostel security, mess, admin and paired gate.
 - Dark, monochrome UI; original 14px base and 34px student headline; floating four-item navigation,
   partial-drag tab selection, scroll compaction, right-swipe back within details and reduced-motion support.
+- Finger-following page track: adjacent real screens stay mounted and slide continuously, including gestures
+  starting on cards/buttons. Each tab retains its vertical scroll. Short paused drags cancel; deliberate flicks
+  or a drag beyond 28% settle to the adjacent page. Dock dragging uses a forgiving 35% neighbour threshold.
+  Detail swipe-back reveals the retained underlying page. Form inputs retain their normal editing gestures.
 - Mobile viewport uses the drawable visual viewport, bounded by `innerHeight`/`innerWidth`; no forced
   large viewport height and no translucent iOS status-bar workaround. Manifest and public-shell service worker.
 - Server allowlist, OTP expiry/attempt limits, password hashes, session cookies, role and hostel scope.
@@ -46,7 +50,7 @@ send queue and announcement correction workflow are still pending.
 
 ## Verified
 
-- 20 automated tests pass: the original auth/gate tests plus deadlines, snooze, scope, leave/declarations,
+- 23 automated tests pass: the original auth/gate tests plus deadlines, snooze, scope, leave/declarations,
   holiday rules, notices, parcel and mess deduplication, new enrolment, delayed upload, replay protection,
   stopped-database backup restoration, single-process locking and abrupt-process-exit persistence.
 - API and React TypeScript checks pass; Vite production bundle builds.

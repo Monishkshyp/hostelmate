@@ -56,7 +56,7 @@ Use a device/network test or separate server controls; do not clear browser stor
 
 ## Current verification log
 
-20 automated tests and TypeScript/build checks passed on 27 November 2026. Browser QA covered registration,
+23 automated tests and TypeScript/build checks passed on 27 November 2026. Browser QA covered registration,
 checkpoint recovery, enrolment, gate queue/reload/reconnect, student/security updates, mess-to-student notices,
 partial navigation drag, responsive layout, profile, admin demo time and persistent snooze.
 Demo clock affects daily rules only; authentication expiry and signed gate permits always use real time.
