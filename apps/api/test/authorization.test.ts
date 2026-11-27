@@ -44,8 +44,9 @@ async function fixture(t:TestContext){
  const enrol=async(c:Client)=>{
   await proveEmail(c);assert.equal((await c.post('/api/auth/mfa/password',{password:PW})).statusCode,200);
   const r=await c.post('/api/auth/mfa/enrol');assert.equal(r.statusCode,200);const secret=r.json().secret as string;
-  const confirmation=await c.post('/api/auth/mfa/confirm',{code:totp(secret).generate()});assert.equal(confirmation.statusCode,200);
-  return {secret,recoveryCodes:confirmation.json().recoveryCodes as string[]};
+  const usedCode=totp(secret).generate();
+  const confirmation=await c.post('/api/auth/mfa/confirm',{code:usedCode});assert.equal(confirmation.statusCode,200);
+  return {secret,usedCode,recoveryCodes:confirmation.json().recoveryCodes as string[]};
  };
  const gate={'x-kiosk-key':kioskKeys['anna-gate-1']};
  const activePin=async()=>{const id=await studentId();await db.query("INSERT INTO gate_pins(student_id,pin_hmac,status) VALUES($1,$2,'active')",[id,hmac(MASTER,'pin','482901')]);return '482901';};
@@ -81,9 +82,9 @@ test('real MFA enrolment confirms a session-bound secret, encrypts storage and d
  assert.ok(!JSON.stringify(hashes).includes(recoveryCodes[0].replaceAll('-','')));assert.equal((await c.post('/api/auth/mfa/confirm',{code:totp(secret).generate()})).statusCode,400);
 });
 test('enrolled admins must prove the authenticator again after login; a used counter cannot be replayed',async t=>{
- const {login,enrol}=await fixture(t);const a=await login(ADMIN),{secret,recoveryCodes}=await enrol(a),b=await login(ADMIN);
+ const {login,enrol}=await fixture(t);const a=await login(ADMIN),{usedCode,recoveryCodes}=await enrol(a),b=await login(ADMIN);
  assert.equal((await b.get('/api/me')).json().registrationStage,'mfa_verify');assert.equal((await b.get('/api/admin/overview')).statusCode,403);
- assert.equal((await b.post('/api/auth/mfa/verify',{code:totp(secret).generate()})).statusCode,400);
+ assert.equal((await b.post('/api/auth/mfa/verify',{code:usedCode})).statusCode,400);
  assert.equal((await b.post('/api/auth/mfa/verify',{recoveryCode:recoveryCodes[0]})).statusCode,200);assert.equal((await b.get('/api/admin/overview')).statusCode,200);
  const c=await login(ADMIN);assert.equal((await c.post('/api/auth/mfa/verify',{recoveryCode:recoveryCodes[0]})).statusCode,400);
 });
