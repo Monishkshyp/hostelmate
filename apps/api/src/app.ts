@@ -8,7 +8,7 @@ import type { Db, Q } from './db.ts';
 import { devOutbox, type EmailProvider } from './email.ts';
 import { bus, publish, type LiveEvent } from './bus.ts';
 import { clock, dayAt, at, validDay, dailyRoster, processDaily, createNotice } from './daily.ts';
-import { Limiter, enrolmentCode, gatePin, hashPassword, hmac, normaliseCode, numericCode, randomToken, verifyPassword } from './crypto.ts';
+import { Limiter, enrolmentCode, gatePin, hashPassword, passwordNeedsUpgrade, PASSWORD_MAX_LENGTH, hmac, normaliseCode, numericCode, randomToken, verifyPassword } from './crypto.ts';
 
 type Role = 'student' | 'security' | 'mess' | 'admin';
 interface Auth {
@@ -74,9 +74,9 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
     if (roles.length && !a.hasPassword) return err(reply, 403, 'password_needed', 'Finish creating your app password first.');
     req.auth = a;
   };
-  async function startSession(reply: FastifyReply, accountId: string, ua: string | undefined, resetOk: boolean) {
+  async function startSession(reply: FastifyReply, accountId: string, ua: string | undefined, resetOk: boolean, q: Q = db) {
     const token = randomToken();
-    await db.query(
+    await q.query(
       `INSERT INTO sessions(token_hash, account_id, expires_at, user_agent, password_reset_ok_until)
        VALUES ($1,$2, now() + ($3 || ' milliseconds')::interval, $4, CASE WHEN $5 THEN now() + interval '15 minutes' END)`,
       [H('session', token), accountId, String(cfg.sessionTtlMs), ua?.slice(0, 200) ?? null, resetOk]);
@@ -178,9 +178,10 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
   });
 
   app.post('/api/auth/password', { preHandler: need() }, async (req, reply) => {
-    const a = req.auth!; const pw = String((req.body as any)?.password ?? '');
+    const a = req.auth!; const pw = (req.body as any)?.password;
+    if(typeof pw!=='string')return err(reply,400,'bad_password','Enter a password.');
     if (pw.length < 10) return err(reply, 400, 'weak_password', 'Use at least 10 characters.');
-    if (pw.length > 200) return err(reply, 400, 'bad_password', 'Password too long.');
+    if (pw.length > PASSWORD_MAX_LENGTH) return err(reply, 400, 'bad_password', 'Password too long.');
     if (a.hasPassword && !a.resetOk) return err(reply, 403, 'reverify_required', 'Verify your email again to change the password.');
     await db.tx(async (q) => {
       await q.query('UPDATE accounts SET password_hash=$1 WHERE id=$2', [await hashPassword(pw), a.accountId]);
@@ -192,14 +193,26 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
   });
 
   app.post('/api/auth/login', async (req, reply) => {
-    const e = normEmail((req.body as any)?.email); const pw = String((req.body as any)?.password ?? '');
+    const e = normEmail((req.body as any)?.email); const pw = (req.body as any)?.password;
     const generic = () => err(reply, 401, 'invalid_credentials', 'Email or password is incorrect.');
     if (loginLimit.blocked(e) || loginIp.blocked(req.ip)) return err(reply, 429, 'rate_limited', 'Too many attempts. Try again later.');
+    if(typeof pw!=='string'||!pw.length||pw.length>PASSWORD_MAX_LENGTH)return generic();
     const acc = (await db.query(`SELECT id, password_hash, status FROM accounts WHERE email=$1`, [e])).rows[0];
     const ok = await verifyPassword(pw, acc?.password_hash ?? null);
     if (!ok || acc.status !== 'active') { loginLimit.fail(e); loginIp.fail(req.ip); return generic(); }
+    const upgraded=passwordNeedsUpgrade(acc.password_hash) ? await hashPassword(pw):null;
+    const started=await db.tx(async q=>{
+      const current=(await q.query('SELECT password_hash,status FROM accounts WHERE id=$1 FOR UPDATE',[acc.id])).rows[0];
+      // Never mint a session from a password superseded by a concurrent reset or account disable.
+      if(!current || current.status!=='active' || current.password_hash!==acc.password_hash)return false;
+      if(upgraded){
+        await q.query('UPDATE accounts SET password_hash=$1 WHERE id=$2',[upgraded,acc.id]);
+        await audit(q,{accountId:acc.id},'auth.password_hash_upgraded');
+      }
+      await startSession(reply,acc.id,req.headers['user-agent'],false,q);return true;
+    });
+    if(!started)return generic();
     loginLimit.reset(e);
-    await startSession(reply, acc.id, req.headers['user-agent'], false);
     return { ok: true };
   });
 

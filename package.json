@@ -21,7 +21,7 @@
     "db:demo-accounts": "node --import tsx scripts/demo-accounts.mts"
   },
   "engines": {
-    "node": ">=24 <25",
+    "node": ">=24.7 <25",
     "npm": ">=11"
   }
 }
