@@ -188,11 +188,11 @@ if(process.env.TEST_POSTGRES_URL)test('PostgreSQL lock waits cannot extend OTP e
  await ready;
  try{
   // Hold issuance/verification's subject lock while a second pooled connection begins verification.
-  await db.query("UPDATE email_otps SET expires_at=clock_timestamp()+interval '250 milliseconds'");
   const waiting=verifier.inject({method:'POST',url:'/api/auth/otp/verify',payload:{email:EMAIL,code}});
   let timeout:ReturnType<typeof setTimeout>|undefined;
   try{await Promise.race([attempted,new Promise((_,reject)=>{timeout=setTimeout(()=>reject(new Error('Verifier did not reach the subject lock')),5000);})]);}
   finally{clearTimeout(timeout);}
+  await db.query("UPDATE email_otps SET expires_at=clock_timestamp()+interval '250 milliseconds'");
   // pg_sleep belongs to this targeted concurrency test, never a production request path.
   await db.query('SELECT pg_sleep(0.5)');release();await blocker;
   assert.equal((await waiting).statusCode,400);assert.equal((await db.query('SELECT count(*)::int n FROM sessions')).rows[0].n,0);

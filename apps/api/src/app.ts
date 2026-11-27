@@ -6,16 +6,16 @@ import crypto from 'node:crypto';
 import path from 'node:path';
 import type { Config } from './config.ts';
 import type { Db, Q } from './db.ts';
+import { SESSION_POLICY,SessionFault,lockAccounts,readSession,touchSession,activeDuty, type Role } from './sessionSecurity.ts';
 import { consumeOtpQuota, lockOtpSubject, clearDemoOtp, cleanupOtpState } from './otpSecurity.ts';
 import { devOutbox, type EmailProvider } from './email.ts';
 import { bus, publish, type LiveEvent } from './bus.ts';
 import { clock, dayAt, at, validDay, dailyRoster, processDaily, createNotice } from './daily.ts';
 import { Limiter, enrolmentCode, gatePin, hashPassword, passwordNeedsUpgrade, PASSWORD_MAX_LENGTH, hmac, normaliseCode, numericCode, randomToken, verifyPassword } from './crypto.ts';
 
-type Role = 'student' | 'security' | 'mess' | 'admin';
 interface Auth {
   sessionId: string; accountId: string; email: string; role: Role;
-  studentId: string | null; hostelId: string | null; hasPassword: boolean; resetOk: boolean;
+  studentId: string | null; hostelId: string | null; hasPassword: boolean; resetOk: boolean; fresh: boolean; absoluteUntil: string;
 }
 declare module 'fastify' { interface FastifyRequest { auth?: Auth } }
 
@@ -29,6 +29,10 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
   const transport:EmailProvider=emailAvailable?email:{async send(){throw new Error('A production email provider is required.');}};
   const app = Fastify({ forceCloseConnections: 'idle', logger: cfg.env === 'test' ? false : { level: 'info', redact: ['req.headers.cookie', 'req.headers["x-kiosk-key"]'] } });
   await app.register(cookie);
+  app.setErrorHandler((error,_req,reply)=>{
+    if(error instanceof SessionFault)return err(reply,error.statusCode,error.code,error.message);
+    return reply.send(error);
+  });
   await cleanupOtpState(db,cfg.otpTtlMs);
   if(cfg.env!=='test'){
     let cleaning:Promise<void>|null=null;
@@ -70,15 +74,26 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
   }
 
   // ---------- auth plumbing ----------
-  async function loadAuth(req: FastifyRequest): Promise<Auth | null> {
-    const tok = req.cookies.sid; if (!tok) return null;
-    const r = (await db.query(
-      `SELECT s.id sid, s.password_reset_ok_until ok, a.id aid, a.email, a.role, a.student_id, a.hostel_id, a.password_hash
-         FROM sessions s JOIN accounts a ON a.id = s.account_id
-        WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND s.expires_at > now() AND a.status='active'`, [H('session', tok)])).rows[0];
-    if (!r) return null;
-    return { sessionId: r.sid, accountId: r.aid, email: r.email, role: r.role, studentId: r.student_id, hostelId: r.hostel_id,
-             hasPassword: !!r.password_hash, resetOk: !!r.ok && new Date(r.ok) > new Date() };
+  async function loadAuth(req: FastifyRequest,q:Q=db): Promise<Auth | null> {
+    const tok=req.cookies.sid;if(!tok)return null;
+    const r=await readSession(q,H('session',tok),cfg.sessionTtlMs);if(!r)return null;
+    return {sessionId:r.sid,accountId:r.aid,email:r.email,role:r.role,studentId:r.student_id,hostelId:r.hostel_id,
+      hasPassword:!!r.password_hash,resetOk:!!r.ok && new Date(r.ok)>new Date(),fresh:r.fresh,absoluteUntil:new Date(r.absolute_until).toISOString()};
+  }
+  async function currentSession(req:FastifyRequest,q:Q,lockHostel=false){
+    await lockAccounts(q,[req.auth!.accountId]);
+    if(lockHostel)await q.query('SELECT id FROM hostels WHERE id=$1 FOR UPDATE',[req.auth!.hostelId]);
+    const a=await loadAuth(req,q);
+    if(!a||a.sessionId!==req.auth!.sessionId)throw new SessionFault(401,'unauthenticated','Your session ended. Please sign in again.');
+    return a;
+  }
+  function setSessionCookie(reply:FastifyReply,token:string,seconds:number){
+    reply.setCookie('sid',token,{httpOnly:true,sameSite:'lax',secure:cfg.env==='production',path:'/',maxAge:Math.max(0,Math.floor(seconds))});
+  }
+  async function rotateSession(q:Q,a:Auth){
+    const token=randomToken();
+    await q.query('UPDATE sessions SET token_hash=$1 WHERE id=$2 AND revoked_at IS NULL',[H('session',token),a.sessionId]);
+    return token;
   }
   const need = (...roles: Role[]) => async (req: FastifyRequest, reply: FastifyReply) => {
     const a = await loadAuth(req);
@@ -89,11 +104,13 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
   };
   async function startSession(reply: FastifyReply, accountId: string, ua: string | undefined, resetOk: boolean, q: Q = db) {
     const token = randomToken();
+    const role=(await q.query('SELECT role FROM accounts WHERE id=$1',[accountId])).rows[0].role as Role;
+    const ttl=Math.min(cfg.sessionTtlMs,SESSION_POLICY[role].absoluteMs);
     await q.query(
       `INSERT INTO sessions(token_hash, account_id, expires_at, user_agent, password_reset_ok_until)
        VALUES ($1,$2, now() + ($3 || ' milliseconds')::interval, $4, CASE WHEN $5 THEN now() + interval '15 minutes' END)`,
-      [H('session', token), accountId, String(cfg.sessionTtlMs), ua?.slice(0, 200) ?? null, resetOk]);
-    reply.setCookie('sid', token, { httpOnly: true, sameSite: 'lax', secure: cfg.env === 'production', path: '/', maxAge: cfg.sessionTtlMs / 1000 });
+      [H('session', token), accountId, String(ttl), ua?.slice(0, 200) ?? null, resetOk]);
+    setSessionCookie(reply,token,ttl/1000);
   }
   const audit = (q: Q, a: { accountId?: string | null; sessionId?: string | null; hostelId?: string | null; studentId?: string | null }, action: string, details: object = {}) =>
     q.query('INSERT INTO audit_log(actor_account_id, actor_session_id, hostel_id, student_id, action, details) VALUES ($1,$2,$3,$4,$5,$6)',
@@ -166,7 +183,8 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
       // Do not reissue a still-unexpired value: a resend must reject the earlier code even on a random collision.
       const previous=(await q.query('SELECT code_hash FROM email_otps WHERE email=$1 AND expires_at>clock_timestamp()',[e])).rows;
       let code:string;do{code=numericCode(6);}while(previous.some(r=>r.code_hash===H('otp:'+e,code)));
-      await q.query(`INSERT INTO email_otps(email,code_hash,expires_at) VALUES($1,$2,clock_timestamp()+($3||' milliseconds')::interval)`,[e,H('otp:'+e,code),String(cfg.otpTtlMs)]);
+      const epoch=(await q.query('SELECT session_epoch FROM accounts WHERE email=$1',[e])).rows[0]?.session_epoch??0;
+      await q.query(`INSERT INTO email_otps(email,code_hash,expires_at,session_epoch) VALUES($1,$2,clock_timestamp()+($3||' milliseconds')::interval,$4)`,[e,H('otp:'+e,code),String(cfg.otpTtlMs),epoch]);
       await transport.send(q,e,'Your verification code',`Your hostel app verification code is ${code}. It expires in ${cfg.otpTtlMs/60000} minutes.`);
       return true;
     });
@@ -186,7 +204,7 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
       // Unknown emails consume the same quotas but never create unbounded subject-lock rows.
       if(!(await q.query('SELECT 1 FROM approved_accounts WHERE email=$1',[e])).rows.length)return 'invalid';
       await lockOtpSubject(q,H('otp-subject',e));
-      const row=(await q.query(`SELECT id,code_hash,attempts FROM email_otps WHERE email=$1 AND consumed_at IS NULL AND expires_at>clock_timestamp() ORDER BY created_at DESC,id DESC LIMIT 1 FOR UPDATE`,[e])).rows[0];
+      const row=(await q.query(`SELECT id,code_hash,attempts,session_epoch FROM email_otps WHERE email=$1 AND consumed_at IS NULL AND expires_at>clock_timestamp() ORDER BY created_at DESC,id DESC LIMIT 1 FOR UPDATE`,[e])).rows[0];
       if(!row || row.attempts>=5)return 'invalid';
       const used=(await q.query('UPDATE email_otps SET attempts=attempts+1 WHERE id=$1 AND consumed_at IS NULL AND attempts<5 AND expires_at>clock_timestamp() RETURNING attempts',[row.id])).rows[0];
       if(!used)return 'invalid';
@@ -199,8 +217,8 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
       await clearDemoOtp(q,e);
       await q.query(`INSERT INTO accounts(email,role,student_id,hostel_id,email_verified_at)
         SELECT email,role,student_id,hostel_id,now() FROM approved_accounts WHERE email=$1 ON CONFLICT(email) DO NOTHING`,[e]);
-      const account=(await q.query('SELECT id,status FROM accounts WHERE email=$1 FOR UPDATE',[e])).rows[0];
-      if(!account || account.status!=='active')return 'invalid';
+      const account=(await q.query('SELECT id,status,session_epoch FROM accounts WHERE email=$1 FOR UPDATE',[e])).rows[0];
+      if(!account || account.status!=='active'||account.session_epoch!==row.session_epoch)return 'invalid';
       await audit(q,{accountId:account.id},'auth.email_verified');
       await startSession(reply,account.id,req.headers['user-agent'],true,q);
       return 'verified';
@@ -216,12 +234,19 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
     if (pw.length < 10) return err(reply, 400, 'weak_password', 'Use at least 10 characters.');
     if (pw.length > PASSWORD_MAX_LENGTH) return err(reply, 400, 'bad_password', 'Password too long.');
     if (a.hasPassword && !a.resetOk) return err(reply, 403, 'reverify_required', 'Verify your email again to change the password.');
-    await db.tx(async (q) => {
-      await q.query('UPDATE accounts SET password_hash=$1 WHERE id=$2', [await hashPassword(pw), a.accountId]);
-      await q.query('UPDATE sessions SET password_reset_ok_until=NULL WHERE id=$1', [a.sessionId]);
-      await q.query('UPDATE sessions SET revoked_at=now() WHERE account_id=$1 AND id<>$2 AND revoked_at IS NULL', [a.accountId, a.sessionId]);
-      await audit(q, { accountId: a.accountId, sessionId: a.sessionId, hostelId: a.hostelId }, 'auth.password_set');
+    const hash=await hashPassword(pw);
+    const rotated=await db.tx(async q=>{
+      const current=await currentSession(req,q);
+      if(current.hasPassword&&!current.resetOk)throw new SessionFault(403,'reverify_required','Verify your email again to change the password.');
+      await q.query('UPDATE accounts SET password_hash=$1,session_epoch=session_epoch+1 WHERE id=$2',[hash,a.accountId]);
+      await q.query('UPDATE sessions SET password_reset_ok_until=NULL WHERE id=$1',[a.sessionId]);
+      await q.query('UPDATE sessions SET revoked_at=clock_timestamp() WHERE account_id=$1 AND id<>$2 AND revoked_at IS NULL',[a.accountId,a.sessionId]);
+      await q.query('DELETE FROM duty_assignments WHERE account_id=$1 AND session_id<>$2',[a.accountId,a.sessionId]);
+      const token=await rotateSession(q,current);
+      await audit(q,a,'auth.password_set');return {token,until:current.absoluteUntil};
     });
+    setSessionCookie(reply,rotated.token,(Date.parse(rotated.until)-Date.now())/1000);
+    publish({type:'session',hostelId:a.hostelId,studentId:a.studentId});
     return { ok: true };
   });
 
@@ -230,14 +255,14 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
     const generic = () => err(reply, 401, 'invalid_credentials', 'Email or password is incorrect.');
     if (loginLimit.blocked(e) || loginIp.blocked(req.ip)) return err(reply, 429, 'rate_limited', 'Too many attempts. Try again later.');
     if(typeof pw!=='string'||!pw.length||pw.length>PASSWORD_MAX_LENGTH)return generic();
-    const acc = (await db.query(`SELECT id, password_hash, status FROM accounts WHERE email=$1`, [e])).rows[0];
+    const acc = (await db.query(`SELECT id, password_hash, status, session_epoch FROM accounts WHERE email=$1`, [e])).rows[0];
     const ok = await verifyPassword(pw, acc?.password_hash ?? null);
     if (!ok || acc.status !== 'active') { loginLimit.fail(e); loginIp.fail(req.ip); return generic(); }
     const upgraded=passwordNeedsUpgrade(acc.password_hash) ? await hashPassword(pw):null;
     const started=await db.tx(async q=>{
-      const current=(await q.query('SELECT password_hash,status FROM accounts WHERE id=$1 FOR UPDATE',[acc.id])).rows[0];
+      const current=(await q.query('SELECT password_hash,status,session_epoch FROM accounts WHERE id=$1 FOR UPDATE',[acc.id])).rows[0];
       // Never mint a session from a password superseded by a concurrent reset or account disable.
-      if(!current || current.status!=='active' || current.password_hash!==acc.password_hash)return false;
+      if(!current || current.status!=='active' || current.password_hash!==acc.password_hash||current.session_epoch!==acc.session_epoch)return false;
       if(upgraded){
         await q.query('UPDATE accounts SET password_hash=$1 WHERE id=$2',[upgraded,acc.id]);
         await audit(q,{accountId:acc.id},'auth.password_hash_upgraded');
@@ -249,10 +274,33 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
     return { ok: true };
   });
 
-  app.post('/api/auth/logout', async (req, reply) => {
-    const tok = req.cookies.sid;
-    if (tok) await db.query('UPDATE sessions SET revoked_at=now() WHERE token_hash=$1', [H('session', tok)]);
-    reply.clearCookie('sid', { path: '/' }); return { ok: true };
+  app.post('/api/auth/activity', {preHandler:need()},async(req,reply)=>{
+    if(!await touchSession(db,H('session',req.cookies.sid!),cfg.sessionTtlMs))return err(reply,401,'unauthenticated','Your session ended. Please sign in again.');
+    return {ok:true};
+  });
+  app.post('/api/auth/logout',async(req,reply)=>{
+    const token=req.cookies.sid;
+    if(token){
+      const row=(await db.query('SELECT account_id,id FROM sessions WHERE token_hash=$1',[H('session',token)])).rows[0];
+      if(row)await db.tx(async q=>{
+        await lockAccounts(q,[row.account_id]);
+        await q.query('UPDATE sessions SET revoked_at=COALESCE(revoked_at,clock_timestamp()) WHERE id=$1',[row.id]);
+        await q.query('DELETE FROM duty_assignments WHERE session_id=$1',[row.id]);
+        await audit(q,{accountId:row.account_id,sessionId:row.id},'auth.logged_out');
+      });
+    }
+    reply.clearCookie('sid',{path:'/'});publish({type:'session'});return {ok:true};
+  });
+  app.post('/api/auth/logout-all',{preHandler:need()},async(req,reply)=>{
+    await db.tx(async q=>{
+      const a=await currentSession(req,q);
+      if(!a.fresh)throw new SessionFault(403,'fresh_auth_required','Sign in again before signing out all devices.');
+      await q.query('UPDATE accounts SET session_epoch=session_epoch+1 WHERE id=$1',[a.accountId]);
+      await q.query('UPDATE sessions SET revoked_at=clock_timestamp() WHERE account_id=$1 AND revoked_at IS NULL',[a.accountId]);
+      await q.query('DELETE FROM duty_assignments WHERE account_id=$1',[a.accountId]);
+      await audit(q,a,'auth.logged_out_everywhere');
+    });
+    reply.clearCookie('sid',{path:'/'});publish({type:'session'});return {ok:true};
   });
 
   app.get('/api/me', { preHandler: need() }, async (req) => {
@@ -270,10 +318,10 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
     }
     let duty = null as any;
     if (a.role === 'security') {
-      const d = (await db.query('SELECT session_id, started_at FROM duty_assignments WHERE hostel_id=$1', [a.hostelId])).rows[0];
+      const d = await activeDuty(db,a.hostelId!,cfg.sessionTtlMs);
       duty = { onDutyHere: d?.session_id === a.sessionId, someoneOnDuty: !!d, since: d ? new Date(d.started_at).toISOString() : null };
     }
-    return { email: a.email, role: a.role, hostelId: a.hostelId, registrationStage: stage, student, duty };
+    return { session:{expiresAt:a.absoluteUntil,fresh:a.fresh}, email: a.email, role: a.role, hostelId: a.hostelId, registrationStage: stage, student, duty };
   });
 
   // ---------- student ----------
@@ -312,26 +360,43 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
 
   // ---------- security (shared hostel account, phone-first) ----------
   const security = need('security');
-  async function requireDuty(req: FastifyRequest, reply: FastifyReply) {
-    const d = (await db.query('SELECT session_id FROM duty_assignments WHERE hostel_id=$1', [req.auth!.hostelId])).rows[0];
-    if (!d || d.session_id !== req.auth!.sessionId)
-      return err(reply, 403, 'not_on_duty', 'This phone is not the active duty phone. Tap Start duty first.');
+  async function requireDuty(req:FastifyRequest,reply:FastifyReply){
+    const d=await activeDuty(db,req.auth!.hostelId!,cfg.sessionTtlMs);
+    if(!d||d.session_id!==req.auth!.sessionId)return err(reply,403,'not_on_duty','This phone is not the active duty phone. Tap Start duty first.');
   }
-
-  app.post('/api/security/start-duty', { preHandler: security }, async (req) => {
-    const a = req.auth!;
-    await db.tx(async (q) => {
-      await q.query(`INSERT INTO duty_assignments(hostel_id, session_id, account_id) VALUES ($1,$2,$3)
-        ON CONFLICT (hostel_id) DO UPDATE SET session_id=EXCLUDED.session_id, account_id=EXCLUDED.account_id, started_at=now()`, [a.hostelId, a.sessionId, a.accountId]);
-      await audit(q, { accountId: a.accountId, sessionId: a.sessionId, hostelId: a.hostelId }, 'duty.started');
+  async function dutyTx<T>(req:FastifyRequest,fn:(q:Q)=>Promise<T>):Promise<T>{
+    return db.tx(async q=>{
+      const a=await currentSession(req,q,true);
+      if(a.role!=='security'||!a.hasPassword||a.hostelId!==req.auth!.hostelId)throw new SessionFault(403,'forbidden','This account cannot use that area.');
+      const d=await activeDuty(q,a.hostelId!,cfg.sessionTtlMs);
+      if(!d||d.session_id!==a.sessionId)throw new SessionFault(403,'not_on_duty','This phone is not the active duty phone.');
+      await touchSession(q,H('session',req.cookies.sid!),cfg.sessionTtlMs);
+      return fn(q);
     });
-    publish({ type: 'duty', hostelId: a.hostelId });
-    return { ok: true };
+  }
+  app.post('/api/security/start-duty',{preHandler:security},async(req,reply)=>{
+    const result=await db.tx(async q=>{
+      const a=await currentSession(req,q,true);
+      if(a.role!=='security'||!a.hasPassword||a.hostelId!==req.auth!.hostelId)throw new SessionFault(403,'forbidden','This account cannot use that area.');
+      const duty=await activeDuty(q,a.hostelId!,cfg.sessionTtlMs);
+      if(duty?.session_id===a.sessionId)return {alreadyOnDuty:true,token:null,until:a.absoluteUntil};
+      if(!a.fresh)throw new SessionFault(403,'fresh_auth_required','Sign in again on this phone before taking over duty.');
+      // Revoke the previous phone completely, including read access and attempts already waiting to take over.
+      await q.query(`UPDATE sessions SET revoked_at=clock_timestamp() WHERE id<>$1 AND revoked_at IS NULL
+        AND account_id IN(SELECT id FROM accounts WHERE role='security' AND hostel_id=$2)`,[a.sessionId,a.hostelId]);
+      await q.query(`INSERT INTO duty_assignments(hostel_id,session_id,account_id) VALUES($1,$2,$3)
+        ON CONFLICT(hostel_id) DO UPDATE SET session_id=EXCLUDED.session_id,account_id=EXCLUDED.account_id,started_at=clock_timestamp()`,[a.hostelId,a.sessionId,a.accountId]);
+      const token=await rotateSession(q,a);
+      await touchSession(q,H('session',token),cfg.sessionTtlMs);
+      await audit(q,a,'duty.started',{previousSessionRevoked:!!duty});return {alreadyOnDuty:false,token,until:a.absoluteUntil};
+    });
+    if(result.token)setSessionCookie(reply,result.token,(Date.parse(result.until)-Date.now())/1000);
+    publish({type:'duty',hostelId:req.auth!.hostelId});return {ok:true,alreadyOnDuty:result.alreadyOnDuty};
   });
 
   app.get('/api/security/dashboard', { preHandler: security }, async (req) => {
     const a = req.auth!; await expireStale(db);
-    const d = (await db.query('SELECT session_id, started_at FROM duty_assignments WHERE hostel_id=$1', [a.hostelId])).rows[0];
+    const d = await activeDuty(db,a.hostelId!,cfg.sessionTtlMs);
     const studs = (await db.query(`SELECT st.id, st.name, st.roll_no, sa.room FROM students st JOIN student_assignments sa ON sa.student_id=st.id AND sa.effective_to IS NULL
       WHERE sa.hostel_id=$1 AND st.status='active' ORDER BY sa.room`, [a.hostelId])).rows;
     const ids = studs.map(s => s.id); const pres = await presenceFor(db, ids); const gs = await gateSetupFor(db, ids);
@@ -356,7 +421,7 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
     const key = 'redeem:' + a.sessionId;
     if (redeemLimit.blocked(key)) return err(reply, 429, 'rate_limited', 'Too many wrong codes. Wait a few minutes.');
     await expireStale(db);
-    const result = await db.tx(async (q) => {
+    const result = await dutyTx(req,async (q) => {
       const c = (await q.query(`SELECT ec.id, ec.student_id FROM enrolment_codes ec
         JOIN student_assignments sa ON sa.student_id=ec.student_id AND sa.effective_to IS NULL
         JOIN students st ON st.id=ec.student_id
@@ -386,7 +451,7 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
     const ks = (await db.query('SELECT id FROM kiosks WHERE hostel_id=$1', [a.hostelId])).rows;
     if (!kioskId && ks.length === 1) kioskId = ks[0].id;
     if (!kioskId || !ks.some(k => k.id === kioskId)) return err(reply, 400, 'bad_kiosk', 'Choose one of this hostel\'s gates.');
-    const issued = await db.tx(async (q) => {
+    const issued = await dutyTx(req,async (q) => {
       const up = await q.query(`UPDATE enrolment_sessions SET status='authorised', kiosk_id=$2, authorised_by_session=$3, authorised_at=now(),
         expires_at = now() + ($4 || ' milliseconds')::interval WHERE id=$1 AND status='redeemed' RETURNING id`, [id, kioskId, a.sessionId, String(cfg.enrolmentSessionTtlMs)]);
       if (!up.rows.length) return false;
@@ -409,10 +474,13 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
 
   app.post('/api/security/enrolment/:id/cancel', { preHandler: [security, requireDuty] }, async (req, reply) => {
     const a = req.auth!; const id = (req.params as any).id;
-    const es = (await db.query(`UPDATE enrolment_sessions SET status='cancelled' WHERE id=$1 AND hostel_id=$2 AND status IN ('redeemed','authorised') RETURNING student_id`, [id, a.hostelId])).rows[0];
-    if (!es) return err(reply, 404, 'not_found', 'No open enrolment to cancel.');
-    await db.query(`UPDATE gate_pins SET status='revoked', revoked_at=now() WHERE enrolment_session_id=$1 AND status='pending'`, [id]);
-    await audit(db, { accountId: a.accountId, sessionId: a.sessionId, hostelId: a.hostelId, studentId: es.student_id }, 'enrolment.cancelled');
+    const es=await dutyTx(req,async q=>{
+      const row=(await q.query(`UPDATE enrolment_sessions SET status='cancelled' WHERE id=$1 AND hostel_id=$2 AND status IN ('redeemed','authorised') RETURNING student_id`,[id,a.hostelId])).rows[0];
+      if(!row)return null;
+      await q.query("UPDATE gate_pins SET status='revoked',revoked_at=clock_timestamp() WHERE enrolment_session_id=$1 AND status='pending'",[id]);
+      await audit(q,{...a,studentId:row.student_id},'enrolment.cancelled');return row;
+    });
+    if(!es)return err(reply,404,'not_found','No open enrolment to cancel.');
     publish({ type: 'enrolment', studentId: es.student_id, hostelId: a.hostelId });
     return { ok: true };
   });
@@ -530,13 +598,36 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
   });
 
   // ---------- admin (minimal in this slice) ----------
+  app.post('/api/admin/accounts/:id/revoke-sessions',{preHandler:need('admin')},async(req,reply)=>{
+    const id=(req.params as any).id,reason=(req.body as any)?.reason;
+    if(!/^[0-9a-f-]{36}$/i.test(id)||typeof reason!=='string'||reason.trim().length<3||reason.length>200)
+      return err(reply,400,'bad_revocation','Choose an account and add a reason of 3–200 characters.');
+    const result=await db.tx(async q=>{
+      await lockAccounts(q,[req.auth!.accountId,id]);
+      const actor=await loadAuth(req,q);
+      if(!actor)throw new SessionFault(401,'unauthenticated','Your session ended. Please sign in again.');
+      if(actor.role!=='admin'||!actor.hasPassword)throw new SessionFault(403,'forbidden','Administrator access required.');
+      if(!actor.fresh)throw new SessionFault(403,'fresh_auth_required','Sign in again before signing out another account.');
+      const target=(await q.query('SELECT id FROM accounts WHERE id=$1',[id])).rows[0];
+      if(!target)return null;
+      await q.query('UPDATE accounts SET session_epoch=session_epoch+1 WHERE id=$1',[id]);
+      const rows=(await q.query('UPDATE sessions SET revoked_at=clock_timestamp() WHERE account_id=$1 AND revoked_at IS NULL RETURNING id',[id])).rows;
+      await q.query('DELETE FROM duty_assignments WHERE account_id=$1',[id]);
+      await audit(q,actor,'auth.sessions_revoked_by_admin',{targetAccountId:id,count:rows.length,reason:reason.trim()});
+      return {revoked:rows.length};
+    });
+    if(!result)return err(reply,404,'not_found','Account not found.');
+    if(id===req.auth!.accountId)reply.clearCookie('sid',{path:'/'});
+    publish({type:'session'});return result;
+  });
   app.get('/api/admin/overview', { preHandler: need('admin') }, async () => {
     await expireStale(db);
-    const accounts = (await db.query(`SELECT aa.email, aa.role, aa.hostel_id, (a.id IS NOT NULL) registered, (a.password_hash IS NOT NULL) has_password FROM approved_accounts aa LEFT JOIN accounts a ON a.email=aa.email ORDER BY aa.role, aa.email`)).rows;
+    const accounts = (await db.query(`SELECT a.id, aa.email, aa.role, aa.hostel_id, (a.id IS NOT NULL) registered, (a.password_hash IS NOT NULL) has_password FROM approved_accounts aa LEFT JOIN accounts a ON a.email=aa.email ORDER BY aa.role, aa.email`)).rows;
     const studs = (await db.query(`SELECT st.id, st.name, st.roll_no, sa.hostel_id, sa.room FROM students st JOIN student_assignments sa ON sa.student_id=st.id AND sa.effective_to IS NULL ORDER BY sa.hostel_id, sa.room`)).rows;
     const ids = studs.map(s => s.id); const pres = await presenceFor(db, ids); const gs = await gateSetupFor(db, ids);
     const kiosks = (await db.query('SELECT id, name, hostel_id, last_seen_at FROM kiosks ORDER BY id')).rows;
-    const duty = (await db.query('SELECT hostel_id, started_at FROM duty_assignments')).rows;
+    const duties=await Promise.all(kiosks.map(k=>activeDuty(db,k.hostel_id,cfg.sessionTtlMs)));
+    const duty=duties.flatMap((d,i)=>d?[{hostel_id:kiosks[i].hostel_id,started_at:d.started_at}]:[]);
     const n = (await db.query('SELECT count(*)::int c FROM gate_events')).rows[0].c;
     const audits = (await db.query('SELECT at, action, hostel_id, details FROM audit_log ORDER BY id DESC LIMIT 15')).rows;
     return { daily:await dailyRoster(db,await appNow()), demo:cfg.env!=='production', accounts, students: studs.map(s => ({ ...s, presence: pres.get(s.id)!.presence, gateSetup: gs.get(s.id) })),
@@ -568,7 +659,7 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
     const kioskId=(req.body as any)?.kioskId ?? ks[0]?.id;
     if(!ks.some(k=>k.id===kioskId)) return err(reply,400,'bad_kiosk','Choose this hostel’s gate.');
     const code=enrolmentCode();
-    await db.tx(async q=>{
+    await dutyTx(req,async q=>{
       await q.query(`UPDATE gate_pins SET status='revoked',revoked_at=now() WHERE student_id=$1 AND status='pending'`,[id]);
       await q.query(`UPDATE enrolment_sessions SET status='cancelled' WHERE student_id=$1 AND status IN ('redeemed','authorised')`,[id]);
       await q.query('UPDATE enrolment_codes SET expires_at=now() WHERE student_id=$1 AND redeemed_at IS NULL',[id]);
@@ -645,14 +736,14 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
     const a=req.auth!,id=(req.params as any).id,note=String((req.body as any)?.note??'').trim(),now=await appNow();
     if(!note||note.length>500)return err(reply,400,'bad_note','Add a note up to 500 characters.');
     const scoped=await dailyRoster(db,now,a.hostelId!,id);if(!scoped.roster.length)return err(reply,404,'not_found','Student not found in this hostel.');
-    await db.query('INSERT INTO followup_notes(student_id,hostel_id,day,note,actor_account_id,created_at) VALUES($1,$2,$3,$4,$5,$6)',[id,a.hostelId,dayAt(now),note,a.accountId,now.toISOString()]);
-    await audit(db,{...a,studentId:id},'daily.followup_note',{note});publish({type:'daily',hostelId:a.hostelId});return {ok:true,note:'Note saved. This does not create a gate verification.'};
+    await dutyTx(req,async q=>{await q.query('INSERT INTO followup_notes(student_id,hostel_id,day,note,actor_account_id,created_at) VALUES($1,$2,$3,$4,$5,$6)',[id,a.hostelId,dayAt(now),note,a.accountId,now.toISOString()]);
+    await audit(q,{...a,studentId:id},'daily.followup_note',{note});});publish({type:'daily',hostelId:a.hostelId});return {ok:true,note:'Note saved. This does not create a gate verification.'};
   });
   app.post('/api/security/students/:id/approved-leave',{preHandler:[security,requireDuty]},async(req,reply)=>{
     const a=req.auth!,id=(req.params as any).id,b=req.body as any,now=await appNow();
     if(!validDay(b.startsOn)||!validDay(b.endsOn)||b.endsOn<b.startsOn||!String(b.reference??'').trim()||String(b.reference).length>200||b.paperChecked!==true)return err(reply,400,'bad_leave','Check the approved paper form, reference and date range.');
     if(!(await dailyRoster(db,now,a.hostelId!,id)).roster.length)return err(reply,404,'not_found','Student not found in this hostel.');
-    await db.tx(async q=>{await q.query('INSERT INTO approved_leaves(student_id,starts_on,ends_on,reference,recorded_by) VALUES($1,$2,$3,$4,$5)',[id,b.startsOn,b.endsOn,b.reference,a.accountId]);await audit(q,{...a,studentId:id},'leave.paper_recorded',{startsOn:b.startsOn,endsOn:b.endsOn,reference:b.reference});});
+    await dutyTx(req,async q=>{await q.query('INSERT INTO approved_leaves(student_id,starts_on,ends_on,reference,recorded_by) VALUES($1,$2,$3,$4,$5)',[id,b.startsOn,b.endsOn,b.reference,a.accountId]);await audit(q,{...a,studentId:id},'leave.paper_recorded',{startsOn:b.startsOn,endsOn:b.endsOn,reference:b.reference});});
     await tick();publish({type:'daily',studentId:id,hostelId:a.hostelId});return {ok:true};
   });
   app.post('/api/admin/calendar',{preHandler:need('admin')},async(req,reply)=>{
@@ -694,8 +785,8 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
     const a=req.auth!,id=(req.params as any).id,b=req.body as any,now=await appNow();
     if(!/^[-\w]{8,64}$/.test(b.clientId??''))return err(reply,400,'bad_event_id','Missing request ID.');
     if(!(await dailyRoster(db,now,a.hostelId!,id)).roster.length)return err(reply,404,'not_found','Student not found in this hostel.');
-    await createNotice(db,{audience:'student',studentId:id,hostelId:a.hostelId!,key:`parcel:${a.hostelId}:${b.clientId}`,kind:'parcel',title:'Your parcel has arrived',body:'Received by security. Collect it from the guard.',now});
-    await audit(db,{...a,studentId:id},'parcel.received');return {ok:true};
+    await dutyTx(req,async q=>{await createNotice(q,{audience:'student',studentId:id,hostelId:a.hostelId!,key:`parcel:${a.hostelId}:${b.clientId}`,kind:'parcel',title:'Your parcel has arrived',body:'Received by security. Collect it from the guard.',now});
+    await audit(q,{...a,studentId:id},'parcel.received');});return {ok:true};
   });
 
   // Close hijacked SSE replies before shutdown so clients reconnect to the restarted server.
@@ -708,13 +799,21 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
     reply.hijack();
     reply.raw.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
     reply.raw.write('retry: 3000\n\n');
-    const on = (e: LiveEvent) => {
+    let closed=false;
+    const recheck=async()=>{
+      if(closed)return false;
+      try{if(await loadAuth(req))return !closed;}catch{}
+      if(!closed){reply.raw.write('event: session-ended\ndata: {}\n\n');close();}
+      return false;
+    };
+    const on = async(e: LiveEvent) => {
+      if(!await recheck())return;
       const mine = a.role === 'admin' || (a.role === 'mess' && e.hostelId === a.hostelId) || (a.role === 'student' && e.studentId === a.studentId) || (a.role === 'security' && e.hostelId === a.hostelId);
       if (mine) reply.raw.write(`data: ${JSON.stringify({ type: e.type })}\n\n`);   // no payload: clients refetch through authorised endpoints
     };
     bus.on('live', on);
-    const ping = setInterval(() => reply.raw.write(': ping\n\n'), 25_000);
-    const cleanup=()=>{clearInterval(ping);bus.off('live',on);closeStreams.delete(close);};
+    const ping = setInterval(() => {void recheck().then(valid=>{if(valid)reply.raw.write(': ping\n\n');});},25_000);
+    const cleanup=()=>{closed=true;clearInterval(ping);bus.off('live',on);closeStreams.delete(close);};
     const close=()=>{cleanup();reply.raw.end();};
     closeStreams.add(close);req.raw.on('close',cleanup);
   });

@@ -77,9 +77,67 @@ References:
 - https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html
 - https://www.postgresql.org/docs/17/functions-datetime.html#FUNCTIONS-DATETIME-CURRENT
 
+## 3. Sessions and guard handover — implemented on security/session-handover
+
+Session validity is checked by the server against database wall-clock time, on every authorization. The
+effective absolute expiry is the smaller of the stored expiry, role maximum and configured global cap.
+Legacy staff sessions are shortened by additive migration 006 and remain subject to the runtime bounds.
+
+| Role | Absolute maximum | Idle limit |
+| --- | --- | --- |
+| Student | 30 days | 7 days |
+| Guard | 12 hours | 2 hours |
+| Mess | 12 hours | 2 hours |
+| Administrator | 8 hours | 15 minutes |
+
+Only explicit activity reports and authorized guard writes refresh last_seen_at. The browser reports
+foreground trusted pointer/key/touch/wheel interaction at most once a minute. Polling, page focus, SSE and
+clock/calendar simulation do not renew inactivity or absolute expiry. Expired/revoked sessions cannot be
+revived by an activity call. This is inactivity tracking, not proof of a human: a stolen valid token could
+call the activity endpoint, but its absolute lifetime is still bounded.
+
+The shared-hostel, one-tap Start duty flow remains. A different phone must have signed in within fifteen
+minutes. Taking duty serializes on account then hostel locks, rechecks the caller after waits, revokes every
+other guard session for that hostel (including standby phones), rotates the surviving token and records an
+audit event. The prior phone loses read and write access. Simultaneous takeovers have one winner. Retrying
+Start duty on the already-active phone does not rotate again, extend expiry or duplicate the audit record.
+If a rotation commits but its response/cookie is lost, that phone must sign in again; no old-token grace
+window is introduced. Already-issued gate/setup grants are not retroactively erased by session revocation.
+
+Every existing protected guard write repeats the session/duty check inside its write transaction using
+the same lock order as takeover. A request paused after its pre-handler cannot write after takeover commits.
+Other endpoint groups still receive their ordinary per-request authorization; the complete endpoint and
+in-flight authorization audit remains step 4. Reads already authorized before revocation may finish.
+
+Administrator Settings now provides an account selector, required reason and Sign out all devices action.
+The server requires an administrator password/session and a sign-in within fifteen minutes. Self logout-all
+is also available at POST /api/auth/logout-all with the same freshness requirement. Both revoke sessions,
+clear associated duty and increment an account epoch. The epoch blocks in-flight password logins and OTPs
+issued before revocation from silently recreating access. Legitimate new sign-ins remain possible. This
+does not change a shared password: anyone who still knows it can sign in again. Rotate that password when
+access should be withdrawn; individual guard identities have deliberately not been introduced.
+
+Password replacement rechecks its one-time authorization under the account lock, rotates the current
+token, revokes other sessions/duty and invalidates older OTPs. It preserves the session's absolute deadline.
+Ordinary logout clears current duty and is safe to retry. Open SSE connections revalidate before each signal
+and every 25 seconds, closing on expiry/revocation or database failure. Streams still send only refresh
+signals, not student data. The browser rechecks authentication after pending mutations settle so token
+rotation does not make the surviving phone sign itself out, and returns expired sessions to sign-in.
+
+Validation on 28 November 2026:
+- Eighteen API tests and two foreground-activity tests pass locally, covering expiry, takeover/revocation
+  races, stale requests, password reset reuse, OTP/login resurrection, streams and restart persistence.
+- Full suite: 64 passed; build, repository hygiene and real HTTP/SSE/restart smoke passed.
+- Browser with disposable in-memory data: administrator account selector/reason, self sign-out-everywhere,
+  return to sign-in, guard Start duty, token rotation and reload retaining duty; no console errors observed.
+  No new physical-phone validation is claimed.
+- CI runs OTP and session suites against pooled PostgreSQL 17, with additional lock-wait expiry regressions.
+  The PR records the result. This does not establish hosted capacity or a complete independent security audit.
+
+Reference: https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html
+
 ## Remaining, one step at a time
 
-3. Sessions and guard handover: role-specific expiry, real inactivity, revocation and controlled takeover.
 4. Authorization and gate credentials: complete endpoint scope audit, administration MFA, gate-key rotation.
 5. Production, proxy/database and browser controls: trusted forwarding, CSRF/CSP, TLS and least privilege.
 6. Recovery, monitoring and the complete explicit abuse-test suite; independent review before official data.

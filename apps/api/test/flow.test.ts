@@ -171,12 +171,12 @@ test('PIN safety: wrong-gate PIN rejected, replacement invalidates old PIN', asy
 test('new Start duty removes the previous phone\'s approval access', async () => {
   const phoneA = new Client(), phoneB = new Client();
   await phoneA.post('/api/auth/login', { email: ANNA_GUARD, password: PW });
-  await phoneB.post('/api/auth/login', { email: ANNA_GUARD, password: PW });
   await phoneA.post('/api/security/start-duty');
   assert.equal((await phoneA.get('/api/me')).body.duty.onDutyHere, true);
-  await phoneB.post('/api/security/start-duty');
-  assert.equal((await phoneA.get('/api/me')).body.duty.onDutyHere, false);
-  assert.equal((await phoneA.post('/api/security/enrolment/redeem', { code: 'AAAA-AAAA' })).body.error, 'not_on_duty');
+  await phoneB.post('/api/auth/login', { email: ANNA_GUARD, password: PW });
+  assert.equal((await phoneB.post('/api/security/start-duty')).status,200);
+  assert.equal((await phoneA.get('/api/me')).status,401);
+  assert.equal((await phoneA.post('/api/security/enrolment/redeem', { code: 'AAAA-AAAA' })).status,401);
   assert.equal((await phoneB.get('/api/me')).body.duty.onDutyHere, true);
 });
 

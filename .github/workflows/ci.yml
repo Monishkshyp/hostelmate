@@ -48,8 +48,8 @@ jobs:
         run: npm run check:repo
       - name: Run automated tests
         run: npm test
-      - name: Verify OTP security against pooled PostgreSQL
-        run: node --import tsx --test apps/api/test/otp.test.ts
+      - name: Verify OTP and session security against pooled PostgreSQL
+        run: node --import tsx --test apps/api/test/otp.test.ts apps/api/test/sessions.test.ts
         env:
           TEST_POSTGRES_URL: postgresql://127.0.0.1:5432/hostelmate_test
           PGUSER: hostelmate_test
