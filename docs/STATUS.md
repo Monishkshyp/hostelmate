@@ -14,7 +14,7 @@ The original Downloads source and earlier phone previews are preserved outside t
   Detail swipe-back reveals the retained underlying page. Form inputs retain their normal editing gestures.
 - Mobile viewport uses the drawable visual viewport, bounded by `innerHeight`/`innerWidth`; no forced
   large viewport height and no translucent iOS status-bar workaround. Manifest and public-shell service worker.
-- Server allowlist, OTP expiry/attempt limits, password hashes, session cookies, role and hostel scope.
+- Server allowlist, OTP expiry/attempt limits, Argon2id password hashes with legacy scrypt upgrade, session cookies, role and hostel scope.
 - Signup email/OTP checkpoint in session storage; verified account state resumes on the server. Passwords/OTP values are not checkpointed.
 - Guard Start duty; previous phone loses write/approval access. Identity-checked guard-issued five-minute
   setup code, gate code redemption, emailed demo PIN, activation at the gate, replacement/revocation.
@@ -50,7 +50,7 @@ send queue and announcement correction workflow are still pending.
 
 ## Verified
 
-- 25 automated tests pass: the original auth/gate tests plus deadlines, snooze, scope, leave/declarations,
+- 32 automated tests pass: the original auth/gate tests plus deadlines, snooze, scope, leave/declarations,
   holiday rules, notices, parcel and mess deduplication, new enrolment, delayed upload, replay protection,
   stopped-database backup restoration, single-process locking and abrupt-process-exit persistence.
 - API and React TypeScript checks pass; Vite production bundle builds.
@@ -96,3 +96,9 @@ ignores descendant capture-loss events and cancels only when the gesture's actua
 This applies to the page surface and dock. Regression tests replay that touch-specific capture transfer.
 Desktop browser drag checks pass, and the project owner subsequently confirmed the fix on the iPhone.
 Pointer-event reference: https://www.w3.org/TR/pointerevents3/#implicit-pointer-capture
+
+## Password hardening — 28 November 2026
+
+Seven new password tests pass, including migration and reset/login races. The accepted-main suite has 32
+passing tests; build and real HTTP/restart smoke pass. See [security progress](SECURITY-PROGRESS.md).
+This branch starts from accepted main and excludes the paused, unmerged outpass work.

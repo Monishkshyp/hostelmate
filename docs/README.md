@@ -13,6 +13,7 @@ Read [SETUP](SETUP.md) first if you are joining the project, then [ARCHITECTURE]
 | [Demo](DEMO.md) | Fictional accounts and the end-to-end demo walkthrough |
 | [Data and recovery](DATA-AND-RECOVERY.md) | Storage, backups, restore boundaries and future database connection |
 | [Contributing](../CONTRIBUTING.md) | Branch, issue, PR and review workflow |
+| [Security progress](SECURITY-PROGRESS.md) | Ordered hardening, evidence and remaining gaps |
 | [Security](../SECURITY.md) | Data/credential boundaries and reporting a problem |
 | [Verification record](verification.json) | Machine-readable record of the most recent checks |
 | [Historical archive](archive/README.md) | Import provenance and retired scripts; not current setup instructions |

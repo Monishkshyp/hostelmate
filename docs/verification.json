@@ -1,8 +1,8 @@
 {
-  "date": "2026-11-27",
+  "date": "2026-11-28",
   "automated": {
     "command": "node scripts/project.mjs test",
-    "passed": 25,
+    "passed": 32,
     "failed": 0,
     "scope": "API integration, frontend gesture regressions, local persistence, closed-database backup restoration, single-owner locking and abrupt-process exit",
     "hosted_postgresql": "Not tested"
@@ -48,5 +48,11 @@
     "url": "https://github.com/Monishkshyp/hostelmate/actions/runs/46040893586",
     "runner": "GitHub-hosted Ubuntu, Node 24",
     "scope": "Locked install, repository hygiene, 25 tests, TypeScript and production bundle, HTTP/SSE/restart smoke"
+  },
+  "password_hardening": {
+    "status": "Passed locally",
+    "tests": 7,
+    "interoperability": "Independent argon2-cffi verification in both directions",
+    "hosted_performance": "Not measured"
   }
 }

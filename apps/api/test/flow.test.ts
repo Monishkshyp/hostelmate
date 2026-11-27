@@ -205,7 +205,7 @@ test('expired enrolment codes fail; admin sees the overview; admin can revoke a 
   const m = ov.students.find((s: any) => s.name === 'Alex Morgan');
   assert.equal((await admin.post(`/api/admin/students/${m.id}/revoke-pin`)).body.revoked >= 1, true);
   const row = (await db.query('SELECT password_hash FROM accounts WHERE email=$1', [MONISH])).rows[0];
-  assert.ok(row.password_hash.startsWith('scrypt$') && !row.password_hash.includes(PW));
+  assert.ok(row.password_hash.startsWith('$argon2id$') && !row.password_hash.includes(PW));
 });
 
 test('brute-forcing PINs locks the kiosk temporarily (runs last: lockout is per kiosk)', async () => {
