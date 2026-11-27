@@ -807,8 +807,10 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
       return false;
     };
     const on = async(e: LiveEvent) => {
-      if(!await recheck())return;
       const mine = a.role === 'admin' || (a.role === 'mess' && e.hostelId === a.hostelId) || (a.role === 'student' && e.studentId === a.studentId) || (a.role === 'security' && e.hostelId === a.hostelId);
+      // Revalidate delivered signals and revocations; unrelated student traffic must not query every session.
+      if(!mine&&e.type!=='session')return;
+      if(!await recheck())return;
       if (mine) reply.raw.write(`data: ${JSON.stringify({ type: e.type })}\n\n`);   // no payload: clients refetch through authorised endpoints
     };
     bus.on('live', on);

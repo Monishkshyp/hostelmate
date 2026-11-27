@@ -196,7 +196,7 @@ test('open streams revalidate on events, close on revocation, and do not keep se
 test('stream rechecks also reject expiry changes made outside this app process',async t=>{
  const {db,app,login,session}=await fixture(t);const c=await login();await app.listen({port:0,host:'127.0.0.1'});const address=app.server.address();assert.ok(address&&typeof address!=='string');
  const controller=new AbortController();t.after(()=>controller.abort());const response=await fetch(`http://127.0.0.1:${address.port}/api/stream`,{headers:{cookie:c.cookie},signal:controller.signal});const reader=response.body!.getReader();await reader.read();
- await db.query("UPDATE sessions SET expires_at=clock_timestamp()-interval '1 second' WHERE id=$1",[(await session(c)).id]);publish({type:'external-test-signal'});
+ await db.query("UPDATE sessions SET expires_at=clock_timestamp()-interval '1 second' WHERE id=$1",[(await session(c)).id]);publish({type:'session'});
  let timer:ReturnType<typeof setTimeout>|undefined;
  try{const chunk=await Promise.race([reader.read(),new Promise<never>((_,reject)=>{timer=setTimeout(()=>reject(new Error('Expired stream was not closed')),5000);})]);assert.match(new TextDecoder().decode(chunk.value),/event: session-ended/);}
  finally{clearTimeout(timer);controller.abort();}
