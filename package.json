@@ -12,6 +12,16 @@
     "db:seed": "node scripts/project.mjs seed",
     "test": "node scripts/project.mjs test",
     "build": "node scripts/project.mjs build",
-    "start": "node scripts/project.mjs start"
+    "start": "node scripts/project.mjs start",
+    "check:repo": "node scripts/check-repository.mjs",
+    "typecheck": "node scripts/project.mjs typecheck",
+    "test:api": "node scripts/project.mjs test:api",
+    "test:web": "node scripts/project.mjs test:web",
+    "test:http": "node scripts/http-smoke.mjs",
+    "db:demo-accounts": "node --import tsx scripts/demo-accounts.mts"
+  },
+  "engines": {
+    "node": ">=24 <25",
+    "npm": ">=11"
   }
 }

@@ -1,0 +1,28 @@
+name: Bug report
+description: Report a reproducible problem in Hostel Mate.
+labels: ["type:bug"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened?
+      description: Include what you expected instead. Use fictional student data in recordings and logs.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      placeholder: "1. Sign in as…\n2. Open…\n3. Try…"
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Device and browser
+      placeholder: "iPhone / iOS version / Safari or Home Screen app"
+  - type: input
+    id: version
+    attributes:
+      label: Commit or preview version
+      description: Paste the short commit hash or the preview URL version if known.

@@ -1,0 +1,95 @@
+# Setup for a new collaborator
+
+## Requirements
+
+- Git.
+- Node.js **24** with npm. The repository includes `.nvmrc` and `.node-version` for version managers.
+- macOS or Linux for the optional Python server/backup helpers. Python is not needed for the main Node workflow.
+
+Use your own GitHub login and accept the owner's collaborator invitation before cloning the private repo.
+Do not share the owner's GitHub token or a cloud account password.
+
+## Fresh clone
+
+```sh
+git clone https://github.com/Monishkshyp/hostelmate.git
+cd hostelmate
+npm ci
+npm run db:seed
+npm run db:demo-accounts
+npm run build
+npm start
+```
+
+Open http://localhost:3000. The seed creates a local PGlite database, two hostels and 17 fictional approved
+identities. `db:demo-accounts` creates missing accounts with the demo password; omit it to try signup/OTP.
+Use `alex@example.com` / `Demo hostel mate 2026!` for the student screen. Other roles are in [DEMO](DEMO.md).
+
+No `.env` or external service is required. The demo generates a local development secret and writes emails
+to its development mailbox, not to Gmail. Each computer has its own database and kiosk keys.
+
+To apply later schema changes, stop the API and run `npm run db:migrate`. Do not delete `.local` to resolve
+an error without first deciding whether its demo history and pairing keys should be preserved.
+
+## Hot reload
+
+After seeding, use two terminals:
+
+```sh
+# Terminal 1
+npm run dev:api
+```
+
+```sh
+# Terminal 2
+npm run dev:web
+```
+
+Open http://localhost:5173. Vite proxies `/api` to port 3000. Run either the normal API server or the watch
+server, not both against the same `.local` database. Stop the foreground server with Ctrl+C.
+
+## Checks
+
+| Command | What it verifies |
+| --- | --- |
+| `npm run check:repo` | Forbidden tracked files, common credential patterns, fictional roster |
+| `npm run typecheck` | API, frontend and frontend-test TypeScript |
+| `npm test` | API/persistence tests and frontend gesture regression tests |
+| `npm run test:api` / `npm run test:web` | Focused backend or frontend suite |
+| `npm run build` | TypeScript checks and the built web/PWA shell |
+| `npm run test:http` | Actual HTTP, live updates and restart persistence with disposable data |
+
+CI runs the repository check, tests, build and HTTP smoke test. These do not prove physical-device UI
+behaviour; record iPhone/Android checks separately in the PR.
+
+## Phone testing
+
+Run the API on a host reachable from the phone and connect both devices to the same Wi-Fi. On macOS/Linux,
+the optional detached helper is `python3 scripts/local-server.py start --lan`; stop it with the same command
+using `stop`. For an ordinary foreground server, the default API listener accepts LAN connections.
+
+Open `http://YOUR_COMPUTER_WIFI_IP:3000` on the phone. `localhost` on the phone means the phone itself.
+The address can change when Wi-Fi changes. The computer must stay awake. Plain LAN HTTP does not support
+cold-launch service-worker caching; use localhost for local offline checks or HTTPS when deployed.
+
+## Optional environment
+
+The API reads process environment values. `.env.example` documents them, but merely copying it to `.env`
+does not load it. Export values in your shell or use Node's explicit loader:
+
+```sh
+node --env-file=.env scripts/project.mjs start
+```
+
+Leave `DATABASE_URL` unset for PGlite. `DATABASE_URL` selects real PostgreSQL, which still needs a verified
+hosting/access/backup setup before official use. Keep every real value outside Git.
+
+## Troubleshooting
+
+- **Wrong Node version / missing npm:** install Node 24 with npm; reopen the terminal and check `node --version` / `npm --version`.
+- **Local database already in use:** stop the existing API before running seed/migrate or starting another API.
+- **Port 3000 occupied:** stop the earlier demo process; do not start a second process on another port against the same data.
+- **No Gmail message:** use the local demo mailbox. Real delivery is not configured.
+- **No gate PIN yet:** finish the guard-issued setup flow in [DEMO](DEMO.md); gate pairing is separate from student login.
+- **HTTP smoke test fails to listen:** ensure loopback port 3111 is free and local networking is allowed.
+- **A change is missing on the phone:** reload the page/app before testing; retain the accepted font and viewport settings.

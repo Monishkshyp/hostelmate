@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {pageTarget,dockTarget,boundedPosition,captureLossCancels} from '../../web/src/components/gesture.ts';
+import {pageTarget,dockTarget,boundedPosition,captureLossCancels} from '../src/components/gesture.ts';
 
 test('paused page drags settle by distance and return when short',()=>{
  assert.equal(pageTarget(1,-70,390,0,4),1);

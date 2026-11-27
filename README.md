@@ -1,54 +1,87 @@
 # Hostel Mate
 
-The main application is here: React/Vite web app + Fastify/TypeScript API + a PostgreSQL schema.
-The approved, standalone design previews are preserved in `design/previews/`. The application screens
-now use the same dark direction and call the API; the previews remain design references.
+A college-hostel web app for students, security, mess staff and administration. It replaces daily gate
+register entries with a verified digital record and keeps hostel updates in one place.
 
-Read `docs/STATUS.md` for implemented features and remaining work, `docs/DEMO.md` for the walkthrough,
-and `docs/DATA-AND-RECOVERY.md` for storage and backup details.
+**Current stage:** working local demo with fictional data. Daily verification, gate PIN setup, reminders and
+snooze, mess announcements and parcel notices are implemented. Outpasses, complaints, official college
+sync, real email/push, hardware and cloud deployment are still pending. See [current status](docs/STATUS.md).
 
-## Local setup
+## Start here
 
-Requires a current supported Node.js with npm (tested with Node 24). No PostgreSQL installation is needed for the local demo.
+| You want to… | Open |
+| --- | --- |
+| Run the app on your computer | [Setup guide](docs/SETUP.md) |
+| Make your first contribution | [Contributing](CONTRIBUTING.md) |
+| Understand frontend, API and database boundaries | [Architecture](docs/ARCHITECTURE.md) |
+| Pick the next piece of work | [Roadmap](docs/ROADMAP.md) and repository Issues |
+| Try the complete demo | [Demo walkthrough](docs/DEMO.md) |
+| Find all project documentation | [Documentation index](docs/README.md) |
+
+## Quick start
+
+Install **Node.js 24** with npm and Git. The local demo needs no AWS account, external database or email credentials.
 
 ```sh
 npm ci
 npm run db:seed
+npm run db:demo-accounts
 npm run build
 npm start
 ```
 
-Open http://localhost:3000. `/gate` is a separately paired gate interface. Only fictional `example.com`
-accounts are in the checked-in roster: 12 students, 2 shared security accounts, 2 mess accounts and 1 administrator.
-Email is a local development mailbox. Nothing is sent to real email addresses.
+Open **http://localhost:3000**. Sign in as `alex@example.com` with `Demo hostel mate 2026!`.
+The optional `db:demo-accounts` command creates missing fictional accounts only; omit it to test signup and
+email OTP through the on-screen development mailbox. [All demo roles and emails](docs/DEMO.md#accounts).
 
-If npm is unavailable but dependencies are installed, these commands use Node directly:
+The API stores its local database and generated development secret in ignored `.local/`. Each collaborator
+has their own data. Stop the server before seeding or backing up that directory.
 
-```sh
-node scripts/project.mjs seed
-node scripts/project.mjs test
-node scripts/project.mjs build
-node scripts/project.mjs start
+## Repository layout
+
+```text
+hostelmate/
+├── apps/
+│   ├── web/                   React + Vite frontend
+│   │   ├── src/pages/         Student, Security, Mess, Admin, Auth and Gate
+│   │   ├── src/components/    Shared UI and swipe navigation
+│   │   ├── public/            App icons, manifest and public-shell service worker
+│   │   └── test/              Frontend gesture regression tests
+│   └── api/                   Fastify + TypeScript backend
+│       ├── src/               Auth, access checks, gate events and daily rules
+│       └── test/              API, database and persistence tests
+├── database/
+│   ├── migrations/            Numbered, additive PostgreSQL migrations
+│   └── seeds/                 Fictional example.com college roster
+├── design/previews/           Approved design references; independent mock data
+├── docs/                      Setup, architecture, decisions, roadmap and verification
+├── scripts/                   Project commands, HTTP smoke test, server and backup helpers
+├── .github/                   CI, issue forms, PR template and default code reviewer
+├── infra/                     Hosting notes; no provisioned infrastructure yet
+└── packages/shared/           Reserved for shared contracts; not a built package yet
 ```
 
-For a detached local preview, `python3 scripts/local-server.py start` (loopback only), or add `--lan`
-to test on another device on the same Wi-Fi. Stop it with `python3 scripts/local-server.py stop`.
-The local database has a single-process ownership lock; stop the server before seeding or backing up.
+## Development and checks
 
-## Project map
+For hot reload, use two terminals: `npm run dev:api` and `npm run dev:web`. Open the frontend on
+http://localhost:5173; it proxies API requests to port 3000. Use one API process per local database.
 
-- `apps/web/src/pages/`: authentication, student, security, mess, admin and gate screens.
-- `apps/web/src/components/`: shared navigation, rows, statuses, inbox and development mailbox.
-- `apps/web/src/gateQueue.ts`: IndexedDB gate outbox. No raw PIN is stored in that outbox.
-- `apps/api/src/app.ts`: authentication, scoped routes, enrolment, gate actions and live updates.
-- `apps/api/src/daily.ts`: IST calendar/deadline calculations, follow-up lists and durable in-app reminders.
-- `database/migrations/`: versioned, additive database changes.
-- `database/seeds/`: fictional college roster fixture.
-- `design/previews/`: preserved approved UI references.
-- `docs/`: current decisions, setup, verification, remaining work and recovery.
-- `infra/`: infrastructure notes; no cloud resources provisioned.
-- `scripts/`: portable project commands, local server control, demo fixtures and backup helper.
+```sh
+npm run check:repo   # Tracked-file hygiene and fictional-roster check
+npm test            # Backend + frontend regression tests
+npm run build       # TypeScript checks and web bundle
+npm run test:http   # Disposable database, actual HTTP/SSE and graceful restart check
+```
 
-Runtime data, pairing keys, secrets, dependencies and build output are excluded from Git. No official college
-records or biometric templates are included. A configured `DATABASE_URL` selects hosted PostgreSQL later;
-that connection and its backups still need deployment-specific verification.
+GitHub Actions runs these checks for pull requests and pushes to `main`. It does not deploy anything.
+Desktop/browser checks do not replace physical iPhone/Android testing for gestures. The latest swipe fix
+was confirmed by the project owner on an iPhone; preserve that behaviour when refining the UI.
+
+## Working together
+
+Use one short-lived branch per issue, agree on the API/data shape when a task spans frontend and backend,
+then open a PR for review. Keep `main` as the working demo. [Detailed workflow](CONTRIBUTING.md).
+
+Secrets, pairing keys, runtime databases, backups and real student/biometric records stay outside Git.
+Read [security boundaries](SECURITY.md) and [data and recovery](docs/DATA-AND-RECOVERY.md) before integrating
+college data or deploying. Private source control is not a database backup.

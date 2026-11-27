@@ -1,0 +1,24 @@
+name: Feature or improvement
+description: Define a feature with a clear completion condition.
+labels: ["type:feature"]
+body:
+  - type: textarea
+    id: purpose
+    attributes:
+      label: Problem to solve
+      description: Describe who needs it and when.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected workflow
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Done when
+      description: List observable behaviours that a reviewer can check.
+    validations:
+      required: true

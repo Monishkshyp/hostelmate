@@ -1,5 +1,5 @@
 {
-  "source": "/Users/monishkashyap/Downloads/hostel-app",
+  "source": "Original local hostel-app snapshot, retained separately before consolidation",
   "copied_on": "2026-11-27",
   "original_unchanged": true,
   "files": {
@@ -42,5 +42,6 @@
     "design/previews/guard.html": "528af6ac1cc4a3faa5592081a492896ba9c4fe20f061d687934f41ee61bb9af1",
     "database/migrations/001_init.sql": "4d2effab4a3fbdeda7ae443405a2484247a7931adbfb79b8a00d4e76495d1488",
     "database/seeds/demo-roster.json": "f969558c14eadeb2ed6c6474556ddfabc71aa016b122594da8a7683eb81a5518"
-  }
+  },
+  "purpose": "Historical import checksums; these do not describe the current source tree"
 }

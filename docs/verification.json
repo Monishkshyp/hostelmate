@@ -4,7 +4,7 @@
     "command": "node scripts/project.mjs test",
     "passed": 25,
     "failed": 0,
-    "scope": "API integration, local persistence, closed-database backup restoration, single-owner locking and abrupt-process exit",
+    "scope": "API integration, frontend gesture regressions, local persistence, closed-database backup restoration, single-owner locking and abrupt-process exit",
     "hosted_postgresql": "Not tested"
   },
   "build": "API TypeScript, web TypeScript and Vite production bundle passed",
@@ -21,9 +21,9 @@
     "Calendar override and non-college-day status; restored real time afterwards",
     "Swipes starting on notification cards and action buttons select adjacent pages without submitting their buttons",
     "Tabs retain separate scroll positions; profile right-swipe returns to the retained base page",
-    "Continuous mounted-page track with original 14px base; physical touch hold/reverse still requires iPhone review"
+    "Continuous mounted-page track with original 14px base; finger-swipe fix subsequently confirmed by project owner on iPhone"
   ],
-  "physical_device": "New React version still requires physical iPhone and Android review",
+  "physical_device": "Project owner confirmed corrected React swipes on iPhone; broader Android/device review pending",
   "security": "Scoped controls tested; not a complete independent security audit",
   "deployment": "Local only; no AWS resources or GitHub remote created",
   "http_smoke": {
@@ -34,6 +34,13 @@
   "touch_capture_fix": {
     "cause": "Child lostpointercapture bubbled during implicit-to-parent touch capture transfer and cancelled the gesture",
     "regression": "Child transfer stays active; genuine owner capture loss cancels; unrelated pointer ignored",
-    "physical_iPhone": "Not verified after this fix"
-  }
+    "physical_iPhone": "Confirmed working by the project owner after the fix"
+  },
+  "contributor_setup": {
+    "date": "2026-11-27",
+    "runtime": "Official Node.js 24.22.3 on macOS arm64",
+    "scope": "Source-only checkout, locked npm ci, repository hygiene, 25 tests, production build, HTTP/SSE/restart smoke, demo seed and demo account creation",
+    "status": "Passed"
+  },
+  "github_ci": "Workflow configured; first hosted run pending"
 }

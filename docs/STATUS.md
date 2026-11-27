@@ -61,8 +61,12 @@ send queue and announcement correction workflow are still pending.
   reconnect upload and both dashboards updating. Mess announcement reached the student inbox.
 - Browser: forgiving partial tab drag; 300px and 390px effective viewports without horizontal overflow;
   original font sizing and dock position; admin access, corrected demo clock, persisted snooze and profile.
-- The existing phone-preview version was previously confirmed by the user on a physical iPhone. This new
-  React app still needs the user's physical iPhone/Android review; browser emulation does not establish that.
+- The project owner confirmed the corrected React finger-swipe behaviour on a physical iPhone. Broader
+  Android/physical-device coverage is still pending; browser emulation does not establish that.
+
+- Contributor setup verified from a source-only checkout with standard Node 24: clean locked install, repository
+  check, all tests, production build, HTTP/restart smoke, seed and demo account creation.
+- Repository now includes setup/architecture/contribution guides, issue and PR templates, and a pinned CI workflow.
 
 ## Remaining
 
@@ -85,5 +89,5 @@ The iPhone recording showed swipes stalling while tab taps worked. The parent ha
 on a bubbling `lostpointercapture` from the touched child when capture transferred to the parent. The fix
 ignores descendant capture-loss events and cancels only when the gesture's actual owner loses capture.
 This applies to the page surface and dock. Regression tests replay that touch-specific capture transfer.
-Desktop browser drag checks still pass; this change has not been physically verified on the user's iPhone.
+Desktop browser drag checks pass, and the project owner subsequently confirmed the fix on the iPhone.
 Pointer-event reference: https://www.w3.org/TR/pointerevents3/#implicit-pointer-capture

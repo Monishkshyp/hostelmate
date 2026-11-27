@@ -12,3 +12,11 @@
   departure. Browser-only UI checks do not establish physical-device compatibility or production security.
 - Keep external hosting, real email/push, official roster sync and hardware status explicit. Do not publish or
   provision a new service merely to perform local development.
+
+## Collaboration
+
+- Read CONTRIBUTING.md for the branch/PR workflow and docs/ARCHITECTURE.md for code ownership boundaries.
+- Frontend tests live in apps/web/test; API/persistence tests live in apps/api/test. The root runner executes both.
+- Run npm run check:repo before committing. CI runs the repository check, test suite, build and HTTP smoke test.
+- New contributors should be able to follow docs/SETUP.md without this chat or the original local source.
+- Update STATUS when a feature becomes working, DECISIONS when agreed behaviour changes, and ROADMAP/Issues for ownership.
