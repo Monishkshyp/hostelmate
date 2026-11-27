@@ -1,0 +1,870 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#080808">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Hostel Mate">
+<link rel="manifest" href="/guard.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="/icon-192.png">
+<title>Hostel Mate</title>
+<script src="/lucide.js" defer></script>
+</head>
+<body>
+<div id="hm-guard-study" >
+  <div class="hm-stage">
+    <div class="hm-phone" aria-label="Hostel Mate guard dashboard preview">
+      <div class="hm-base">
+        <header class="hm-header">
+          <span class="hm-brand">hostelmate<span>.</span></span>
+          <button type="button" class="hm-icon-button cursor-interaction" data-service="duty" aria-label="Duty and hostel account"><i data-lucide="shield-check" aria-hidden="true"></i></button>
+        </header>
+        <main class="hm-main">
+          <section class="hm-page" data-page="home" aria-label="Home">
+            <div class="hm-greeting"><p>Demo Hostel</p><span>Security desk <b>·</b> Thursday, 26 Nov</span></div>
+            <button type="button" class="g-duty cursor-interaction" data-start-duty><i data-lucide="log-in" aria-hidden="true"></i><span>Start duty on this phone</span><i data-lucide="chevron-right" aria-hidden="true"></i></button>
+            <div class="hm-status">
+              <p class="hm-kicker">EVENING FOLLOW-UP · 8:35 PM</p>
+              <h1><span data-pending-count>2 students</span><br>need a follow-up.</h1>
+              <p class="hm-deadline">Gate verification was due by <strong>8:30 PM</strong></p>
+              <button type="button" class="hm-primary cursor-interaction" data-followup>View follow-up list <i data-lucide="arrow-right" aria-hidden="true"></i></button>
+            </div>
+            <div class="hm-section-title"><h2>Needs attention</h2><span>Evening verification</span></div>
+            <div data-followup-list></div>
+            <div class="hm-section-title hm-last-title"><h2>Recent activity</h2><span>Gate synced · 8:35 PM</span></div>
+            <div data-outpass-checkins><p class="g-copy">No outpass check-ins yet today.</p></div>
+          </section>
+          <section class="hm-page" data-page="students" aria-label="Students" hidden>
+            <div class="hm-page-heading"><h1>Students</h1><p>Demo Hostel · 6 students</p></div>
+            <label class="g-search"><i data-lucide="search" aria-hidden="true"></i><input type="search" placeholder="Name, room or roll number" aria-label="Search students"></label>
+            <div class="g-filters" aria-label="Student filters">
+              <button type="button" class="cursor-interaction" data-filter="all" aria-pressed="true">All</button>
+              <button type="button" class="cursor-interaction" data-filter="pending" aria-pressed="false">Follow-up</button>
+              <button type="button" class="cursor-interaction" data-filter="verified" aria-pressed="false">Verified</button>
+            </div>
+            <p class="g-list-caption" data-result-count aria-live="polite">6 students</p>
+            <div data-student-list></div>
+          </section>
+          <section class="hm-page" data-page="services" aria-label="Services" hidden>
+            <div class="hm-page-heading"><h1>Services</h1><p>Demo Hostel</p></div>
+            <button type="button" class="hm-row cursor-interaction" data-service="enrol"><i data-lucide="key-round" aria-hidden="true"></i><span class="hm-row-text"><strong>Gate enrolment</strong><small>Check student details and issue a code</small></span><i data-lucide="chevron-right" aria-hidden="true"></i></button>
+            <button type="button" class="hm-row cursor-interaction" data-service="parcel"><i data-lucide="package" aria-hidden="true"></i><span class="hm-row-text"><strong>Parcels</strong><small>Record receipt and notify a student</small></span><i data-lucide="chevron-right" aria-hidden="true"></i></button>
+            <button type="button" class="hm-row cursor-interaction" data-service="outpass"><i data-lucide="ticket" aria-hidden="true"></i><span class="hm-row-text"><strong>Outpass register</strong><small>Departures, returns and overdue outings</small></span><i data-lucide="chevron-right" aria-hidden="true"></i></button>
+            <button type="button" class="hm-row cursor-interaction" data-service="leave"><i data-lucide="calendar-check" aria-hidden="true"></i><span class="hm-row-text"><strong>Approved leave</strong><small>Record a checked paper application</small></span><i data-lucide="chevron-right" aria-hidden="true"></i></button>
+            <button type="button" class="hm-row cursor-interaction" data-service="complaint"><i data-lucide="wrench" aria-hidden="true"></i><span class="hm-row-text"><strong>Complaints</strong><small>1 open · Tap to review and contact staff</small></span><i data-lucide="chevron-right" aria-hidden="true"></i></button>
+          </section>
+          <section class="hm-page" data-page="inbox" aria-label="Inbox" hidden>
+            <div class="hm-page-heading"><h1>Inbox</h1></div>
+            <div class="hm-section-title"><h2>Today</h2><span>Hostel updates</span></div>
+            <button type="button" class="hm-row hm-notice cursor-interaction" data-followup><i data-lucide="clock-3" aria-hidden="true"></i><span class="hm-row-text"><strong>Evening follow-up is ready</strong><small>Students awaiting verification · 8:30 PM</small></span><i data-lucide="chevron-right" aria-hidden="true"></i></button>
+            <button type="button" class="hm-row hm-notice cursor-interaction" data-service="complaint"><i data-lucide="wrench" aria-hidden="true"></i><span class="hm-row-text"><strong>Leaking tap reported</strong><small>Mira Chen · Room 104 · 7:50 PM</small></span><i data-lucide="chevron-right" aria-hidden="true"></i></button>
+            <button type="button" class="hm-row hm-notice cursor-interaction" data-student="sam"><i data-lucide="message-circle" aria-hidden="true"></i><span class="hm-row-text"><strong>Sam sent an explanation</strong><small>“Stayed in today” · Room 102</small></span><i data-lucide="chevron-right" aria-hidden="true"></i></button>
+            <div class="g-local-log" aria-live="polite" data-log></div>
+          </section>
+        </main>
+      </div>
+      <nav class="hm-dock" aria-label="Guard navigation">
+        <span class="hm-selection" aria-hidden="true"></span>
+        <button type="button" class="hm-nav-button cursor-interaction" data-go="home" aria-label="Home" aria-current="page"><i data-lucide="house" aria-hidden="true"></i><span>Home</span></button>
+        <button type="button" class="hm-nav-button cursor-interaction" data-go="students" aria-label="Students"><i data-lucide="users" aria-hidden="true"></i><span>Students</span></button>
+        <button type="button" class="hm-nav-button cursor-interaction" data-go="services" aria-label="Services"><i data-lucide="layout-grid" aria-hidden="true"></i><span>Services</span></button>
+        <button type="button" class="hm-nav-button cursor-interaction" data-go="inbox" aria-label="Inbox"><i data-lucide="bell" aria-hidden="true"></i><span>Inbox</span></button>
+      </nav>
+      <section class="hm-detail g-detail" role="dialog" aria-modal="true" aria-labelledby="g-detail-title" hidden>
+        <header class="hm-detail-header"><button type="button" class="hm-icon-button cursor-interaction" data-close aria-label="Back"><i data-lucide="arrow-left" aria-hidden="true"></i></button><span data-detail-section></span></header>
+        <div class="hm-inner-scroll"><div class="hm-detail-content"><h1 id="g-detail-title"></h1><div data-detail-body></div></div></div>
+      </section>
+      <p class="g-toast" role="status" hidden></p>
+    </div>
+  </div>
+</div>
+<style>
+#hm-guard-study{background:transparent;padding:28px 4px 18px}
+#hm-guard-study .hm-stage{display:flex;justify-content:center;width:100%}
+#hm-guard-study .hm-phone{--hm-inset:30px;--hm-radius:40px;--hm-motion:120ms;box-sizing:border-box;position:relative;isolation:isolate;width:100%;max-width:390px;min-height:730px;overflow:hidden;border:1px solid #292929;border-radius:var(--hm-radius);background:#080808;color:#f4f4f4;font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:14px;line-height:1.5;letter-spacing:-.015em;color-scheme:dark}
+#hm-guard-study .hm-phone *{box-sizing:border-box}
+#hm-guard-study .hm-phone [hidden]{display:none!important}
+#hm-guard-study .hm-phone :where(button){font:inherit;letter-spacing:inherit;color:inherit;-webkit-tap-highlight-color:transparent}
+#hm-guard-study .hm-phone button:focus-visible{outline:2px solid #f4f4f4;outline-offset:3px}
+#hm-guard-study .hm-phone p,#hm-guard-study .hm-phone h1,#hm-guard-study .hm-phone h2{margin:0}
+#hm-guard-study .hm-phone svg{width:22px;height:22px;flex-shrink:0;stroke-width:1.7}
+#hm-guard-study .hm-header{display:flex;align-items:center;justify-content:space-between;padding:20px 22px 0}
+#hm-guard-study .hm-brand{font-size:21px;font-weight:650;letter-spacing:-1.1px}
+#hm-guard-study .hm-brand>span{color:#939393}
+#hm-guard-study .hm-avatar{display:grid;place-items:center;min-width:44px;min-height:44px;border-radius:50%;border:1px solid #414141;background:linear-gradient(145deg,#353535,#191919);font-size:14px;font-weight:550;letter-spacing:-.06em}
+#hm-guard-study .hm-main{position:relative;display:grid;padding:24px 22px 96px;min-height:688px}
+#hm-guard-study .hm-page{grid-area:1/1;align-self:start;min-width:0}
+#hm-guard-study .hm-main .hm-page[hidden]{display:block!important;visibility:hidden;pointer-events:none}
+#hm-guard-study .hm-greeting p{font-size:17px;font-weight:500;letter-spacing:-.35px}
+#hm-guard-study .hm-greeting>span{display:block;color:#aaa;font-size:12px;margin-top:3px}
+#hm-guard-study b{font-weight:400;margin:0 4px;color:#858585}
+#hm-guard-study .hm-status{margin:27px 0 28px}
+#hm-guard-study .hm-kicker{display:flex;align-items:center;gap:7px;font-size:11px;font-weight:500;letter-spacing:1.4px;color:#aaa}
+#hm-guard-study .hm-kicker svg{width:14px;height:14px}
+#hm-guard-study .hm-status h1{font-size:34px;font-weight:500;line-height:1.12;letter-spacing:-1.4px;margin:13px 0 13px}
+#hm-guard-study .hm-deadline{font-size:13px;color:#b4b4b4}
+#hm-guard-study .hm-deadline strong{font-weight:500;color:#f4f4f4}
+#hm-guard-study .hm-primary{border:0;border-radius:14px;min-height:46px;width:100%;padding:12px 15px;background:#efefef;color:#111;display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;font-weight:600;transition:transform 120ms,background 120ms}
+#hm-guard-study .hm-primary:active{transform:scale(.98);background:#d6d6d6}
+#hm-guard-study .hm-primary svg{width:17px;height:17px}
+#hm-guard-study .hm-status .hm-primary{margin-top:22px}
+#hm-guard-study .hm-status-note{font-size:11px;color:#999;text-align:center;margin-top:8px!important}
+#hm-guard-study .hm-section-title{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#hm-guard-study .hm-section-title h2{font-size:14px;font-weight:500}
+#hm-guard-study .hm-section-title>span{font-size:11px;color:#aaa}
+#hm-guard-study .hm-row{display:flex;width:100%;align-items:center;text-align:left;gap:13px;padding:17px 0;min-height:72px;border:0;border-bottom:1px solid #242424;background:transparent}
+#hm-guard-study .hm-row>svg:first-child{width:21px;height:21px;color:#c8c8c8}
+#hm-guard-study .hm-row>svg:last-child{width:16px;height:16px;color:#aaa}
+#hm-guard-study .hm-row-text{min-width:0;flex:1}
+#hm-guard-study .hm-row strong{display:block;font-size:13px;font-weight:500}
+#hm-guard-study .hm-row small{display:block;color:#aaa;font-size:11px;margin-top:4px}
+#hm-guard-study .hm-row:active{opacity:.68}
+#hm-guard-study .hm-row.hm-notice{padding:15px 14px;margin-top:10px;gap:12px;min-height:78px;border:0;border-radius:14px;background:#29292d;transition:background 160ms ease}
+#hm-guard-study .hm-notice .hm-row-text strong{font-size:14px;line-height:1.35;color:#f4f4f5}
+#hm-guard-study .hm-notice .hm-row-text small{color:#b9b9bf;font-size:12px;line-height:1.4;margin-top:4px}
+#hm-guard-study .hm-notice>svg:first-child{color:#ceced3;width:22px;height:22px}
+#hm-guard-study .hm-notice>svg:last-child{color:#b4b4bc}
+#hm-guard-study .hm-row.hm-notice.hm-notice-read{background:#141416}
+#hm-guard-study .hm-notice-read .hm-row-text strong{color:#bcbcc3}
+#hm-guard-study .hm-notice-read .hm-row-text small{color:#a1a1aa}
+@media(max-width:360px){#hm-guard-study .hm-row.hm-notice{padding:14px 12px;gap:10px}#hm-guard-study .hm-notice .hm-row-text strong{font-size:13px}#hm-guard-study .hm-notice .hm-row-text small{font-size:11px}}
+#hm-guard-study .hm-last-title{margin-top:25px}
+#hm-guard-study .hm-text-button{padding:5px 0 5px 8px;min-height:40px;background:transparent;border:0;font-size:11px;color:#b4b4b4}
+#hm-guard-study .hm-last-row{border-bottom:0;padding-top:9px}
+#hm-guard-study .hm-dock{position:absolute;z-index:5;left:var(--hm-inset);right:var(--hm-inset);bottom:18px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:center;min-height:62px;border:1px solid #3b3b3b;border-radius:999px;background:#191919;box-shadow:0 8px 28px #0008;transition:transform var(--hm-motion) cubic-bezier(.2,.75,.2,1),opacity var(--hm-motion)}
+#hm-guard-study .hm-selection{position:absolute;top:5px;bottom:5px;left:5px;width:calc((100% - 10px)/4);border-radius:999px;background:#3a3a3a;transition:transform var(--hm-motion) cubic-bezier(.2,.75,.2,1);pointer-events:none}
+#hm-guard-study .hm-nav-button{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:3px;min-width:0;min-height:60px;padding:0;border:0;border-radius:999px;background:transparent;color:#bcbcbc;font-size:11px;line-height:1.15}
+#hm-guard-study .hm-nav-button svg{width:20px;height:20px}
+#hm-guard-study .hm-nav-button.hm-preview-selected{color:#fff}
+#hm-guard-study .hm-nav-button.hm-preview-selected svg{stroke-width:2.15}
+#hm-guard-study .hm-dot{width:5px;height:5px;border-radius:50%;background:#eee;position:absolute;top:16px;left:calc(50% + 9px)}
+#hm-guard-study .hm-phone.hm-modal-open .hm-dock{transform:translateY(110px);opacity:0;pointer-events:none}
+#hm-guard-study .hm-page-heading{margin:12px 0 32px}
+#hm-guard-study .hm-page-heading h1{font-size:32px;letter-spacing:-1px;line-height:1.2;font-weight:500;margin:10px 0}
+#hm-guard-study .hm-page-heading>p:last-child{font-size:13px;color:#aaa}
+#hm-guard-study .hm-overlay{position:absolute;inset:0;z-index:10;display:flex;align-items:flex-end}
+#hm-guard-study .hm-scrim{position:absolute;inset:0;background:#000b}
+#hm-guard-study .hm-sheet{position:relative;width:100%;border-radius:26px 26px 0 0;background:#1b1b1b;padding:0 24px 28px}
+#hm-guard-study .hm-grab{display:grid;place-items:center;height:29px;margin:0 -14px}
+#hm-guard-study .hm-grab,#hm-guard-study .hm-sheet-top{touch-action:pan-x pinch-zoom}
+#hm-guard-study .hm-handle{width:34px;height:4px;border-radius:99px;background:#757575}
+#hm-guard-study .hm-sheet-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#hm-guard-study .hm-icon-button{display:grid;place-items:center;min-width:44px;min-height:44px;border:0;border-radius:50%;padding:10px;background:transparent}
+#hm-guard-study .hm-sheet h2{font-size:25px;font-weight:500;letter-spacing:-.7px;line-height:1.2;margin:10px 0 14px}
+#hm-guard-study .hm-sheet-copy{color:#c7c7c7;font-size:14px;margin-bottom:28px!important;line-height:1.65}
+#hm-guard-study .hm-detail{position:absolute;inset:0;display:flex;flex-direction:column;z-index:10;background:#0a0a0a;overflow:hidden}
+#hm-guard-study .hm-detail-header{display:flex;flex:none;align-items:center;gap:8px;padding:16px 14px 12px;font-weight:550;font-size:14px}
+#hm-guard-study .hm-inner-scroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden}
+#hm-guard-study .hm-main,#hm-guard-study .hm-dock,#hm-guard-study .hm-detail,#hm-guard-study .hm-inner-scroll{touch-action:pan-y pinch-zoom;overscroll-behavior-x:contain}
+#hm-guard-study .hm-dock,#hm-guard-study .hm-dragging{-webkit-user-select:none;user-select:none}
+#hm-guard-study .hm-dock{touch-action:none}
+#hm-guard-study .hm-dock::before{content:"";position:absolute;inset:-10px -6px;z-index:0}
+#hm-guard-study .hm-dock svg,#hm-guard-study .hm-dock button span{pointer-events:none}
+#hm-guard-study .hm-phone{container-type:inline-size}
+#hm-guard-study .hm-dock{padding-inline:5px}
+#hm-guard-study .hm-facts dd{overflow-wrap:anywhere}
+@container (max-width:275px){#hm-guard-study .hm-dock{left:8px;right:8px}}
+#hm-guard-study .hm-detail-content{padding:28px 24px}
+#hm-guard-study .hm-detail-content h1{font-size:31px;letter-spacing:-1.1px;line-height:1.16;font-weight:500;margin:13px 0}
+#hm-guard-study .hm-detail-sub{color:#aaa;font-size:13px}
+#hm-guard-study .hm-facts{margin:35px 0;padding:0}
+#hm-guard-study .hm-facts div{display:flex;justify-content:space-between;gap:12px;padding:16px 0;border-bottom:1px solid #292929;font-size:13px}
+#hm-guard-study .hm-facts dt{color:#aaa}
+#hm-guard-study .hm-facts dd{margin:0;text-align:right}
+#hm-guard-study .hm-detail-note{color:#aaa;font-size:12px;line-height:1.6}
+@keyframes hm-sheet-in{from{transform:translateY(100%)}to{transform:translateY(0)}}
+@keyframes hm-detail-in{from{transform:translateX(100%)}to{transform:translateX(0)}}
+@keyframes hm-page-in{from{transform:translateX(var(--hm-enter,24px));opacity:.5}to{transform:translateX(0);opacity:1}}
+@media(prefers-reduced-motion:reduce){#hm-guard-study .hm-phone *,#hm-guard-study .hm-phone *::before{animation:none!important;transition:none!important}}
+@media(max-width:360px){#hm-guard-study .hm-main{padding-left:18px;padding-right:18px}#hm-guard-study .hm-status h1{font-size:31px}#hm-guard-study .hm-row{gap:10px}#hm-guard-study .hm-row strong{font-size:12px}}
+#hm-guard-study .hm-profile-content {
+  padding: 0 clamp(15px, 6%, 25px) 32px;
+  color: #f5f5f5;
+  overflow-wrap: anywhere;
+}
+#hm-guard-study .hm-profile-identity {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 10px 0 25px;
+  text-align: center;
+}
+#hm-guard-study .hm-profile-monogram {
+  display: grid;
+  place-items: center;
+  width: 78px;
+  aspect-ratio: 1;
+  margin-bottom: 7px;
+  border: 1px solid #454545;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #343434, #1a1a1a);
+  font-size: 29px;
+  font-weight: 500;
+  letter-spacing: -.075em;
+  text-indent: -.075em;
+}
+#hm-guard-study .hm-profile-identity h1 {
+  color: #f4f4f4;
+  font-size: clamp(24px, 7vw, 30px);
+  line-height: 1.13;
+  font-weight: 550;
+  letter-spacing: -.055em;
+}
+#hm-guard-study .hm-profile-identity p {
+  color: #afafaf;
+  font-size: 13px;
+}
+#hm-guard-study .hm-profile-residence {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 17px clamp(12px, 5%, 19px);
+  border: 1px solid #2c2c2c;
+  border-radius: 18px;
+  background: #171717;
+}
+#hm-guard-study .hm-profile-residence span,
+#hm-guard-study .hm-profile-fields dt {
+  display: block;
+  margin-bottom: 5px;
+  color: #aeaeae;
+  font-size: 12px;
+}
+#hm-guard-study .hm-profile-residence strong {
+  display: block;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.25;
+  letter-spacing: -.04em;
+}
+#hm-guard-study .hm-profile-residence-room {
+  flex: none;
+  border-left: 1px solid #3a3a3a;
+  padding-left: clamp(12px, 5%, 20px);
+}
+#hm-guard-study .hm-profile-residence-room strong,
+#hm-guard-study .hm-profile-roll {
+  font-variant-numeric: tabular-nums;
+}
+#hm-guard-study .hm-profile-group {
+  margin-top: 27px;
+}
+#hm-guard-study .hm-profile-group h2 {
+  font-size: 17px;
+  font-weight: 550;
+  letter-spacing: -.035em;
+}
+#hm-guard-study .hm-profile-fields {
+  margin: 5px 0 0;
+}
+#hm-guard-study .hm-profile-fields div {
+  padding: 12px 0;
+  border-bottom: 1px solid #2a2a2a;
+}
+#hm-guard-study .hm-profile-fields dd {
+  margin: 0;
+  color: #ededed;
+  font-size: 14px;
+}
+#hm-guard-study .hm-profile-access {
+  margin-top: 10px;
+  border-bottom: 1px solid #2a2a2a;
+}
+#hm-guard-study .hm-profile-access summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+  min-height: 56px;
+  padding: 8px 0;
+  color: #ededed;
+  font-size: 14px;
+  font-weight: 500;
+  list-style: none;
+}
+#hm-guard-study .hm-profile-access summary::-webkit-details-marker { display: none; }
+#hm-guard-study .hm-profile-access summary:focus-visible {
+  outline: 2px solid #efefef;
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+#hm-guard-study .hm-profile-access summary > svg:first-child { width: 18px; height: 18px; }
+#hm-guard-study .hm-profile-access summary > svg:last-child {
+  width: 15px;
+  height: 15px;
+  color: #bdbdbd;
+  transition: transform var(--hm-motion) ease;
+}
+#hm-guard-study .hm-profile-access summary small {
+  margin-left: auto;
+  color: #bdbdbd;
+  font-size: 12px;
+  font-weight: 400;
+}
+#hm-guard-study .hm-profile-access[open] summary > svg:last-child { transform: rotate(180deg); }
+#hm-guard-study .hm-profile-access p {
+  margin: 0 0 15px;
+  color: #bdbdbd;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+</style>
+<style>
+#hm-guard-study .hm-main{min-height:970px}
+#hm-guard-study .hm-status h1{font-size:32px}
+#hm-guard-study .hm-status{margin:26px 0}
+#hm-guard-study .hm-page-heading{margin:5px 0 24px}
+#hm-guard-study .g-duty{width:100%;display:flex;align-items:center;gap:10px;padding:12px 0;border:0;border-bottom:1px solid #292929;background:transparent;min-height:48px;text-align:left;color:#bdbdc4;font-size:12px}
+#hm-guard-study .g-duty svg{width:17px;height:17px}
+#hm-guard-study .g-duty span{flex:1}
+#hm-guard-study .g-person{display:flex;align-items:center;gap:6px;border-bottom:1px solid #242424;padding:4px 0}
+#hm-guard-study .g-person-main{flex:1;min-width:0;display:flex;align-items:center;gap:12px;text-align:left;min-height:78px;padding:9px 0;background:transparent;border:0}
+#hm-guard-study .g-initial{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:#262629;font-size:12px;color:#ddd}
+#hm-guard-study .g-person strong,#hm-guard-study .g-event strong{display:block;font-size:14px;font-weight:500;color:#eee}
+#hm-guard-study .g-person small,#hm-guard-study .g-event small{display:block;font-size:11px;color:#b4b4bc;line-height:1.55;margin-top:3px}
+#hm-guard-study .g-person-main>span:last-child{min-width:0;overflow-wrap:anywhere}
+#hm-guard-study .g-person-name{display:flex;align-items:center;flex-wrap:wrap;gap:7px}
+#hm-guard-study .g-person-meta{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;margin-top:7px;font-size:11px;line-height:1.5;color:#b4b4bc}
+#hm-guard-study .g-status{display:inline-flex;align-items:center;gap:6px;max-width:100%;border-radius:7px;padding:4px 7px;font-size:11px;line-height:1.35;font-weight:500;letter-spacing:0}
+#hm-guard-study .g-status-verified{background:#183f2c;color:#b4edc9}
+#hm-guard-study .g-status-pending{background:#482329;color:#ffcad2}
+#hm-guard-study .g-status-outpass,#hm-guard-study .g-status-leave{background:#2b2b30;color:#dfdfe5}
+#hm-guard-study .g-status-leave{box-shadow:0 0 10px #e0e0ff0c}
+#hm-guard-study .g-leave-dot{width:5px;height:5px;flex:none;border-radius:50%;background:#d4d4dc;box-shadow:0 0 5px #d4d4dc88;animation:g-leave-pulse 2.4s ease-in-out infinite}
+@keyframes g-leave-pulse{0%,100%{opacity:.45}50%{opacity:1}}
+@media(prefers-reduced-motion:reduce){#hm-guard-study .g-leave-dot{animation:none}}
+#hm-guard-study .g-person .hm-icon-button{background:#202023;min-width:44px;min-height:44px}
+#hm-guard-study .g-person .hm-icon-button svg{width:18px;height:18px}
+#hm-guard-study .g-event{display:flex;align-items:center;gap:13px;padding:16px 0;border-bottom:1px solid #242424}
+#hm-guard-study .g-event svg{width:20px;height:20px;color:#bdbdc4}
+#hm-guard-study .g-search{display:flex;align-items:center;gap:10px;background:#202023;border-radius:13px;padding:0 13px}
+#hm-guard-study .g-search svg{width:19px;height:19px;color:#aaa}
+#hm-guard-study input,#hm-guard-study select,#hm-guard-study textarea{font:inherit;font-size:16px;min-width:0;color:#f4f4f4;background:#202023;border:1px solid #414147;border-radius:12px;padding:12px;width:100%;color-scheme:dark}
+#hm-guard-study .g-search input{border:0;background:transparent;padding:14px 0;font-size:14px}
+#hm-guard-study .g-filters{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 20px}
+#hm-guard-study .g-filters button{border:1px solid #36363b;border-radius:99px;padding:9px 13px;background:transparent;font-size:12px;min-height:42px}
+#hm-guard-study .g-filters button[aria-pressed=true]{background:#eee;color:#111;border-color:#eee}
+#hm-guard-study .g-list-caption{font-size:12px;color:#aaa}
+#hm-guard-study .g-field{display:block;margin-top:20px;font-size:13px;color:#b8b8c0}
+#hm-guard-study .g-field input,#hm-guard-study .g-field select,#hm-guard-study .g-field textarea{margin-top:8px}
+#hm-guard-study .g-field textarea{min-height:94px;resize:vertical}
+#hm-guard-study .g-field input[type=checkbox]{width:20px;height:20px;margin:0 10px 0 0;flex:none}
+#hm-guard-study .g-check{display:flex;align-items:center;line-height:1.5;min-height:44px}
+#hm-guard-study .g-copy{color:#b8b8c0;font-size:13px;line-height:1.65;margin-top:14px!important}
+#hm-guard-study .g-actions{display:grid;gap:12px;margin-top:26px}
+#hm-guard-study .g-secondary{border:1px solid #414147;border-radius:14px;min-height:46px;padding:12px;background:#202023;font:inherit;width:100%}
+#hm-guard-study .g-detail .hm-detail-content{padding-top:16px}
+#hm-guard-study .g-detail h1{font-size:29px}
+#hm-guard-study .g-note{padding:15px;border-radius:14px;background:#29292d;margin-top:20px;font-size:13px;line-height:1.6}
+#hm-guard-study .g-note strong{display:block;font-weight:500}
+#hm-guard-study .g-code{font-size:34px;letter-spacing:6px;font-variant-numeric:tabular-nums;color:#f4f4f4;margin:22px 0!important}
+#hm-guard-study .g-error{font-size:13px;color:#eee;margin-top:12px!important}
+#hm-guard-study .g-toast{position:absolute;z-index:40;bottom:100px;left:18px;right:18px;background:#ededed;color:#111;border-radius:14px;padding:14px;text-align:center;font-size:13px;box-shadow:0 5px 30px #0007}
+#hm-guard-study .g-local-log{display:grid;gap:10px;margin-top:10px}
+#hm-guard-study .g-log-notice{display:flex;align-items:center;gap:12px;min-height:78px;padding:15px 14px;background:#29292d;border-radius:14px;overflow-wrap:anywhere}
+#hm-guard-study .g-log-notice>svg{width:22px;height:22px;flex:none;color:#ceced3}
+#hm-guard-study .g-log-notice>div{flex:1;min-width:0}
+#hm-guard-study .g-log-notice strong{display:block;font-size:13px;line-height:1.5;font-weight:500;color:#f4f4f5}
+#hm-guard-study .g-log-notice small{display:block;margin-top:5px;font-size:11px;line-height:1.4;color:#b9b9bf}
+#hm-guard-study button:disabled{opacity:.45}
+#hm-guard-study .hm-inner-scroll{padding-bottom:22px}
+</style>
+<script>
+(() => {
+  const root=document.getElementById('hm-guard-study');
+  const phone=root.querySelector('.hm-phone');
+  const base=root.querySelector('.hm-base');
+  const dock=root.querySelector('.hm-dock');
+  const order=['home','students','services','inbox'];
+  const design={inset:22,radius:32,motion:180};
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  let active='home',duty=false,filter='all',returned=false,complaint='Submitted';
+  const students=[
+    {id:'alex',name:'Alex Morgan',room:'101',roll:'DEMO001',status:'pending',label:'Return unverified',note:'Morning departure recorded at 8:04 AM.'},
+    {id:'sam',name:'Sam Patel',room:'102',roll:'DEMO002',status:'pending',label:'Return unverified',note:'“Stayed in today.” Physical evening verification is still required.'},
+    {id:'isha',name:'Isha Rao',room:'103',roll:'DEMO003',status:'verified',label:'Verified at 8:24 PM',note:'Evening return recorded at the gate.'},
+    {id:'mira',name:'Mira Chen',room:'104',roll:'DEMO004',status:'verified',label:'Verified at 8:10 PM',note:'Evening return recorded at the gate.'},
+    {id:'noah',name:'Noah Reed',room:'105',roll:'DEMO005',status:'outpass',label:'Outpass · due at 9:00 PM',note:'Departed at 6:20 PM. Return is due at 9:00 PM.'},
+    {id:'leo',name:'Leo Park',room:'106',roll:'DEMO006',status:'leave',label:'On approved leave',note:'Departed against checked paper approval. Return is due 28 Nov, 6:00 PM.'}
+  ];
+  const events=[];
+  const outpassCheckIns=[];
+
+  function readState() {
+    try { return JSON.parse(localStorage.getItem('hostelmate-guard-v1')); }
+    catch { return null; }
+  }
+  const saved = readState();
+
+  function remember() {
+    try {
+      localStorage.setItem('hostelmate-guard-v1', JSON.stringify({
+        modelContent: {study:'hostelmate-guard',view:active,dockInset:30,cornerRadius:0,motionMs:120},
+        privateContent: {duty}
+      }));
+    } catch {}
+  }
+  function style(){
+    phone.style.setProperty('--hm-inset',design.inset+'px');
+    phone.style.setProperty('--hm-radius',design.radius+'px');
+    phone.style.setProperty('--hm-motion',design.motion+'ms');
+  }
+  const pager = root.querySelector('.hm-main');
+  const tabPages = order.map(key => pager.querySelector('[data-page="' + key + '"]'));
+  const tabButtons = order.map(key => dock.querySelector('[data-go="' + key + '"]'));
+  const tabPill = dock.querySelector('.hm-selection');
+  const lastTab = order.length - 1;
+  const boundTab = n => Math.min(lastTab, Math.max(0, n));
+  let tabPosition = order.indexOf(active);
+  let pageWidth = phone.clientWidth || 390;
+  let settleFrame = 0;
+  let tabPointer = null;
+  let consumeClick = false;
+  let tabWheel = null;
+  let wheelTimer = 0;
+  let lastNavigation = -Infinity;
+  tabPill.style.transition = 'none';
+
+  function drawTabs(position) {
+    tabPosition = boundTab(position);
+    const shown = reduced.matches ? Math.round(tabPosition) : tabPosition;
+    const nearest = Math.round(shown);
+    tabPages.forEach((page, index) => {
+      const distance = index - shown;
+      const hidden = Math.abs(distance) > 1.01;
+      if (page.hidden !== hidden) page.hidden = hidden;
+      if (!hidden) page.style.transform = 'translate3d(' + (distance * pageWidth) + 'px,0,0)';
+      const inactive = order[index] !== active;
+      if (page.inert !== inactive) page.inert = inactive;
+      tabButtons[index].classList.toggle('hm-preview-selected', index === nearest);
+    });
+    tabPill.style.transform = 'translate3d(' + (tabPosition * 100) + '%,0,0)';
+  }
+
+  function navigate(next, animate = true) {
+    if (!order.includes(next)) return;
+    // The host can echo a saved setting during a drag or an animation.
+    if (!animate && (tabPointer || tabWheel || settleFrame || performance.now() - lastNavigation < 500)) return;
+    cancelAnimationFrame(settleFrame);
+    settleFrame = 0;
+    const destination = order.indexOf(next);
+    const origin = tabPosition;
+    const focusedPage = document.activeElement?.closest('[data-page]');
+    active = next;
+    tabButtons.forEach((button, index) => {
+      if (index === destination) button.setAttribute('aria-current', 'page');
+      else button.removeAttribute('aria-current');
+    });
+    if (focusedPage && focusedPage.dataset.page !== next) {
+      tabButtons[destination].focus({preventScroll:true});
+    }
+    if (!animate || reduced.matches || Math.abs(destination - origin) < 0.001) {
+      drawTabs(destination);
+      return;
+    }
+    const start = performance.now();
+    const duration = Math.min(320, Math.max(180, design.motion) * Math.sqrt(Math.min(2, Math.abs(destination - origin))));
+    function settle(now) {
+      const elapsed = Math.min(1, (now - start) / Math.max(140, duration));
+      const eased = 1 - Math.pow(1 - elapsed, 3);
+      drawTabs(origin + (destination - origin) * eased);
+      settleFrame = elapsed < 1 ? requestAnimationFrame(settle) : 0;
+    }
+    settleFrame = requestAnimationFrame(settle);
+  }
+
+  function chooseTab(index) {
+    const previous = active;
+    lastNavigation = performance.now();
+    navigate(order[boundTab(index)]);
+    if (previous !== active) remember();
+  }
+
+  function stopWheel() {
+    clearTimeout(wheelTimer);
+    tabWheel = null;
+  }
+
+  function startTabPointer(event) {
+    if (!event.isPrimary || event.button !== 0 || phone.classList.contains('hm-modal-open')) return;
+    if (event.target.closest('input, textarea, select, [contenteditable=true]')) return;
+    consumeClick = false;
+    if (tabWheel) { stopWheel(); navigate(active); }
+    const surface = event.currentTarget;
+    const rail = surface === dock ? dock.getBoundingClientRect() : null;
+    if (rail) {
+      surface.setPointerCapture(event.pointerId);
+      event.preventDefault();
+    }
+    cancelAnimationFrame(settleFrame);
+    settleFrame = 0;
+    tabPointer = {
+      id:event.pointerId, surface, rail,
+      x:event.clientX, y:event.clientY, lastX:event.clientX, lastTime:event.timeStamp,
+      speed:0, dragging:false, startIndex:order.indexOf(active), origin:tabPosition,
+      candidate:Math.round(tabPosition)
+    };
+  }
+
+  function moveTabPointer(event) {
+    const g = tabPointer;
+    if (!g || event.pointerId !== g.id) return;
+    const dx = event.clientX - g.x;
+    const dy = event.clientY - g.y;
+    if (!g.dragging) {
+      if (g.rail) {
+        if (Math.abs(dx) < 3) return;
+      } else {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) < 7) return;
+        if (Math.abs(dy) > Math.abs(dx) * 1.15) { tabPointer = null; return; }
+        if (Math.abs(dx) < Math.abs(dy) * 1.2) return;
+      }
+      cancelAnimationFrame(settleFrame);
+      settleFrame = 0;
+      g.dragging = true;
+      g.surface.setPointerCapture(g.id);
+      g.surface.classList.add('hm-dragging');
+      consumeClick = true;
+    }
+    if (event.cancelable) event.preventDefault();
+    const elapsed = event.timeStamp - g.lastTime;
+    if (elapsed > 0) {
+      g.speed = g.speed * .35 + (event.clientX - g.lastX) / elapsed * .65;
+      g.lastX = event.clientX;
+      g.lastTime = event.timeStamp;
+    }
+    if (g.rail) {
+      const position = dockPosition(event.clientX);
+      g.candidate = dockCandidate(position, g.candidate, Math.sign(dx));
+      drawTabs(position);
+      tabButtons.forEach((button,index)=>button.classList.toggle('hm-preview-selected',index===g.candidate));
+    } else {
+      const delta = Math.max(-1, Math.min(1, -dx / pageWidth));
+      drawTabs(Math.max(g.startIndex - 1, Math.min(g.startIndex + 1, g.origin + delta)));
+    }
+  }
+
+  function dockPosition(clientX) {
+    const first = tabButtons[0].getBoundingClientRect();
+    const last = tabButtons[lastTab].getBoundingClientRect();
+    const start = first.left + first.width / 2;
+    const end = last.left + last.width / 2;
+    return boundTab((clientX - start) / (end - start) * lastTab);
+  }
+  function dockCandidate(position, previous, direction = 0) {
+    // Directional bias makes the approached tab easy to reach. The dead band
+    // uses disjoint thresholds so a stationary pointer cannot toggle tabs.
+    const biased = position + direction * .1;
+    if (biased >= previous + .54) return boundTab(Math.floor(biased + .46));
+    if (biased <= previous - .54) return boundTab(Math.ceil(biased - .46));
+    return previous;
+  }
+
+  function finishTabPointer(event) {
+    const g = tabPointer;
+    if (!g || event.pointerId !== g.id) return;
+    tabPointer = null;
+    if (!g.dragging) {
+      if (g.rail && event.type === 'pointerup') {
+        consumeClick = true;
+        chooseTab(Math.round(dockPosition(event.clientX)));
+      } else navigate(active);
+      return;
+    }
+    g.surface.classList.remove('hm-dragging');
+    if (g.surface.hasPointerCapture(g.id)) g.surface.releasePointerCapture(g.id);
+    if (event.type !== 'pointerup') {
+      navigate(active);
+      return;
+    }
+    let target = g.startIndex;
+    const dx = event.clientX - g.x;
+    if (g.rail) {
+      const position = dockPosition(event.clientX);
+      target = dockCandidate(position, g.candidate, Math.sign(dx));
+      drawTabs(position);
+    }
+    else {
+      const flick = event.timeStamp - g.lastTime < 90 && Math.abs(g.speed) > 0.45 && Math.sign(dx) === Math.sign(g.speed);
+      if (Math.abs(dx) >= pageWidth * .22 || (flick && Math.abs(dx) > 24)) {
+        target -= Math.sign(dx);
+      }
+    }
+    chooseTab(target);
+  }
+
+  for (const surface of [pager, dock]) {
+    surface.addEventListener('pointerdown', startTabPointer);
+    surface.addEventListener('pointermove', moveTabPointer);
+    surface.addEventListener('pointerup', finishTabPointer);
+    surface.addEventListener('pointercancel', finishTabPointer);
+    surface.addEventListener('lostpointercapture', event => {
+      if (event.target === surface) finishTabPointer(event);
+    });
+    surface.addEventListener('pointerleave', event => {
+      if (tabPointer?.id === event.pointerId && !tabPointer.dragging && !tabPointer.rail) tabPointer = null;
+    });
+    surface.addEventListener('click', event => {
+      if (!consumeClick || event.detail === 0) return;
+      consumeClick = false;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }, true);
+    surface.addEventListener('wheel', event => {
+      if (event.ctrlKey || event.metaKey || tabPointer || phone.classList.contains('hm-modal-open')) return;
+      if (Math.abs(event.deltaX) < Math.abs(event.deltaY) * 1.1 || !event.deltaX) return;
+      if (event.cancelable) event.preventDefault();
+      if (!tabWheel) tabWheel = {startIndex:order.indexOf(active), displacement:0, committed:false};
+      clearTimeout(wheelTimer);
+      const delta = event.deltaX * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? pageWidth : 1);
+      if (tabWheel.committed) {
+        wheelTimer = setTimeout(stopWheel,160);
+        return;
+      }
+      tabWheel.displacement += delta;
+      cancelAnimationFrame(settleFrame);
+      settleFrame = 0;
+      const distance = surface === dock ? dock.clientWidth / order.length : pageWidth;
+      const progress = tabWheel.displacement / distance;
+      drawTabs(tabWheel.startIndex + Math.max(-1, Math.min(1, progress)));
+      // Trackpads report small scroll deltas and momentum after the fingers lift.
+      // Commit once per gesture and drain its momentum instead of snapping back.
+      if (Math.abs(tabWheel.displacement) >= 18) {
+        tabWheel.committed = true;
+        chooseTab(tabWheel.startIndex + Math.sign(tabWheel.displacement));
+      }
+      wheelTimer = setTimeout(() => {
+        const gesture = tabWheel;
+        stopWheel();
+        if (!gesture.committed) navigate(active);
+      }, 160);
+    }, {passive:false});
+  }
+  dock.addEventListener('keydown', event => {
+    const index = order.indexOf(active);
+    const keys = {ArrowLeft:index-1, ArrowRight:index+1, Home:0, End:lastTab};
+    if (!Object.hasOwn(keys, event.key)) return;
+    event.preventDefault();
+    stopWheel();
+    const target = boundTab(keys[event.key]);
+    chooseTab(target);
+    tabButtons[target].focus({preventScroll:true});
+  });
+  new ResizeObserver(() => {
+    pageWidth = phone.clientWidth || pageWidth;
+    drawTabs(tabPosition);
+  }).observe(phone);
+  drawTabs(tabPosition);
+
+
+  const detail=root.querySelector('.g-detail');
+  const title=root.querySelector('#g-detail-title');
+  const body=root.querySelector('[data-detail-body]');
+  let returnFocus=null,panelOpen=false,closing=false,drag=null,clickSuppressed=false,toastTimer=0;
+  const icons=()=>globalThis.lucide?.createIcons();
+  const person=id=>students.find(student=>student.id===id);
+  const pending=()=>students.filter(student=>student.status==='pending');
+  const options=()=>students.map(student=>'<option value="'+student.id+'">'+student.name+' · '+student.room+'</option>').join('');
+  const facts=rows=>'<dl class="hm-facts">'+rows.map(([label,value])=>'<div><dt>'+label+'</dt><dd>'+value+'</dd></div>').join('')+'</dl>';
+  const selectStudent='<label class="g-field">Student<select name="student">'+options()+'</select></label>';
+  function toast(text){
+    const node=root.querySelector('.g-toast');clearTimeout(toastTimer);node.textContent=text;node.hidden=false;
+    toastTimer=setTimeout(()=>{node.hidden=true},3200);
+  }
+  function log(text,icon='clipboard-list'){
+    events.unshift({text,icon});
+    const holder=root.querySelector('[data-log]');holder.replaceChildren();
+    events.slice(0,5).forEach(event=>{
+      const card=document.createElement('article');card.className='g-log-notice';
+      const icon=document.createElement('i');icon.dataset.lucide=event.icon;icon.setAttribute('aria-hidden','true');
+      const content=document.createElement('div');
+      const heading=document.createElement('strong');heading.textContent=event.text;
+      const metadata=document.createElement('small');metadata.textContent='Security activity · 8:35 PM · Demo';
+      content.append(heading,metadata);card.append(icon,content);holder.append(card);
+    });
+    icons();
+  }
+  function studentRows(list){
+    const statuses={pending:'Return not verified',verified:'Returned',outpass:'Outpass',leave:'On Leave'};
+    return list.map(student=>{
+      const status='<span class="g-status g-status-'+student.status+'">'+(student.status==='leave'?'<span class="g-leave-dot" aria-hidden="true"></span>':'')+statuses[student.status]+'</span>';
+      const name='<span class="g-person-name"><strong>'+student.name+'</strong>'+(student.status==='leave'?status:'')+'</span>';
+      const meta='<span class="g-person-meta"><span>Room '+student.room+'</span>'+(student.status==='leave'?'':status)+'</span>';
+      return '<div class="g-person"><button type="button" class="g-person-main cursor-interaction" data-student="'+student.id+'"><span class="g-initial" aria-hidden="true">'+student.name.split(' ').map(name=>name[0]).join('')+'</span><span>'+name+meta+'</span></button><button type="button" class="hm-icon-button cursor-interaction" data-call="'+student.id+'" aria-label="Call '+student.name+'"><i data-lucide="phone" aria-hidden="true"></i></button></div>';
+    }).join('');
+  }
+  function renderCheckIns(){
+    const holder=root.querySelector('[data-outpass-checkins]');
+    holder.replaceChildren();
+    if(!outpassCheckIns.length){
+      const empty=document.createElement('p');empty.className='g-copy';empty.textContent='No outpass check-ins yet today.';holder.append(empty);return;
+    }
+    outpassCheckIns.forEach(id=>{
+      const student=person(id);
+      const row=document.createElement('div');row.className='g-event';
+      row.innerHTML='<i data-lucide="ticket-check" aria-hidden="true"></i><span><strong>'+student.name+' · Outpass check-in</strong><small>Room '+student.room+' · Gate PIN · 8:35 PM</small></span>';
+      holder.append(row);
+    });
+  }
+  function render(){
+    const query=root.querySelector('input[type=search]').value.trim().toLowerCase();
+    const list=students.filter(student=>(filter==='all'||student.status===filter)&&[student.name,student.room,student.roll].some(value=>value.toLowerCase().includes(query)));
+    root.querySelector('[data-student-list]').innerHTML=studentRows(list);
+    root.querySelector('[data-result-count]').textContent=list.length?(list.length+' student'+(list.length===1?'':'s')):'No matching students';
+    root.querySelector('[data-followup-list]').innerHTML=studentRows(pending());
+    root.querySelector('[data-pending-count]').textContent=pending().length+' students';
+    root.querySelector('[data-start-duty] span').textContent=duty?'Duty active on this phone':'Start duty on this phone';
+    root.querySelector('[data-service="complaint"] small').textContent=(complaint==='Resolved'?'0 open':'1 open')+' · Tap to review and contact staff';
+    root.querySelectorAll('[data-filter]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.filter===filter)));
+    renderCheckIns();
+    icons();
+  }
+  function show(section,heading,content,trigger){
+    if(closing)return;
+    if(!panelOpen)returnFocus=trigger;
+    title.textContent=heading;root.querySelector('[data-detail-section]').textContent=section;
+    body.innerHTML=content;detail.querySelector('.hm-inner-scroll').scrollTop=0;
+    if(!panelOpen){
+      panelOpen=true;base.inert=dock.inert=true;phone.classList.add('hm-modal-open');detail.hidden=false;
+      if(!reduced.matches)detail.animate([{transform:'translateX(100%)'},{transform:'translateX(0)'}],{duration:200,easing:'cubic-bezier(.2,.75,.2,1)'});
+    }
+    icons();detail.querySelector('[data-close]').focus({preventScroll:true});
+  }
+  function close(offset=0){
+    if(!panelOpen||closing)return;closing=true;phone.classList.remove('hm-modal-open');
+    const finish=()=>{detail.hidden=true;detail.style.transform='';base.inert=dock.inert=false;panelOpen=closing=false;returnFocus?.focus({preventScroll:true})};
+    if(reduced.matches){finish();return}
+    const animation=detail.animate([{transform:'translateX('+offset+'px)'},{transform:'translateX(100%)'}],{duration:180,easing:'cubic-bezier(.2,.75,.2,1)'});
+    animation.onfinish=finish;
+  }
+  function requireDuty(){
+    if(duty)return true;
+    toast('Start duty on this phone to make changes.');return false;
+  }
+  function showStudent(id,trigger){
+    const student=person(id);
+    show('Students',student.name,facts([['Room',student.room],['Roll number',student.roll],['Hostel','Demo Hostel'],['Attendance',student.label]])+
+      '<div class="g-note"><strong>Latest information</strong>'+student.note+'</div>'+
+      '<p class="g-copy">A phone explanation is saved for follow-up. Gate verification confirms physical presence.</p>'+
+      '<div class="g-actions"><button type="button" class="hm-primary cursor-interaction" data-call="'+id+'">Call student</button></div>',trigger);
+  }
+  function service(key,trigger){
+    const services={
+      duty:['Hostel account','Duty and access','<p class="g-copy">Shared security account · Demo Hostel</p>'+facts([['This phone',duty?'Duty active':'View only'],['Guard identity','Shared hostel account']])+'<p class="g-copy">Starting duty transfers approval access to this phone and ends the previous phone’s approval access.</p><div class="g-actions"><button type="button" class="hm-primary cursor-interaction" data-start-duty>'+(duty?'Duty is active':'Start duty on this phone')+'</button></div>'],
+      enrol:['Services','Gate enrolment','<p class="g-copy">Select the student and cross-check their college account before issuing a gate enrolment code.</p><form data-form="enrol">'+selectStudent+'<div class="g-actions"><button class="hm-primary cursor-interaction" type="submit">Check student details</button></div></form>'],
+      parcel:['Services','Receive a parcel','<p class="g-copy">Choose the student whose parcel has arrived at security.</p><form data-form="parcel">'+selectStudent+'<div class="g-actions"><button class="hm-primary cursor-interaction" type="submit">Parcel received · notify student</button></div><p class="g-copy">Demo notifications stay inside this preview.</p></form>'],
+      outpass:['Services','Outpass register','<p class="g-copy">1 outing today</p>'+facts([['Student','Noah Reed · Room 105'],['Place','Town centre'],['Purpose','Shopping'],['Time out','6:20 PM'],['Return due','9:00 PM'],['Status',returned?'Returned at 8:35 PM':'Away on outpass']])+'<div class="g-actions"><button type="button" class="hm-primary cursor-interaction" data-return '+(returned?'disabled':'')+'>'+(returned?'Return recorded':'Record demo gate return')+'</button></div><p class="g-copy">The gate records actual departure and return. The departure cutoff is 7:30 PM.</p>'],
+      leave:['Services','Record approved leave','<p class="g-copy">Check the signed paper application before recording its authorised dates.</p><form data-form="leave">'+selectStudent+'<label class="g-field">Approved departure<input name="start" type="datetime-local" required value="2026-11-27T08:00"></label><label class="g-field">Approved return<input name="end" type="datetime-local" required value="2026-11-28T18:00"></label><label class="g-field g-check"><input name="checked" type="checkbox" required>Paper approval checked</label><p class="g-error" role="alert"></p><div class="g-actions"><button class="hm-primary cursor-interaction" type="submit">Save approved leave</button></div><p class="g-copy">Attendance exemptions begin when the approved gate departure is recorded.</p></form>'],
+      complaint:['Services','Leaking bathroom tap','<p class="g-copy">Mira Chen · Room 104 · Submitted at 7:50 PM</p><div class="g-note">“The bathroom tap keeps dripping even when fully closed.”</div><form data-form="complaint"><label class="g-field">Progress<select name="progress">'+['Submitted','Acknowledged','Work in progress','Resolved'].map(status=>'<option '+(status===complaint?'selected':'')+'>'+status+'</option>').join('')+'</select></label><div class="g-actions"><button type="button" class="g-secondary cursor-interaction" data-contact="Plumber">Contact plumber</button><button type="submit" class="hm-primary cursor-interaction">Update complaint</button></div></form>']
+    };
+    const [section,heading,content]=services[key];show(section,heading,content,trigger);
+  }
+  root.addEventListener('input',event=>{if(event.target.type==='search')render()});
+  root.addEventListener('pointerdown',()=>{clickSuppressed=false},true);
+  root.addEventListener('click',event=>{
+    if(clickSuppressed&&event.detail){clickSuppressed=false;event.preventDefault();return}
+    const button=event.target.closest('button');if(!button)return;
+    if(button.hasAttribute('data-close')){close();return}
+    if(button.hasAttribute('data-start-duty')){
+      duty=true;render();remember();if(panelOpen)close();toast('Demo duty started on this phone.');return;
+    }
+    if(button.dataset.go){navigate(button.dataset.go);remember();return}
+    if(button.hasAttribute('data-followup')){filter='pending';root.querySelector('input[type=search]').value='';render();navigate('students');remember();return}
+    if(button.dataset.filter){filter=button.dataset.filter;render();return}
+    if(button.dataset.student){showStudent(button.dataset.student,button);return}
+    if(button.dataset.service){service(button.dataset.service,button);return}
+    if(button.dataset.call||button.dataset.contact){
+      const name=button.dataset.call?person(button.dataset.call).name:button.dataset.contact;
+      show('Contact',name,'<p class="g-copy">Phone contacts will come from the college’s records. Calling is simulated in this design preview.</p><div class="g-actions"><button type="button" class="hm-primary cursor-interaction" data-preview-call="'+name+'">Preview call action</button></div>',button);return;
+    }
+    if(button.dataset.previewCall){log('Call action previewed · '+button.dataset.previewCall,'phone');close();toast('Call action previewed.');return}
+    if(button.hasAttribute('data-return')){
+      if(!requireDuty()||returned)return;returned=true;const student=person('noah');student.status='verified';student.label='Returned at 8:35 PM';student.note='Outpass return recorded at the gate.';outpassCheckIns.unshift(student.id);render();log('Noah Reed · Outpass check-in','ticket-check');close();toast('Demo outpass return recorded.');return;
+    }
+    if(button.hasAttribute('data-issue-code')){
+      if(!requireDuty())return;
+      show('Gate enrolment','Give this code to '+person(button.dataset.issueCode).name,'<p class="g-code">614208</p><p class="g-copy">Expires in 5 minutes · One use</p><div class="g-note">The student enters this code at the hostel gate to continue enrolment.</div><p class="g-copy">This is a sample code for the demo PIN flow.</p><div class="g-actions"><button type="button" class="hm-primary cursor-interaction" data-close>Done</button></div>',button);
+    }
+  });
+  root.addEventListener('submit',event=>{
+    const form=event.target;if(!form.dataset.form)return;event.preventDefault();
+    if(!requireDuty())return;
+    const data=new FormData(form);
+    if(form.dataset.form==='enrol'){
+      const student=person(data.get('student'));
+      show('Gate enrolment','Confirm '+student.name,facts([['Name',student.name],['Roll number',student.roll],['Room',student.room]])+'<p class="g-copy">Cross-check the student’s college ID.</p><div class="g-actions"><button type="button" class="hm-primary cursor-interaction" data-issue-code="'+student.id+'">Confirm student · issue code</button></div>',form.querySelector('button'));return;
+    }
+    if(form.dataset.form==='parcel'){const student=person(data.get('student'));log('Parcel received for '+student.name,'package');close();toast('Demo parcel notification saved.');return}
+    if(form.dataset.form==='leave'){
+      if(data.get('end')<=data.get('start')){form.querySelector('[role=alert]').textContent='Return must be after departure.';return}
+      const student=person(data.get('student'));log('Paper-approved leave recorded for '+student.name,'calendar-check');close();toast('Demo leave saved. Gate departure is still required.');return;
+    }
+    if(form.dataset.form==='complaint'){complaint=data.get('progress');log('Mira’s complaint updated · '+complaint,'wrench');close();toast('Demo complaint updated.');}
+  });
+  detail.addEventListener('pointerdown',event=>{
+    clickSuppressed=false;if(!event.isPrimary||event.button!==0||event.target.closest('input,select,textarea'))return;
+    drag={id:event.pointerId,x:event.clientX,y:event.clientY,offset:0,started:false};
+  });
+  detail.addEventListener('pointermove',event=>{
+    if(!drag||drag.id!==event.pointerId)return;const dx=event.clientX-drag.x,dy=event.clientY-drag.y;
+    if(!drag.started){if(Math.max(Math.abs(dx),Math.abs(dy))<8)return;if(dx<0||Math.abs(dy)>dx){drag=null;return}drag.started=true;detail.setPointerCapture(event.pointerId);clickSuppressed=true;}
+    event.preventDefault();drag.offset=Math.max(0,dx);if(!reduced.matches)detail.style.transform='translateX('+drag.offset+'px)';
+  });
+  function finishDrag(event){
+    if(!drag||drag.id!==event.pointerId)return;const gesture=drag;drag=null;if(!gesture.started)return;
+    if(detail.hasPointerCapture(event.pointerId))detail.releasePointerCapture(event.pointerId);
+    if(event.type==='pointerup'&&gesture.offset>60)close(gesture.offset);
+    else {detail.style.transform='';if(!reduced.matches)detail.animate([{transform:'translateX('+gesture.offset+'px)'},{transform:'translateX(0)'}],{duration:160})}
+  }
+  ['pointerup','pointercancel','lostpointercapture'].forEach(type=>detail.addEventListener(type,finishDrag));
+  root.addEventListener('keydown',event=>{
+    if(!panelOpen)return;
+    if(event.key==='Escape'){event.preventDefault();close()}
+    if(event.key==='Tab'){
+      const controls=[...detail.querySelectorAll('button,input,select,textarea')].filter(node=>!node.disabled&&node.getClientRects().length);
+      const first=controls[0],last=controls[controls.length-1];
+      if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus()}
+      else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus()}
+    }
+  });
+  function restore(state,initial=false){
+    const model=state?.modelContent;if(model?.study!=='hostelmate-guard')return;
+    if(initial){duty=state.privateContent?.duty===true;navigate(order.includes(model.view)?model.view:'home',false);render()}
+  }
+  style();restore(saved,true);render();
+})();
+</script>
+
+<style>
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080808;color-scheme:dark;overscroll-behavior:none;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+button{cursor:pointer}
+#hm-guard-study{padding:0;width:100%;height:100vh;height:100dvh;background:#080808;overflow:hidden}
+#hm-guard-study .hm-stage{height:100%;width:100%}
+#hm-guard-study .hm-phone{width:100%;max-width:none;height:100%;min-height:0;border:0;border-radius:0;container-type:normal}
+#hm-guard-study .hm-base{height:100%;display:flex;flex-direction:column;min-height:0}
+#hm-guard-study .hm-header{flex:none;padding:calc(14px + env(safe-area-inset-top)) max(22px,env(safe-area-inset-right)) 6px max(22px,env(safe-area-inset-left))}
+#hm-guard-study .hm-main{flex:1;min-height:0;display:block;overflow:hidden;padding:0;isolation:isolate}
+#hm-guard-study .hm-page{position:absolute;inset:0;width:100%;height:100%;padding:22px max(22px,env(safe-area-inset-right)) calc(106px + env(safe-area-inset-bottom)) max(22px,env(safe-area-inset-left));overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y pinch-zoom}
+#hm-guard-study .hm-main .hm-page[hidden]{display:none!important;visibility:hidden}
+#hm-guard-study .hm-dock{bottom:calc(14px + env(safe-area-inset-bottom));left:max(22px,env(safe-area-inset-left));right:max(22px,env(safe-area-inset-right));max-width:480px;margin-inline:auto}
+#hm-guard-study .hm-detail-header{padding-top:calc(14px + env(safe-area-inset-top));padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right))}
+#hm-guard-study .hm-inner-scroll{overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;padding-bottom:env(safe-area-inset-bottom)}
+#hm-guard-study .hm-sheet{padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+#hm-guard-study .hm-dock,#hm-guard-study .hm-row,#hm-guard-study .hm-icon-button{-webkit-touch-callout:none}
+#hm-guard-study .hm-detail{box-shadow:-12px 0 36px #0006}
+@media(min-width:700px){#hm-guard-study .hm-page{padding-left:max(28px,calc((100% - 640px)/2));padding-right:max(28px,calc((100% - 640px)/2))}}
+@media(orientation:landscape) and (max-height:500px){#hm-guard-study .hm-header{padding-top:max(6px,env(safe-area-inset-top))}#hm-guard-study .hm-dock{bottom:max(8px,env(safe-area-inset-bottom));min-height:54px}#hm-guard-study .hm-nav-button{min-height:52px}}
+</style>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  lucide.createIcons();
+});
+</script>
+
+</body></html>

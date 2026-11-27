@@ -1,0 +1,1008 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#080808">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="color-scheme" content="dark">
+<meta name="apple-mobile-web-app-title" content="Hostel Mate">
+<link rel="manifest" href="/student.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="/icon-192.png">
+<title>Hostel Mate</title>
+<script src="/lucide.js" defer></script>
+</head>
+<body>
+<div id="hm-home-study" >
+  <div class="hm-stage">
+    <div class="hm-phone" aria-label="Hostel Mate student design preview">
+      <div class="hm-base">
+        <header class="hm-header">
+          <span class="hm-brand">hostelmate<span>.</span></span>
+          <button type="button" class="hm-avatar cursor-interaction" data-detail="profile" aria-label="Open student profile">AS</button>
+        </header>
+        <main class="hm-main">
+          <section class="hm-page" data-page="home" aria-label="Home">
+            <div class="hm-greeting"><p>Evening, Alex.</p><span>Demo Hostel <b>·</b> Room 101</span></div>
+            <div class="hm-status" aria-label="Evening verification status">
+              <div class="hm-kicker"><i data-lucide="clock-3" aria-hidden="true"></i> EVENING VERIFICATION</div>
+              <h1>Your return is<br>still pending.</h1>
+              <p class="hm-deadline">Verify at the gate by <strong>8:30 PM</strong></p>
+              <button type="button" class="hm-primary cursor-interaction" data-open="snooze"><i data-lucide="bell-minus" aria-hidden="true"></i><span>Remind me in 10 min</span></button>
+              <p class="hm-status-note" aria-live="polite">7:45 PM reminder</p>
+            </div>
+            <div class="hm-section-title"><h2>Updates</h2><span data-new-updates>2 new</span></div>
+            <button type="button" class="hm-row hm-notice cursor-interaction" data-open="mess">
+              <i data-lucide="utensils" aria-hidden="true"></i>
+              <span class="hm-row-text"><strong>Dinner is ready</strong><small>Demo mess <b>·</b> 7:40 PM</small></span>
+              <i data-lucide="chevron-right" aria-hidden="true"></i>
+            </button>
+            <button type="button" class="hm-row hm-notice cursor-interaction" data-open="parcel">
+              <i data-lucide="package" aria-hidden="true"></i>
+              <span class="hm-row-text"><strong>Your parcel has arrived</strong><small>Received by security <b>·</b> 6:15 PM</small></span>
+              <i data-lucide="chevron-right" aria-hidden="true"></i>
+            </button>
+            <div class="hm-section-title hm-last-title"><h2>Last gate verification</h2><button type="button" class="hm-text-button cursor-interaction" data-go="activity">View all</button></div>
+            <button type="button" class="hm-row hm-last-row cursor-interaction" data-detail="departure"><i data-lucide="arrow-up-right" aria-hidden="true"></i><span class="hm-row-text"><strong>Left for college</strong><small>Today <b>·</b> 8:04 AM</small></span><i data-lucide="check" aria-hidden="true"></i></button>
+          </section>
+          <section class="hm-page" data-page="activity" aria-label="Activity" hidden>
+            <div class="hm-page-heading"><h1>Activity</h1></div>
+            <div class="hm-section-title"><h2>Today</h2><span>Thursday, 26 Nov</span></div>
+            <button type="button" class="hm-row cursor-interaction" data-detail="food"><i data-lucide="shopping-bag" aria-hidden="true"></i><span class="hm-row-text"><strong>Food collected</strong><small>6:52 PM <b>·</b> Swiggy</small></span><i data-lucide="chevron-right" aria-hidden="true"></i></button>
+            <button type="button" class="hm-row cursor-interaction" data-detail="departure"><i data-lucide="arrow-up-right" aria-hidden="true"></i><span class="hm-row-text"><strong>Left for college</strong><small>8:04 AM <b>·</b> Gate verification</small></span><i data-lucide="chevron-right" aria-hidden="true"></i></button>
+          </section>
+          <section class="hm-page" data-page="services" aria-label="Services" hidden>
+            <div class="hm-page-heading"><h1>Services</h1></div>
+            <button type="button" class="hm-row cursor-interaction" data-detail="outpass"><i data-lucide="ticket" aria-hidden="true"></i><span class="hm-row-text"><strong>Outpasses</strong><small>Planned outings and return records</small></span><i data-lucide="chevron-right" aria-hidden="true"></i></button>
+            <button type="button" class="hm-row cursor-interaction" data-detail="complaint"><i data-lucide="wrench" aria-hidden="true"></i><span class="hm-row-text"><strong>Complaints</strong><small>Report an issue and track progress</small></span><i data-lucide="chevron-right" aria-hidden="true"></i></button>
+            <button type="button" class="hm-row cursor-interaction" data-open="declaration"><i data-lucide="calendar-check" aria-hidden="true"></i><span class="hm-row-text"><strong>Morning declaration</strong><small>Not going to college today</small></span><i data-lucide="chevron-right" aria-hidden="true"></i></button>
+          </section>
+          <section class="hm-page" data-page="inbox" aria-label="Inbox" hidden>
+            <div class="hm-page-heading"><h1>Inbox</h1></div>
+            <div class="hm-section-title"><h2>Today</h2><span>Thursday, 26 Nov</span></div>
+            <button type="button" class="hm-row hm-notice cursor-interaction" data-open="verification"><i data-lucide="clock-3" aria-hidden="true"></i><span class="hm-row-text"><strong>Evening verification reminder</strong><small>Verify at the gate by 8:30 PM</small></span><i data-lucide="chevron-right" aria-hidden="true"></i></button>
+            <button type="button" class="hm-row hm-notice cursor-interaction" data-open="mess"><i data-lucide="utensils" aria-hidden="true"></i><span class="hm-row-text"><strong>Dinner is ready</strong><small>Demo mess <b>·</b> 7:40 PM</small></span><i data-lucide="chevron-right" aria-hidden="true"></i></button>
+            <button type="button" class="hm-row hm-notice cursor-interaction" data-open="parcel"><i data-lucide="package" aria-hidden="true"></i><span class="hm-row-text"><strong>Your parcel has arrived</strong><small>Security <b>·</b> 6:15 PM</small></span><i data-lucide="chevron-right" aria-hidden="true"></i></button>
+          </section>
+        </main>
+      </div>
+      <div class="hm-dock-space">
+      <nav class="hm-dock" aria-label="Student navigation">
+        <span class="hm-selection" aria-hidden="true"></span>
+        <button type="button" class="hm-nav-button cursor-interaction" data-go="home" aria-label="Home" aria-current="page"><i data-lucide="house" aria-hidden="true"></i><span>Home</span></button>
+        <button type="button" class="hm-nav-button cursor-interaction" data-go="activity" aria-label="Activity"><i data-lucide="history" aria-hidden="true"></i><span>Activity</span></button>
+        <button type="button" class="hm-nav-button cursor-interaction" data-go="services" aria-label="Services"><i data-lucide="layout-grid" aria-hidden="true"></i><span>Services</span></button>
+        <button type="button" class="hm-nav-button cursor-interaction" data-go="inbox" aria-label="Inbox"><i data-lucide="bell" aria-hidden="true"></i><span>Inbox</span><span class="hm-dot" aria-hidden="true"></span></button>
+      </nav>
+      </div>
+      <div class="hm-overlay" hidden>
+        <div class="hm-scrim" aria-hidden="true"></div>
+        <section class="hm-sheet" role="dialog" aria-modal="true" aria-labelledby="hm-sheet-title">
+          <div class="hm-grab" aria-hidden="true"><div class="hm-handle"></div></div>
+          <div class="hm-sheet-top"><p class="hm-kicker" id="hm-sheet-context"></p><button type="button" class="hm-icon-button cursor-interaction" data-close aria-label="Close"><i data-lucide="x" aria-hidden="true"></i></button></div>
+          <h2 id="hm-sheet-title"></h2><p class="hm-sheet-copy"></p>
+          <button type="button" class="hm-primary cursor-interaction" data-close>Done</button>
+        </section>
+      </div>
+      <section class="hm-detail hm-profile" role="dialog" aria-modal="true" aria-labelledby="hm-profile-title" hidden>
+        <header class="hm-detail-header"><button type="button" class="hm-icon-button cursor-interaction" data-close aria-label="Back"><i data-lucide="arrow-left" aria-hidden="true"></i></button><span>Student profile</span></header>
+        <div class="hm-inner-scroll">
+          <div class="hm-profile-content">
+            <div class="hm-profile-identity">
+              <span class="hm-profile-monogram" aria-hidden="true">AS</span>
+              <h1 id="hm-profile-title">Alex Student</h1>
+              <p><span>Demo College</span><span aria-hidden="true"> · </span>Student</p>
+            </div>
+            <section class="hm-profile-residence" aria-label="Current hostel assignment">
+              <div class="hm-profile-residence-hostel">
+                <span>Hostel</span>
+                <strong>Demo Hostel</strong>
+              </div>
+              <div class="hm-profile-residence-room">
+                <span>Room</span>
+                <strong>101</strong>
+              </div>
+            </section>
+            <section class="hm-profile-group" aria-labelledby="hm-profile-account">
+              <h2 id="hm-profile-account">College account</h2>
+              <dl class="hm-profile-fields">
+                <div><dt>Roll number</dt><dd class="hm-profile-roll">DEMO0001</dd></div>
+                <div><dt>College email</dt><dd>student@<wbr>example.com</dd></div>
+              </dl>
+            </section>
+            <details class="hm-profile-access">
+              <summary class="cursor-interaction">
+                <i data-lucide="key-round" aria-hidden="true"></i>
+                <span>Gate access</span>
+                <small>PIN active</small>
+                <i data-lucide="chevron-down" aria-hidden="true"></i>
+              </summary>
+              <p>Enter your six-digit demo PIN at the Demo Hostel gate to record a departure or return. If you need a replacement, contact the guard.</p>
+            </details>
+          </div>
+        </div>
+      </section>
+      <section class="hm-detail hm-record" role="dialog" aria-modal="true" aria-labelledby="hm-detail-title" hidden>
+        <header class="hm-detail-header"><button type="button" class="hm-icon-button cursor-interaction" data-close aria-label="Back"><i data-lucide="arrow-left" aria-hidden="true"></i></button><span class="hm-detail-header-title"></span></header>
+        <div class="hm-inner-scroll">
+          <div class="hm-detail-content"><p class="hm-kicker hm-record-context"></p><h1 id="hm-detail-title"></h1><p class="hm-detail-sub"></p><dl class="hm-facts"></dl><p class="hm-detail-note"></p></div>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+<style>
+#hm-home-study{background:transparent;padding:28px 4px 18px}
+#hm-home-study .hm-stage{display:flex;justify-content:center;width:100%}
+#hm-home-study .hm-phone{--hm-inset:30px;--hm-radius:40px;--hm-motion:120ms;box-sizing:border-box;position:relative;isolation:isolate;display:flex;flex-direction:column;width:100%;max-width:390px;height:800px;min-height:0;overflow:hidden;border:1px solid #292929;border-radius:var(--hm-radius);background:#080808;color:#f4f4f4;font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:14px;line-height:1.5;letter-spacing:-.015em;color-scheme:dark}
+#hm-home-study .hm-base{display:flex;flex-direction:column;flex:1;min-height:0}
+#hm-home-study .hm-phone *{box-sizing:border-box}
+#hm-home-study .hm-phone [hidden]{display:none!important}
+#hm-home-study .hm-phone :where(button){font:inherit;letter-spacing:inherit;color:inherit;-webkit-tap-highlight-color:transparent}
+#hm-home-study .hm-phone button:focus-visible{outline:2px solid #f4f4f4;outline-offset:3px}
+#hm-home-study .hm-phone p,#hm-home-study .hm-phone h1,#hm-home-study .hm-phone h2{margin:0}
+#hm-home-study .hm-phone svg{width:22px;height:22px;flex-shrink:0;stroke-width:1.7}
+#hm-home-study .hm-header{display:flex;align-items:center;justify-content:space-between;padding:20px 22px 0}
+#hm-home-study .hm-brand{font-size:21px;font-weight:650;letter-spacing:-1.1px}
+#hm-home-study .hm-brand>span{color:#939393}
+#hm-home-study .hm-avatar{display:grid;place-items:center;min-width:44px;min-height:44px;border-radius:50%;border:1px solid #414141;background:linear-gradient(145deg,#353535,#191919);font-size:14px;font-weight:550;letter-spacing:-.06em}
+#hm-home-study .hm-main{position:relative;display:block;flex:1;padding:0;min-height:0;overflow:hidden}
+#hm-home-study .hm-page{position:absolute;inset:0;width:100%;height:100%;padding:24px 22px;min-width:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch}
+#hm-home-study .hm-main .hm-page[hidden]{display:block!important;visibility:hidden;pointer-events:none}
+#hm-home-study .hm-greeting p{font-size:17px;font-weight:500;letter-spacing:-.35px}
+#hm-home-study .hm-greeting>span{display:block;color:#aaa;font-size:12px;margin-top:3px}
+#hm-home-study b{font-weight:400;margin:0 4px;color:#858585}
+#hm-home-study .hm-status{margin:27px 0 28px}
+#hm-home-study .hm-kicker{display:flex;align-items:center;gap:7px;font-size:11px;font-weight:500;letter-spacing:1.4px;color:#aaa}
+#hm-home-study .hm-kicker svg{width:14px;height:14px}
+#hm-home-study .hm-status h1{font-size:34px;font-weight:500;line-height:1.12;letter-spacing:-1.4px;margin:13px 0 13px}
+#hm-home-study .hm-deadline{font-size:13px;color:#b4b4b4}
+#hm-home-study .hm-deadline strong{font-weight:500;color:#f4f4f4}
+#hm-home-study .hm-primary{border:0;border-radius:14px;min-height:46px;width:100%;padding:12px 15px;background:#efefef;color:#111;display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;font-weight:600;transition:transform 120ms,background 120ms}
+#hm-home-study .hm-primary:active{transform:scale(.98);background:#d6d6d6}
+#hm-home-study .hm-primary svg{width:17px;height:17px}
+#hm-home-study .hm-status .hm-primary{margin-top:22px}
+#hm-home-study .hm-status-note{font-size:11px;color:#999;text-align:center;margin-top:8px!important}
+#hm-home-study .hm-section-title{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#hm-home-study .hm-section-title h2{font-size:14px;font-weight:500}
+#hm-home-study .hm-section-title>span{font-size:11px;color:#aaa}
+#hm-home-study .hm-row{display:flex;width:100%;align-items:center;text-align:left;gap:13px;padding:17px 0;min-height:72px;border:0;border-bottom:1px solid #242424;background:transparent}
+#hm-home-study .hm-row>svg:first-child{width:21px;height:21px;color:#c8c8c8}
+#hm-home-study .hm-row>svg:last-child{width:16px;height:16px;color:#aaa}
+#hm-home-study .hm-row-text{min-width:0;flex:1}
+#hm-home-study .hm-row strong{display:block;font-size:13px;font-weight:500}
+#hm-home-study .hm-row small{display:block;color:#aaa;font-size:11px;margin-top:4px}
+#hm-home-study .hm-row:active{opacity:.68}
+#hm-home-study .hm-row.hm-notice{padding:15px 14px;margin-top:10px;gap:12px;min-height:78px;border:0;border-radius:14px;background:#29292d;transition:background 160ms ease}
+#hm-home-study .hm-notice .hm-row-text strong{font-size:14px;line-height:1.35;color:#f4f4f5}
+#hm-home-study .hm-notice .hm-row-text small{color:#b9b9bf;font-size:12px;line-height:1.4;margin-top:4px}
+#hm-home-study .hm-notice>svg:first-child{color:#ceced3;width:22px;height:22px}
+#hm-home-study .hm-notice>svg:last-child{color:#b4b4bc}
+#hm-home-study .hm-row.hm-notice.hm-notice-read{background:#141416}
+#hm-home-study .hm-notice-read .hm-row-text strong{color:#bcbcc3}
+#hm-home-study .hm-notice-read .hm-row-text small{color:#a1a1aa}
+@media(max-width:360px){#hm-home-study .hm-row.hm-notice{padding:14px 12px;gap:10px}#hm-home-study .hm-notice .hm-row-text strong{font-size:13px}#hm-home-study .hm-notice .hm-row-text small{font-size:11px}}
+#hm-home-study .hm-last-title{margin-top:25px}
+#hm-home-study .hm-text-button{padding:5px 0 5px 8px;min-height:40px;background:transparent;border:0;font-size:11px;color:#b4b4b4}
+#hm-home-study .hm-last-row{border-bottom:0;padding-top:9px}
+#hm-home-study .hm-dock-space{display:flex;align-items:flex-end;justify-content:center;flex:none;height:92px;padding:12px 0 18px}
+#hm-home-study .hm-dock{position:relative;z-index:5;flex:none;margin:0;width:calc(100% - var(--hm-inset) - var(--hm-inset));display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:center;min-height:62px;border:1px solid #3b3b3b;border-radius:999px;background:#191919;box-shadow:0 8px 28px #0008;transition:width 220ms cubic-bezier(.2,.75,.2,1),min-height 220ms cubic-bezier(.2,.75,.2,1),transform var(--hm-motion) cubic-bezier(.2,.75,.2,1),opacity var(--hm-motion)}
+#hm-home-study .hm-selection{position:absolute;top:5px;bottom:5px;left:5px;width:calc((100% - 10px)/4);border-radius:999px;background:#3a3a3a;transition:transform var(--hm-motion) cubic-bezier(.2,.75,.2,1);pointer-events:none}
+#hm-home-study .hm-nav-button{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:3px;min-width:0;min-height:60px;padding:0;border:0;border-radius:999px;background:transparent;color:#bcbcbc;font-size:11px;line-height:1.15;transition:min-height 220ms cubic-bezier(.2,.75,.2,1),gap 220ms ease}
+#hm-home-study .hm-nav-button>span:not(.hm-dot){max-height:16px;opacity:1;overflow:hidden;transition:max-height 220ms cubic-bezier(.2,.75,.2,1),opacity 140ms ease}
+#hm-home-study .hm-phone.hm-dock-compact .hm-dock{width:calc(80% - var(--hm-inset) - var(--hm-inset));min-width:208px;min-height:50px}
+#hm-home-study .hm-phone.hm-dock-compact .hm-nav-button{min-height:48px;gap:0}
+#hm-home-study .hm-phone.hm-dock-compact .hm-nav-button>span:not(.hm-dot){max-height:0;opacity:0}
+#hm-home-study .hm-phone.hm-dock-compact .hm-dot{top:12px}
+#hm-home-study .hm-nav-button svg{width:20px;height:20px}
+#hm-home-study .hm-nav-button.hm-preview-selected{color:#fff}
+#hm-home-study .hm-nav-button.hm-preview-selected svg{stroke-width:2.15}
+#hm-home-study .hm-dot{width:5px;height:5px;border-radius:50%;background:#eee;position:absolute;top:16px;left:calc(50% + 9px)}
+#hm-home-study .hm-phone.hm-modal-open .hm-dock{transform:translateY(110px);opacity:0;pointer-events:none}
+#hm-home-study .hm-page-heading{margin:12px 0 32px}
+#hm-home-study .hm-page-heading h1{font-size:32px;letter-spacing:-1px;line-height:1.2;font-weight:500;margin:10px 0}
+#hm-home-study .hm-page-heading>p:last-child{font-size:13px;color:#aaa}
+#hm-home-study .hm-overlay{position:absolute;inset:0;z-index:10;display:flex;align-items:flex-end}
+#hm-home-study .hm-scrim{position:absolute;inset:0;background:#000b}
+#hm-home-study .hm-sheet{position:relative;width:100%;border-radius:26px 26px 0 0;background:#1b1b1b;padding:0 24px 28px}
+#hm-home-study .hm-grab{display:grid;place-items:center;height:29px;margin:0 -14px}
+#hm-home-study .hm-grab,#hm-home-study .hm-sheet-top{touch-action:pan-x pinch-zoom}
+#hm-home-study .hm-handle{width:34px;height:4px;border-radius:99px;background:#757575}
+#hm-home-study .hm-sheet-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#hm-home-study .hm-icon-button{display:grid;place-items:center;min-width:44px;min-height:44px;border:0;border-radius:50%;padding:10px;background:transparent}
+#hm-home-study .hm-sheet h2{font-size:25px;font-weight:500;letter-spacing:-.7px;line-height:1.2;margin:10px 0 14px}
+#hm-home-study .hm-sheet-copy{color:#c7c7c7;font-size:14px;margin-bottom:28px!important;line-height:1.65}
+#hm-home-study .hm-detail{position:absolute;inset:0;display:flex;flex-direction:column;z-index:10;background:#0a0a0a;overflow:hidden}
+#hm-home-study .hm-detail-header{display:flex;flex:none;align-items:center;gap:8px;padding:16px 14px 12px;font-weight:550;font-size:14px}
+#hm-home-study .hm-inner-scroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden}
+#hm-home-study .hm-main,#hm-home-study .hm-dock,#hm-home-study .hm-detail,#hm-home-study .hm-inner-scroll{touch-action:pan-y pinch-zoom;overscroll-behavior-x:contain}
+#hm-home-study .hm-dock,#hm-home-study .hm-dragging{-webkit-user-select:none;user-select:none}
+#hm-home-study .hm-dock{touch-action:none}
+#hm-home-study .hm-dock::before{content:"";position:absolute;inset:-10px -6px;z-index:0}
+#hm-home-study .hm-dock svg,#hm-home-study .hm-dock button span{pointer-events:none}
+#hm-home-study .hm-phone{container-type:inline-size}
+#hm-home-study .hm-dock{padding-inline:5px}
+#hm-home-study .hm-facts dd{overflow-wrap:anywhere}
+@container (max-width:275px){#hm-home-study .hm-dock{width:calc(100% - 16px)}#hm-home-study .hm-phone.hm-dock-compact .hm-dock{min-width:184px}}
+#hm-home-study .hm-detail-content{padding:28px 24px}
+#hm-home-study .hm-detail-content h1{font-size:31px;letter-spacing:-1.1px;line-height:1.16;font-weight:500;margin:13px 0}
+#hm-home-study .hm-detail-sub{color:#aaa;font-size:13px}
+#hm-home-study .hm-facts{margin:35px 0;padding:0}
+#hm-home-study .hm-facts div{display:flex;justify-content:space-between;gap:12px;padding:16px 0;border-bottom:1px solid #292929;font-size:13px}
+#hm-home-study .hm-facts dt{color:#aaa}
+#hm-home-study .hm-facts dd{margin:0;text-align:right}
+#hm-home-study .hm-detail-note{color:#aaa;font-size:12px;line-height:1.6}
+@keyframes hm-sheet-in{from{transform:translateY(100%)}to{transform:translateY(0)}}
+@keyframes hm-detail-in{from{transform:translateX(100%)}to{transform:translateX(0)}}
+@keyframes hm-page-in{from{transform:translateX(var(--hm-enter,24px));opacity:.5}to{transform:translateX(0);opacity:1}}
+@media(prefers-reduced-motion:reduce){#hm-home-study .hm-phone *,#hm-home-study .hm-phone *::before{animation:none!important;transition:none!important}}
+@media(max-width:360px){#hm-home-study .hm-main{padding-left:18px;padding-right:18px}#hm-home-study .hm-status h1{font-size:31px}#hm-home-study .hm-row{gap:10px}#hm-home-study .hm-row strong{font-size:12px}}
+#hm-home-study .hm-profile-content {
+  padding: 0 clamp(15px, 6%, 25px) 32px;
+  color: #f5f5f5;
+  overflow-wrap: anywhere;
+}
+#hm-home-study .hm-profile-identity {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 10px 0 25px;
+  text-align: center;
+}
+#hm-home-study .hm-profile-monogram {
+  display: grid;
+  place-items: center;
+  width: 78px;
+  aspect-ratio: 1;
+  margin-bottom: 7px;
+  border: 1px solid #454545;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #343434, #1a1a1a);
+  font-size: 29px;
+  font-weight: 500;
+  letter-spacing: -.075em;
+  text-indent: -.075em;
+}
+#hm-home-study .hm-profile-identity h1 {
+  color: #f4f4f4;
+  font-size: clamp(24px, 7vw, 30px);
+  line-height: 1.13;
+  font-weight: 550;
+  letter-spacing: -.055em;
+}
+#hm-home-study .hm-profile-identity p {
+  color: #afafaf;
+  font-size: 13px;
+}
+#hm-home-study .hm-profile-residence {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 17px clamp(12px, 5%, 19px);
+  border: 1px solid #2c2c2c;
+  border-radius: 18px;
+  background: #171717;
+}
+#hm-home-study .hm-profile-residence span,
+#hm-home-study .hm-profile-fields dt {
+  display: block;
+  margin-bottom: 5px;
+  color: #aeaeae;
+  font-size: 12px;
+}
+#hm-home-study .hm-profile-residence strong {
+  display: block;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.25;
+  letter-spacing: -.04em;
+}
+#hm-home-study .hm-profile-residence-room {
+  flex: none;
+  border-left: 1px solid #3a3a3a;
+  padding-left: clamp(12px, 5%, 20px);
+}
+#hm-home-study .hm-profile-residence-room strong,
+#hm-home-study .hm-profile-roll {
+  font-variant-numeric: tabular-nums;
+}
+#hm-home-study .hm-profile-group {
+  margin-top: 27px;
+}
+#hm-home-study .hm-profile-group h2 {
+  font-size: 17px;
+  font-weight: 550;
+  letter-spacing: -.035em;
+}
+#hm-home-study .hm-profile-fields {
+  margin: 5px 0 0;
+}
+#hm-home-study .hm-profile-fields div {
+  padding: 12px 0;
+  border-bottom: 1px solid #2a2a2a;
+}
+#hm-home-study .hm-profile-fields dd {
+  margin: 0;
+  color: #ededed;
+  font-size: 14px;
+}
+#hm-home-study .hm-profile-access {
+  margin-top: 10px;
+  border-bottom: 1px solid #2a2a2a;
+}
+#hm-home-study .hm-profile-access summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+  min-height: 56px;
+  padding: 8px 0;
+  color: #ededed;
+  font-size: 14px;
+  font-weight: 500;
+  list-style: none;
+}
+#hm-home-study .hm-profile-access summary::-webkit-details-marker { display: none; }
+#hm-home-study .hm-profile-access summary:focus-visible {
+  outline: 2px solid #efefef;
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+#hm-home-study .hm-profile-access summary > svg:first-child { width: 18px; height: 18px; }
+#hm-home-study .hm-profile-access summary > svg:last-child {
+  width: 15px;
+  height: 15px;
+  color: #bdbdbd;
+  transition: transform var(--hm-motion) ease;
+}
+#hm-home-study .hm-profile-access summary small {
+  margin-left: auto;
+  color: #bdbdbd;
+  font-size: 12px;
+  font-weight: 400;
+}
+#hm-home-study .hm-profile-access[open] summary > svg:last-child { transform: rotate(180deg); }
+#hm-home-study .hm-profile-access p {
+  margin: 0 0 15px;
+  color: #bdbdbd;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+#hm-home-study .hm-sheet{max-height:100%;overflow-y:auto;overscroll-behavior:contain}
+
+</style>
+<script>
+(() => {
+  const root = document.getElementById('hm-home-study');
+  const phone = root.querySelector('.hm-phone');
+  const base = root.querySelector('.hm-base');
+  const dock = root.querySelector('.hm-dock');
+  const overlay = root.querySelector('.hm-overlay');
+  const detail = root.querySelector('.hm-record');
+  const profile = root.querySelector('.hm-profile');
+  const order = ['home','activity','services','inbox'];
+  const design = { inset:30, radius:40, motion:120 };
+  let active = 'home';
+  let snoozed = false;
+  let readUpdates = new Set();
+  let closing = false;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+
+  function readState() {
+    try { return JSON.parse(localStorage.getItem('hostelmate-phone-v2')); }
+    catch { return null; }
+  }
+  const saved = readState();
+
+  function remember() {
+    try {
+      localStorage.setItem('hostelmate-phone-v2', JSON.stringify({
+        modelContent: {study:'hostelmate-home',view:active,dockInset:30,cornerRadius:0,motionMs:120},
+        privateContent: {snoozed,readUpdates:[...readUpdates]}
+      }));
+    } catch {}
+  }
+  function style() {
+    phone.style.setProperty('--hm-inset',design.inset+'px');
+    phone.style.setProperty('--hm-radius',design.radius+'px');
+    phone.style.setProperty('--hm-motion',design.motion+'ms');
+  }
+  const pager = root.querySelector('.hm-main');
+  const tabPages = order.map(key => pager.querySelector('[data-page="' + key + '"]'));
+  const tabButtons = order.map(key => dock.querySelector('[data-go="' + key + '"]'));
+  const tabPill = dock.querySelector('.hm-selection');
+  const lastTab = order.length - 1;
+  const boundTab = n => Math.min(lastTab, Math.max(0, n));
+  let tabPosition = order.indexOf(active);
+  let pageWidth = phone.clientWidth || 390;
+  let settleFrame = 0;
+  let tabPointer = null;
+  let consumeClick = false;
+  let tabWheel = null;
+  let wheelTimer = 0;
+  let lastNavigation = -Infinity;
+  let dockCompact = false;
+  const pageScrollSamples = new WeakMap();
+  tabPill.style.transition = 'none';
+
+  function setDockCompact(compact) {
+    if (dockCompact === compact) return;
+    dockCompact = compact;
+    phone.classList.toggle('hm-dock-compact', compact);
+  }
+
+  // Read real vertical scrolling, not pointer travel, so diagonal page swipes
+  // and iOS overscroll cannot accidentally resize the navigation.
+  for (const page of tabPages) {
+    const sample = {top:0, direction:0, distance:0};
+    pageScrollSamples.set(page,sample);
+    page.addEventListener('scroll', () => {
+      const maximum = Math.max(0,page.scrollHeight-page.clientHeight);
+      const top = Math.min(maximum,Math.max(0,page.scrollTop));
+      const delta = top-sample.top;
+      sample.top = top;
+      if (page.dataset.page !== active || tabPointer || tabWheel || settleFrame || phone.classList.contains('hm-modal-open')) {
+        sample.direction=0; sample.distance=0;
+        return;
+      }
+      if (top<=6 || maximum<24) {
+        sample.direction=0; sample.distance=0;
+        setDockCompact(false);
+        return;
+      }
+      if (Math.abs(delta)<.5) return;
+      const direction=Math.sign(delta);
+      if (direction!==sample.direction) sample.distance=0;
+      sample.direction=direction;
+      sample.distance+=Math.abs(delta);
+      if (sample.distance >= (direction>0?20:12)) setDockCompact(direction>0);
+    }, {passive:true});
+  }
+
+  function drawTabs(position) {
+    tabPosition = boundTab(position);
+    const shown = reduced.matches ? Math.round(tabPosition) : tabPosition;
+    const nearest = Math.round(shown);
+    tabPages.forEach((page, index) => {
+      const distance = index - shown;
+      const hidden = Math.abs(distance) > 1.01;
+      if (page.hidden !== hidden) page.hidden = hidden;
+      if (!hidden) page.style.transform = 'translate3d(' + (distance * pageWidth) + 'px,0,0)';
+      const inactive = order[index] !== active;
+      if (page.inert !== inactive) page.inert = inactive;
+      tabButtons[index].classList.toggle('hm-preview-selected', index === nearest);
+    });
+    tabPill.style.transform = 'translate3d(' + (tabPosition * 100) + '%,0,0)';
+  }
+
+  function navigate(next, animate = true) {
+    if (!order.includes(next)) return;
+    // The host can echo a saved setting during a drag or an animation.
+    if (!animate && (tabPointer || tabWheel || settleFrame || performance.now() - lastNavigation < 500)) return;
+    cancelAnimationFrame(settleFrame);
+    settleFrame = 0;
+    const destination = order.indexOf(next);
+    const origin = tabPosition;
+    const focusedPage = document.activeElement?.closest('[data-page]');
+    if (next !== active) {
+      setDockCompact(false);
+      tabPages.forEach(page => {
+        const sample=pageScrollSamples.get(page);
+        sample.top=Math.max(0,page.scrollTop); sample.direction=0; sample.distance=0;
+      });
+    }
+    active = next;
+    tabButtons.forEach((button, index) => {
+      if (index === destination) button.setAttribute('aria-current', 'page');
+      else button.removeAttribute('aria-current');
+    });
+    if (focusedPage && focusedPage.dataset.page !== next) {
+      tabButtons[destination].focus({preventScroll:true});
+    }
+    if (!animate || reduced.matches || Math.abs(destination - origin) < 0.001) {
+      drawTabs(destination);
+      return;
+    }
+    const start = performance.now();
+    const duration = Math.min(320, Math.max(180, design.motion) * Math.sqrt(Math.min(2, Math.abs(destination - origin))));
+    function settle(now) {
+      const elapsed = Math.min(1, (now - start) / Math.max(140, duration));
+      const eased = 1 - Math.pow(1 - elapsed, 3);
+      drawTabs(origin + (destination - origin) * eased);
+      settleFrame = elapsed < 1 ? requestAnimationFrame(settle) : 0;
+    }
+    settleFrame = requestAnimationFrame(settle);
+  }
+
+  function chooseTab(index) {
+    const previous = active;
+    lastNavigation = performance.now();
+    navigate(order[boundTab(index)]);
+    if (previous !== active) remember();
+  }
+
+  function stopWheel() {
+    clearTimeout(wheelTimer);
+    tabWheel = null;
+  }
+
+  function startTabPointer(event) {
+    if (!event.isPrimary || event.button !== 0 || phone.classList.contains('hm-modal-open')) return;
+    if (event.target.closest('input, textarea, select, [contenteditable=true]')) return;
+    consumeClick = false;
+    if (tabWheel) { stopWheel(); navigate(active); }
+    const surface = event.currentTarget;
+    const rail = surface === dock ? dock.getBoundingClientRect() : null;
+    if (rail) {
+      surface.setPointerCapture(event.pointerId);
+      event.preventDefault();
+    }
+    cancelAnimationFrame(settleFrame);
+    settleFrame = 0;
+    tabPointer = {
+      id:event.pointerId, surface, rail,
+      x:event.clientX, y:event.clientY, lastX:event.clientX, lastTime:event.timeStamp,
+      speed:0, dragging:false, startIndex:order.indexOf(active), origin:tabPosition,
+      candidate:Math.round(tabPosition)
+    };
+  }
+
+  function moveTabPointer(event) {
+    const g = tabPointer;
+    if (!g || event.pointerId !== g.id) return;
+    const dx = event.clientX - g.x;
+    const dy = event.clientY - g.y;
+    if (!g.dragging) {
+      if (g.rail) {
+        if (Math.abs(dx) < 3) return;
+      } else {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) < 7) return;
+        if (Math.abs(dy) > Math.abs(dx) * 1.15) { tabPointer = null; return; }
+        if (Math.abs(dx) < Math.abs(dy) * 1.2) return;
+      }
+      cancelAnimationFrame(settleFrame);
+      settleFrame = 0;
+      g.dragging = true;
+      g.surface.setPointerCapture(g.id);
+      g.surface.classList.add('hm-dragging');
+      consumeClick = true;
+    }
+    if (event.cancelable) event.preventDefault();
+    const elapsed = event.timeStamp - g.lastTime;
+    if (elapsed > 0) {
+      g.speed = g.speed * .35 + (event.clientX - g.lastX) / elapsed * .65;
+      g.lastX = event.clientX;
+      g.lastTime = event.timeStamp;
+    }
+    if (g.rail) {
+      const position = dockPosition(event.clientX);
+      g.candidate = dockCandidate(position, g.candidate, Math.sign(dx));
+      drawTabs(position);
+      tabButtons.forEach((button,index)=>button.classList.toggle('hm-preview-selected',index===g.candidate));
+    } else {
+      const delta = Math.max(-1, Math.min(1, -dx / pageWidth));
+      drawTabs(Math.max(g.startIndex - 1, Math.min(g.startIndex + 1, g.origin + delta)));
+    }
+  }
+
+  function dockPosition(clientX) {
+    const first = tabButtons[0].getBoundingClientRect();
+    const last = tabButtons[lastTab].getBoundingClientRect();
+    const start = first.left + first.width / 2;
+    const end = last.left + last.width / 2;
+    return boundTab((clientX - start) / (end - start) * lastTab);
+  }
+  function dockCandidate(position, previous, direction = 0) {
+    // Directional bias makes the approached tab easy to reach. The dead band
+    // uses disjoint thresholds so a stationary pointer cannot toggle tabs.
+    const biased = position + direction * .1;
+    if (biased >= previous + .54) return boundTab(Math.floor(biased + .46));
+    if (biased <= previous - .54) return boundTab(Math.ceil(biased - .46));
+    return previous;
+  }
+
+  function finishTabPointer(event) {
+    const g = tabPointer;
+    if (!g || event.pointerId !== g.id) return;
+    tabPointer = null;
+    if (!g.dragging) {
+      if (g.rail && event.type === 'pointerup') {
+        consumeClick = true;
+        chooseTab(Math.round(dockPosition(event.clientX)));
+      } else navigate(active);
+      return;
+    }
+    g.surface.classList.remove('hm-dragging');
+    if (g.surface.hasPointerCapture(g.id)) g.surface.releasePointerCapture(g.id);
+    if (event.type !== 'pointerup') {
+      navigate(active);
+      return;
+    }
+    let target = g.startIndex;
+    const dx = event.clientX - g.x;
+    if (g.rail) {
+      const position = dockPosition(event.clientX);
+      target = dockCandidate(position, g.candidate, Math.sign(dx));
+      drawTabs(position);
+    }
+    else {
+      const flick = event.timeStamp - g.lastTime < 90 && Math.abs(g.speed) > 0.45 && Math.sign(dx) === Math.sign(g.speed);
+      if (Math.abs(dx) >= pageWidth * .22 || (flick && Math.abs(dx) > 24)) {
+        target -= Math.sign(dx);
+      }
+    }
+    chooseTab(target);
+  }
+
+  for (const surface of [pager, dock]) {
+    surface.addEventListener('pointerdown', startTabPointer);
+    surface.addEventListener('pointermove', moveTabPointer);
+    surface.addEventListener('pointerup', finishTabPointer);
+    surface.addEventListener('pointercancel', finishTabPointer);
+    surface.addEventListener('lostpointercapture', event => {
+      if (event.target === surface) finishTabPointer(event);
+    });
+    surface.addEventListener('pointerleave', event => {
+      if (tabPointer?.id === event.pointerId && !tabPointer.dragging && !tabPointer.rail) tabPointer = null;
+    });
+    surface.addEventListener('click', event => {
+      if (!consumeClick || event.detail === 0) return;
+      consumeClick = false;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }, true);
+    surface.addEventListener('wheel', event => {
+      if (event.ctrlKey || event.metaKey || tabPointer || phone.classList.contains('hm-modal-open')) return;
+      if (Math.abs(event.deltaX) < Math.abs(event.deltaY) * 1.1 || !event.deltaX) return;
+      if (event.cancelable) event.preventDefault();
+      if (!tabWheel) tabWheel = {startIndex:order.indexOf(active), displacement:0, committed:false};
+      clearTimeout(wheelTimer);
+      const delta = event.deltaX * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? pageWidth : 1);
+      if (tabWheel.committed) {
+        wheelTimer = setTimeout(stopWheel,160);
+        return;
+      }
+      tabWheel.displacement += delta;
+      cancelAnimationFrame(settleFrame);
+      settleFrame = 0;
+      const distance = surface === dock ? dock.clientWidth / order.length : pageWidth;
+      const progress = tabWheel.displacement / distance;
+      drawTabs(tabWheel.startIndex + Math.max(-1, Math.min(1, progress)));
+      // Trackpads report small scroll deltas and momentum after the fingers lift.
+      // Commit once per gesture and drain its momentum instead of snapping back.
+      if (Math.abs(tabWheel.displacement) >= 18) {
+        tabWheel.committed = true;
+        chooseTab(tabWheel.startIndex + Math.sign(tabWheel.displacement));
+      }
+      wheelTimer = setTimeout(() => {
+        const gesture = tabWheel;
+        stopWheel();
+        if (!gesture.committed) navigate(active);
+      }, 160);
+    }, {passive:false});
+  }
+  dock.addEventListener('keydown', event => {
+    const index = order.indexOf(active);
+    const keys = {ArrowLeft:index-1, ArrowRight:index+1, Home:0, End:lastTab};
+    if (!Object.hasOwn(keys, event.key)) return;
+    event.preventDefault();
+    stopWheel();
+    const target = boundTab(keys[event.key]);
+    chooseTab(target);
+    tabButtons[target].focus({preventScroll:true});
+  });
+  new ResizeObserver(() => {
+    pageWidth = phone.clientWidth || pageWidth;
+    drawTabs(tabPosition);
+  }).observe(phone);
+  drawTabs(tabPosition);
+
+  const sheets = {
+    mess: ['DEMO MESS · 7:40 PM', 'Dinner is ready', 'Dinner is being served at the Demo mess.'],
+    parcel: ['SECURITY · 6:15 PM', 'Your parcel has arrived', 'Demo Hostel security has received your parcel. You can collect it from the guard.'],
+    snooze: ['EVENING VERIFICATION', 'Reminder snoozed', 'Your next reminder is at 7:55 PM. Your gate verification is due by 8:30 PM.'],
+    verification: ['EVENING VERIFICATION · 7:45 PM', 'Verify at the gate', 'Your evening return is still unverified. Please use the Demo Hostel gate by 8:30 PM.'],
+    declaration: ['MORNING DECLARATION', 'Today’s window has closed', 'The deadline was 8:30 AM. You can still explain a missed departure to the guard and verify at the gate this evening.']
+  };
+  const records = {
+    departure: ['Attendance', 'THURSDAY, 26 NOV', 'Left for college', 'Morning departure verified', [['Recorded at', '8:04 AM'], ['Gate', 'Demo Hostel'], ['Verified using', 'Demo PIN']], 'Evening verification is due by 8:30 PM.'],
+    food: ['Activity', 'THURSDAY, 26 NOV', 'Food collected', 'Collection recorded at the gate', [['Recorded at', '6:52 PM'], ['Provider', 'Swiggy'], ['Gate', 'Demo Hostel']], 'Food collection is logged separately from attendance.'],
+    outpass: ['Services', 'REGULAR OUTPASS', 'Outpasses', 'No active outpass', [['Latest gate departure', '7:30 PM'], ['Latest return', '9:00 PM']], 'An outpass records your actual departure and return at the gate.'],
+    complaint: ['Services', 'ROOM 101', 'Maintenance request', 'Leaking tap · Bathroom', [['Status', 'Acknowledged'], ['Submitted', 'Yesterday, 5:10 PM'], ['Received by', 'Demo Hostel security']], 'Security will update this request when work begins.']
+  };
+  const layers = [];
+  const sheet = overlay.querySelector('.hm-sheet');
+  const backdrop = overlay.querySelector('.hm-scrim');
+  const topLayer = () => layers[layers.length - 1];
+  const movePanel = (layer, offset) => layer.sheet ? 'translate3d(0,' + offset + 'px,0)' : 'translate3d(' + offset + 'px,0,0)';
+  const travel = layer => layer.sheet ? layer.panel.offsetHeight : layer.panel.offsetWidth;
+  let layerDrag = null;
+  let layerWheelDistance = 0;
+  let lastLayerWheel = 0;
+  let swallowWheelUntil = 0;
+  let suppressLayerClick = false;
+
+  function showUpdates() {
+    const unread = ['mess','parcel'].filter(key => !readUpdates.has(key)).length;
+    root.querySelector('[data-new-updates]').textContent = unread ? unread + ' new' : 'All read';
+    root.querySelector('.hm-dot').hidden = unread === 0 && readUpdates.has('verification');
+    root.querySelectorAll('[data-page="inbox"] .hm-notice').forEach(notice => {
+      const read = readUpdates.has(notice.dataset.open);
+      notice.classList.toggle('hm-notice-read', read);
+      notice.setAttribute('aria-label', notice.textContent.trim().replace(/\s+/g,' ') + (read ? ', read' : ', unread'));
+    });
+    const control = root.querySelector('[data-open="snooze"]');
+    control.querySelector('span').textContent = snoozed ? 'Snoozed until 7:55 PM' : 'Remind me in 10 min';
+    root.querySelector('.hm-status-note').textContent = snoozed ? '10-minute snooze applied' : '7:45 PM reminder';
+  }
+  function fillRecord(key) {
+    const [section, date, title, subtitle, fields, note] = records[key];
+    detail.querySelector('.hm-detail-header-title').textContent = section;
+    detail.querySelector('.hm-record-context').textContent = date;
+    detail.querySelector('h1').textContent = title;
+    detail.querySelector('.hm-detail-sub').textContent = subtitle;
+    detail.querySelector('.hm-detail-note').textContent = note;
+    const list = detail.querySelector('.hm-facts');
+    list.replaceChildren(...fields.map(([name, value]) => {
+      const row = document.createElement('div');
+      const label = document.createElement('dt');
+      const data = document.createElement('dd');
+      label.textContent = name;
+      data.textContent = value;
+      row.append(label, data);
+      return row;
+    }));
+  }
+  function tween(layer, from, to, done) {
+    layer.animation?.cancel();
+    const duration = reduced.matches ? 0 : Math.max(140, Math.round(Math.max(200,design.motion) * Math.sqrt(Math.min(1, Math.abs(to - from) / travel(layer)))));
+    layer.panel.style.transform = movePanel(layer, to);
+    if (!duration) { done?.(); return; }
+    const animation = layer.panel.animate([{transform:movePanel(layer, from)}, {transform:movePanel(layer, to)}],
+      {duration, easing:'cubic-bezier(.18,.72,.24,1)'});
+    layer.animation = animation;
+    animation.onfinish = () => { if (layer.animation === animation) { layer.animation = null; done?.(); } };
+  }
+  function openPanel(kind, key, trigger) {
+    if (closing) return;
+    const isSheet = kind === 'sheet';
+    const surface = isSheet ? overlay : key === 'profile' ? profile : detail;
+    if (layers.some(layer => layer.surface === surface)) return;
+    if (isSheet) {
+      const [context, title, copy] = sheets[key];
+      sheet.querySelector('.hm-kicker').textContent = context;
+      sheet.querySelector('h2').textContent = title;
+      sheet.querySelector('.hm-sheet-copy').textContent = copy;
+      if (['mess','parcel','verification'].includes(key)) readUpdates.add(key);
+      if (key === 'snooze') snoozed = true;
+      showUpdates();
+      remember();
+    } else if (surface === detail) fillRecord(key);
+    const previous = topLayer();
+    if (previous) {
+      previous.surface.inert = true;
+      previous.surface.setAttribute('aria-hidden','true');
+    }
+    base.inert = dock.inert = true;
+    phone.classList.add('hm-modal-open');
+    const layer = {surface, panel:isSheet ? sheet : surface, sheet:isSheet, trigger, animation:null};
+    layers.push(layer);
+    surface.style.zIndex = String(10 + layers.length);
+    surface.hidden = false;
+    surface.inert = false;
+    const scrollArea = surface.querySelector('.hm-inner-scroll');
+    if (scrollArea) scrollArea.scrollTop = 0;
+    layerWheelDistance = 0;
+    tween(layer, travel(layer), 0);
+    surface.querySelector('[data-close]').focus({preventScroll:true});
+  }
+  function closeLayer(offset = 0) {
+    const layer = topLayer();
+    if (!layer || closing) return;
+    closing = true;
+    if (layers.length === 1) phone.classList.remove('hm-modal-open');
+    tween(layer, reduced.matches ? 0 : offset, travel(layer), () => {
+      layers.pop();
+      layer.surface.hidden = true;
+      layer.panel.style.transform = '';
+      backdrop.style.opacity = '';
+      closing = false;
+      const previous = topLayer();
+      if (previous) {
+        previous.surface.inert = false;
+        previous.surface.removeAttribute('aria-hidden');
+      }
+      else base.inert = dock.inert = false;
+      layer.trigger?.focus({preventScroll:true});
+    });
+  }
+  function endLayerDrag(event) {
+    const g = layerDrag;
+    if (!g || event.pointerId !== g.id) return;
+    layerDrag = null;
+    if (!g.dragging) return;
+    if (g.layer.surface.hasPointerCapture(g.id)) g.layer.surface.releasePointerCapture(g.id);
+    g.layer.surface.classList.remove('hm-dragging');
+    const flick = g.speed > .55 && event.timeStamp - g.lastTime < 85 && g.offset >= 26;
+    if (event.type === 'pointerup' && (g.offset >= Math.min(84, g.size * .24) || flick)) {
+      closeLayer(g.offset);
+    } else {
+      backdrop.style.opacity = '';
+      tween(g.layer, reduced.matches ? 0 : g.offset, 0);
+    }
+  }
+  for (const surface of [detail, profile, overlay]) {
+    surface.addEventListener('pointerdown', event => {
+      suppressLayerClick = false;
+      const layer = topLayer();
+      if (!event.isPrimary || event.button !== 0 || closing || layer?.surface !== surface) return;
+      if (layer.sheet && !event.target.closest('.hm-grab,.hm-sheet-top')) return;
+      layerDrag = {layer, id:event.pointerId, x:event.clientX, y:event.clientY, offset:0,
+        lastTime:event.timeStamp, speed:0, size:travel(layer), dragging:false};
+    });
+    surface.addEventListener('pointermove', event => {
+      const g = layerDrag;
+      if (!g || g.layer.surface !== surface || g.id !== event.pointerId) return;
+      const dx = event.clientX - g.x, dy = event.clientY - g.y;
+      const along = g.layer.sheet ? dy : dx;
+      const across = Math.abs(g.layer.sheet ? dx : dy);
+      if (!g.dragging) {
+        if (Math.max(Math.abs(along), across) < 8) return;
+        if (along < 0 || across > along * 1.2) { layerDrag = null; return; }
+        if (along < across * 1.25) return;
+        g.dragging = true;
+        g.layer.animation?.cancel();
+        surface.setPointerCapture(g.id);
+        surface.classList.add('hm-dragging');
+        suppressLayerClick = true;
+      }
+      if (event.cancelable) event.preventDefault();
+      const offset = Math.min(g.size, Math.max(0, along));
+      if (event.timeStamp > g.lastTime) g.speed = (offset - g.offset) / (event.timeStamp - g.lastTime);
+      g.lastTime = event.timeStamp;
+      g.offset = offset;
+      if (!reduced.matches) {
+        g.layer.panel.style.transform = movePanel(g.layer, offset);
+        if (g.layer.sheet) backdrop.style.opacity = String(1 - offset / g.size);
+      }
+    });
+    for (const type of ['pointerup','pointercancel','lostpointercapture']) surface.addEventListener(type, event => {
+      if (type !== 'lostpointercapture' || event.target === surface) endLayerDrag(event);
+    });
+  }
+  root.addEventListener('wheel', event => {
+    if (event.ctrlKey || Math.abs(event.deltaX) <= Math.abs(event.deltaY) * 1.5) return;
+    const now = performance.now();
+    const draining = now < swallowWheelUntil;
+    const layer = topLayer();
+    if (!draining && (!layer || layer.sheet || event.deltaX >= 0)) return;
+    if (event.cancelable) event.preventDefault();
+    event.stopPropagation();
+    if (draining) { swallowWheelUntil = now + 170; return; }
+    if (now - lastLayerWheel > 170) layerWheelDistance = 0;
+    lastLayerWheel = now;
+    layerWheelDistance -= event.deltaX * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? travel(layer) : 1);
+    if (layerWheelDistance >= Math.min(76, travel(layer) * .25)) {
+      layerWheelDistance = 0;
+      swallowWheelUntil = now + 220;
+      closeLayer();
+    }
+  }, {passive:false, capture:true});
+  root.addEventListener('pointerdown', () => { suppressLayerClick = false; }, true);
+  root.addEventListener('click', event => {
+    if (suppressLayerClick && event.detail !== 0) {
+      suppressLayerClick = false;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+  }, true);
+  root.addEventListener('click', event => {
+    if (event.target === backdrop) { closeLayer(); return; }
+    const button = event.target.closest('button');
+    if (!button) return;
+    if (button.hasAttribute('data-close')) closeLayer();
+    else if (button.dataset.detail) openPanel('detail', button.dataset.detail, button);
+    else if (button.dataset.open) openPanel('sheet', button.dataset.open, button);
+    else if (button.dataset.go && !topLayer()) { navigate(button.dataset.go); remember(); }
+  });
+  root.addEventListener('keydown', event => {
+    const layer = topLayer();
+    if (!layer) return;
+    if (event.key === 'Escape') { event.preventDefault(); closeLayer(); }
+    if (event.key !== 'Tab') return;
+    const controls = [...layer.panel.querySelectorAll('button,summary')].filter(el => el.getClientRects().length);
+    const first = controls[0], last = controls[controls.length - 1];
+    if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+    else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+  });
+  function restore(snapshot, initial = false) {
+    const m = snapshot?.modelContent ?? snapshot;
+    if (m?.study !== 'hostelmate-home') return;
+    design.inset = Math.max(10, Math.min(30, Number(m.dockInset) || 30));
+    design.radius = Math.max(16, Math.min(40, Number(m.cornerRadius) || 40));
+    design.motion = Math.max(120, Math.min(400, Number(m.motionMs) || 120));
+    const local = snapshot.privateContent;
+    if (local) {
+      snoozed = local.snoozed === true;
+      if (Array.isArray(local.readUpdates)) readUpdates = new Set(local.readUpdates);
+    }
+    if (initial) navigate(order.includes(m.view) ? m.view : 'home', false);
+    style();
+    showUpdates();
+  }
+  restore(saved,true);style();showUpdates();
+})();
+</script>
+
+<style>
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080808;color-scheme:dark;overscroll-behavior:none;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+button{cursor:pointer}
+#hm-home-study{padding:0;width:100%;height:100vh;height:100dvh;background:#080808;overflow:hidden}
+#hm-home-study .hm-stage{height:100%;width:100%}
+#hm-home-study .hm-phone{width:100%;max-width:none;height:100%;min-height:0;border:0;border-radius:0;container-type:normal}
+#hm-home-study .hm-base{height:100%;display:flex;flex-direction:column;min-height:0}
+#hm-home-study .hm-header{flex:none;padding:calc(14px + env(safe-area-inset-top)) max(22px,env(safe-area-inset-right)) 6px max(22px,env(safe-area-inset-left))}
+#hm-home-study .hm-main{flex:1;min-height:0;display:block;overflow:hidden;padding:0;isolation:isolate}
+#hm-home-study .hm-page{position:absolute;inset:0;width:100%;height:100%;padding:22px max(22px,env(safe-area-inset-right)) calc(106px + env(safe-area-inset-bottom)) max(22px,env(safe-area-inset-left));overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y pinch-zoom}
+#hm-home-study .hm-main .hm-page[hidden]{display:none!important;visibility:hidden}
+#hm-home-study .hm-dock{bottom:calc(14px + env(safe-area-inset-bottom));left:max(22px,env(safe-area-inset-left));right:max(22px,env(safe-area-inset-right));max-width:480px;margin-inline:auto}
+#hm-home-study .hm-detail-header{padding-top:calc(14px + env(safe-area-inset-top));padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right))}
+#hm-home-study .hm-inner-scroll{overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;padding-bottom:env(safe-area-inset-bottom)}
+#hm-home-study .hm-sheet{padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+#hm-home-study .hm-dock,#hm-home-study .hm-row,#hm-home-study .hm-icon-button{-webkit-touch-callout:none}
+#hm-home-study .hm-detail{box-shadow:-12px 0 36px #0006}
+@media(min-width:700px){#hm-home-study .hm-page{padding-left:max(28px,calc((100% - 640px)/2));padding-right:max(28px,calc((100% - 640px)/2))}}
+@media(orientation:landscape) and (max-height:500px){#hm-home-study .hm-header{padding-top:max(6px,env(safe-area-inset-top))}#hm-home-study .hm-dock{bottom:max(8px,env(safe-area-inset-bottom));min-height:54px}#hm-home-study .hm-nav-button{min-height:52px}}
+</style>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  lucide.createIcons();
+});
+</script>
+
+<style>
+#hm-home-study .hm-base{height:auto;flex:1;min-height:0}
+#hm-home-study .hm-page{padding-bottom:24px;scroll-padding-bottom:24px}
+#hm-home-study .hm-dock-space{height:calc(72px + max(10px,env(safe-area-inset-bottom)));padding:10px 0 max(10px,env(safe-area-inset-bottom))}
+#hm-home-study .hm-dock{position:relative;left:auto;right:auto;bottom:auto;width:calc(100% - 44px);max-width:480px;flex:none;margin:0;box-shadow:0 4px 18px #0005}
+#hm-home-study .hm-phone.hm-dock-compact .hm-dock{width:calc(80% - 35.2px);max-width:384px}
+@media(orientation:landscape) and (max-height:500px){#hm-home-study .hm-dock-space{height:calc(68px + max(8px,env(safe-area-inset-bottom)));padding-top:6px;padding-bottom:max(8px,env(safe-area-inset-bottom))}#hm-home-study .hm-dock{bottom:auto;min-height:54px}#hm-home-study .hm-nav-button{min-height:52px}}
+</style>
+
+<style>
+html,body{position:fixed;inset:0;min-width:0;min-height:0;max-width:none;max-height:none;padding:0}
+#hm-home-study{position:absolute;inset:0 auto auto 0;box-sizing:border-box;width:var(--hm-viewport-width,100%);height:100vh;height:var(--hm-viewport-height,100dvh);min-width:0;min-height:0;max-width:none;max-height:none;margin:0;padding:0}
+#hm-home-study .hm-stage{min-width:0;min-height:0;align-items:stretch}
+#hm-home-study .hm-phone{flex:none;min-width:0;max-width:none;width:100%;height:100%;margin:0}
+</style>
+<script>
+(() => {
+  const viewport=window.visualViewport;
+  const target=document.documentElement;
+  let frame=0;
+  function measure() {
+    frame=0;
+    // Leave browser zoom intact; use CSS pixels, never physical screen pixels.
+    if(viewport && Math.abs(viewport.scale-1)>.02)return;
+    const width=Math.min(viewport?.width || window.innerWidth,window.innerWidth);
+    const height=Math.min(viewport?.height || window.innerHeight,window.innerHeight);
+    if(width>0 && height>0){
+      target.style.setProperty('--hm-viewport-width',width+'px');
+      target.style.setProperty('--hm-viewport-height',height+'px');
+    }
+  }
+  function schedule(){if(!frame)frame=requestAnimationFrame(measure);}
+  window.addEventListener('resize',schedule,{passive:true});
+  window.addEventListener('orientationchange',schedule,{passive:true});
+  window.addEventListener('pageshow',()=>{measure();schedule();});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedule();});
+  viewport?.addEventListener('resize',schedule,{passive:true});
+  measure();
+})();
+</script>
+
+</body></html>

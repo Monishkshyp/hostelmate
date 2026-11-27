@@ -1,0 +1,138 @@
+{
+  "_note": "Fictional demo identities only. No official student records or real email delivery.",
+  "hostels": [
+    {
+      "id": "anna",
+      "name": "Anna Residency",
+      "hasMessScope": true
+    },
+    {
+      "id": "ktm",
+      "name": "KTM",
+      "hasMessScope": true
+    }
+  ],
+  "students": [
+    {
+      "name": "Alex Morgan",
+      "hostel": "anna",
+      "room": "102",
+      "roll": "DEMO0001",
+      "email": "alex@example.com"
+    },
+    {
+      "name": "Sam Patel",
+      "hostel": "anna",
+      "room": "110",
+      "roll": "DEMO0002",
+      "email": "sam@example.com"
+    },
+    {
+      "name": "Isha Rao",
+      "hostel": "anna",
+      "room": "111",
+      "roll": "DEMO0003",
+      "email": "isha@example.com"
+    },
+    {
+      "name": "Mira Chen",
+      "hostel": "anna",
+      "room": "112",
+      "roll": "DEMO0004",
+      "email": "mira@example.com"
+    },
+    {
+      "name": "Noah Reed",
+      "hostel": "anna",
+      "room": "113",
+      "roll": "DEMO0005",
+      "email": "noah@example.com"
+    },
+    {
+      "name": "Leo Park",
+      "hostel": "anna",
+      "room": "114",
+      "roll": "DEMO0006",
+      "email": "leo@example.com"
+    },
+    {
+      "name": "Ava Shah",
+      "hostel": "ktm",
+      "room": "115",
+      "roll": "DEMO0007",
+      "email": "ava@example.com"
+    },
+    {
+      "name": "Ben Thomas",
+      "hostel": "ktm",
+      "room": "116",
+      "roll": "DEMO0008",
+      "email": "ben@example.com"
+    },
+    {
+      "name": "Cara Roy",
+      "hostel": "ktm",
+      "room": "117",
+      "roll": "DEMO0009",
+      "email": "cara@example.com"
+    },
+    {
+      "name": "Dev Singh",
+      "hostel": "ktm",
+      "room": "118",
+      "roll": "DEMO0010",
+      "email": "dev@example.com"
+    },
+    {
+      "name": "Emma Das",
+      "hostel": "ktm",
+      "room": "119",
+      "roll": "DEMO0011",
+      "email": "emma@example.com"
+    },
+    {
+      "name": "Finn Ali",
+      "hostel": "ktm",
+      "room": "120",
+      "roll": "DEMO0012",
+      "email": "finn@example.com"
+    }
+  ],
+  "security": [
+    {
+      "hostel": "anna",
+      "email": "anna.security@example.com"
+    },
+    {
+      "hostel": "ktm",
+      "email": "ktm.security@example.com"
+    }
+  ],
+  "mess": [
+    {
+      "hostel": "anna",
+      "email": "anna.mess@example.com"
+    },
+    {
+      "hostel": "ktm",
+      "email": "ktm.mess@example.com"
+    }
+  ],
+  "admin": [
+    {
+      "email": "admin@example.com"
+    }
+  ],
+  "kiosks": [
+    {
+      "id": "anna-gate-1",
+      "hostel": "anna",
+      "name": "Anna Residency gate (demo)"
+    },
+    {
+      "id": "ktm-gate-1",
+      "hostel": "ktm",
+      "name": "KTM gate (demo)"
+    }
+  ]
+}

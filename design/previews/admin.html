@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#080808">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="color-scheme" content="dark">
+<meta name="apple-mobile-web-app-title" content="Admin">
+<link rel="manifest" href="/admin.webmanifest"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<title>Hostel Mate · Admin</title>
+<script src="/lucide.js" defer></script>
+<script>
+let savedAdminState=null;
+try { savedAdminState=JSON.parse(localStorage.getItem('hostelmate-admin-v1')); } catch {}
+window.adminPreviewState={widgetState:savedAdminState,async setWidgetState(snapshot){this.widgetState=snapshot;try{localStorage.setItem('hostelmate-admin-v1',JSON.stringify(snapshot));}catch{}}};
+document.addEventListener('DOMContentLoaded',()=>lucide.createIcons());
+</script></head><body>
+<div id="hm-admin-study">
+  <div class="a-shell" aria-label="Hostel Mate administration preview">
+    <header class="a-header"><span class="a-brand">hostelmate<span>.</span></span><span class="a-demo">Demo workspace</span><button type="button" class="a-icon cursor-interaction" data-action="account" aria-label="Admin account"><i data-lucide="shield-check" aria-hidden="true"></i></button></header>
+    <div class="a-layout">
+      <nav class="a-nav" aria-label="Administration"><span class="a-nav-label">WORKSPACE</span><div class="a-nav-items">
+        <button type="button" class="cursor-interaction" data-tab="overview" aria-current="page"><i data-lucide="house" aria-hidden="true"></i><span>Overview</span></button>
+        <button type="button" class="cursor-interaction" data-tab="people"><i data-lucide="users-round" aria-hidden="true"></i><span>People</span></button>
+        <button type="button" class="cursor-interaction" data-tab="hostels"><i data-lucide="building-2" aria-hidden="true"></i><span>Hostels</span></button>
+        <button type="button" class="cursor-interaction" data-tab="settings"><i data-lucide="sliders-horizontal" aria-hidden="true"></i><span>Settings</span></button>
+      </div><div class="a-rail-note"><span class="a-dot"></span>College admin<span>All hostels</span></div></nav>
+      <main class="a-main" id="a-main"></main>
+    </div>
+    <p class="a-toast" role="status" hidden></p>
+    <div class="a-overlay" hidden><button type="button" class="a-scrim" data-action="close" aria-label="Close dialog"></button><section class="a-sheet" role="dialog" aria-modal="true" aria-labelledby="a-dialog-title"><div class="a-sheet-top"><span data-context>ADMINISTRATION</span><button type="button" class="a-icon cursor-interaction" data-action="close" aria-label="Close"><i data-lucide="x" aria-hidden="true"></i></button></div><h2 id="a-dialog-title"></h2><div data-dialog-content></div></section></div>
+  </div>
+</div>
+<style>
+#hm-admin-study{padding:20px 0;background:transparent}
+#hm-admin-study .a-shell{--a-bg:#080808;--a-surface:#252528;--a-soft:#171719;--a-line:#2b2b2f;--a-text:#f3f3f5;--a-muted:#acacb5;position:relative;isolation:isolate;min-height:800px;border:1px solid var(--a-line);border-radius:26px;overflow:hidden;background:var(--a-bg);color:var(--a-text);font:14px/1.5 Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;letter-spacing:-.015em;color-scheme:dark}
+#hm-admin-study *{box-sizing:border-box}
+#hm-admin-study [hidden]{display:none!important}
+#hm-admin-study h1,#hm-admin-study h2,#hm-admin-study h3,#hm-admin-study p{margin:0}
+#hm-admin-study button,#hm-admin-study input,#hm-admin-study select{font:inherit;letter-spacing:inherit}
+#hm-admin-study button{color:inherit;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+#hm-admin-study button:focus-visible,#hm-admin-study input:focus-visible,#hm-admin-study select:focus-visible{outline:2px solid #eee;outline-offset:3px}
+#hm-admin-study svg{width:20px;height:20px;flex:none;stroke-width:1.7}
+#hm-admin-study .a-header{height:76px;padding:16px 28px;display:flex;align-items:center;gap:18px;border-bottom:1px solid var(--a-line)}
+#hm-admin-study .a-brand{font-size:23px;letter-spacing:-1.3px;font-weight:650}
+#hm-admin-study .a-brand>span{color:#999}
+#hm-admin-study .a-demo{margin-left:auto;color:var(--a-muted);font-size:12px}
+#hm-admin-study .a-icon{display:grid;place-items:center;width:44px;height:44px;padding:10px;border:0;border-radius:50%;background:var(--a-soft);flex:none}
+#hm-admin-study .a-layout{display:grid;grid-template-columns:180px minmax(0,1fr);min-height:724px}
+#hm-admin-study .a-nav{padding:30px 14px;display:flex;flex-direction:column;gap:16px;border-right:1px solid var(--a-line)}
+#hm-admin-study .a-nav-label{padding:0 14px;font-size:10px;letter-spacing:1.8px;color:var(--a-muted)}
+#hm-admin-study .a-nav-items{display:grid;gap:6px}
+#hm-admin-study .a-nav-items{touch-action:none;user-select:none;-webkit-user-select:none}
+#hm-admin-study .a-nav button{display:flex;align-items:center;gap:12px;min-height:48px;padding:12px 14px;border:0;border-radius:14px;background:transparent;text-align:left;color:var(--a-muted);transition:background 160ms,color 160ms}
+#hm-admin-study .a-nav button[aria-current]{background:var(--a-surface);color:var(--a-text)}
+#hm-admin-study .a-rail-note{margin-top:auto;padding:18px 14px 0;font-size:12px;color:#ddd}
+#hm-admin-study .a-rail-note>span:last-child{display:block;margin:5px 0 0 13px;color:var(--a-muted);font-size:11px}
+#hm-admin-study .a-dot{display:inline-block;width:5px;height:5px;background:#bbb;border-radius:50%;margin-right:8px;vertical-align:middle}
+#hm-admin-study .a-main{padding:34px 30px 40px;min-width:0}
+#hm-admin-study .a-page-top{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:28px}
+#hm-admin-study h1{font-size:32px;line-height:1.15;letter-spacing:-1.3px;font-weight:500}
+#hm-admin-study .a-sub{margin-top:9px;color:var(--a-muted);font-size:12px}
+#hm-admin-study .a-tag{font-size:11px;padding:5px 9px;border-radius:7px;background:var(--a-surface);color:#d4d4dc;white-space:nowrap}
+#hm-admin-study .a-section-title{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:30px 0 12px}
+#hm-admin-study h2{font-size:14px;font-weight:500}
+#hm-admin-study .a-section-title>span{font-size:11px;color:var(--a-muted)}
+#hm-admin-study .a-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+#hm-admin-study .a-metric{display:block;text-align:left;padding:18px 16px;border:0;border-radius:16px;background:var(--a-soft);min-width:0}
+#hm-admin-study .a-metric strong{display:block;font-size:27px;line-height:1.2;font-weight:500;letter-spacing:-1px}
+#hm-admin-study .a-metric span{display:block;font-size:11px;color:var(--a-muted);margin-top:8px}
+#hm-admin-study .a-alert{display:flex;align-items:center;gap:14px;width:100%;padding:17px 18px;border:0;border-radius:15px;text-align:left;background:var(--a-surface)}
+#hm-admin-study .a-alert>span{flex:1;min-width:0}
+#hm-admin-study .a-alert strong{display:block;font-size:14px;font-weight:500}
+#hm-admin-study .a-alert small{display:block;color:#bdbdc7;font-size:12px;margin-top:5px}
+#hm-admin-study .a-arrow{width:15px!important;height:15px!important;color:var(--a-muted)}
+#hm-admin-study .a-row{display:flex;align-items:center;gap:13px;width:100%;min-height:76px;padding:16px 0;background:transparent;border:0;border-bottom:1px solid var(--a-line);text-align:left}
+#hm-admin-study .a-row-text{flex:1;min-width:0;overflow-wrap:anywhere}
+#hm-admin-study .a-row strong{display:block;font-weight:500;font-size:14px}
+#hm-admin-study .a-row small{display:block;margin-top:4px;color:var(--a-muted);font-size:12px;line-height:1.5}
+#hm-admin-study .a-row>svg:first-child{color:#b9b9c2}
+#hm-admin-study .a-avatar{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:50%;background:var(--a-surface);font-size:12px;color:#d5d5dc}
+#hm-admin-study .a-pill{display:inline-flex;align-items:center;gap:6px;border-radius:6px;padding:4px 7px;font-size:11px;background:var(--a-surface);color:#d5d5dd;white-space:nowrap}
+#hm-admin-study .a-filter-row{display:flex;gap:10px;flex-wrap:wrap;margin:20px 0 8px}
+#hm-admin-study .a-search{position:relative;flex:1;min-width:160px}
+#hm-admin-study .a-search>svg{position:absolute;left:13px;top:13px;width:18px;height:18px;color:var(--a-muted)}
+#hm-admin-study input,#hm-admin-study select{display:block;width:100%;min-height:46px;padding:12px 13px;border:1px solid #414147;border-radius:12px;background:#19191c;color:var(--a-text);font-size:16px}
+#hm-admin-study .a-search input{padding-left:40px}
+#hm-admin-study .a-filter-row>select{width:auto;max-width:100%}
+#hm-admin-study .a-segment{display:inline-flex;padding:4px;background:var(--a-soft);border-radius:12px;gap:4px}
+#hm-admin-study .a-segment button{border:0;background:transparent;color:var(--a-muted);padding:9px 16px;min-height:40px;border-radius:9px}
+#hm-admin-study .a-segment button[aria-pressed=true]{background:#333337;color:var(--a-text)}
+#hm-admin-study .a-button{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:44px;padding:11px 16px;border:0;border-radius:12px;background:var(--a-surface);color:#eee;font-size:13px}
+#hm-admin-study .a-primary{background:#eee;color:#111}
+#hm-admin-study .a-button:disabled{opacity:.45}
+#hm-admin-study .a-link{background:transparent;border:0;padding:8px 0;min-height:40px;color:var(--a-muted);font-size:12px;text-align:left}
+#hm-admin-study .a-note{font-size:12px;color:var(--a-muted);line-height:1.65;margin-top:18px}
+#hm-admin-study .a-empty{padding:30px 0;color:var(--a-muted);font-size:13px}
+#hm-admin-study .a-hostel{padding:21px;background:var(--a-soft);border-radius:17px;margin-top:12px}
+#hm-admin-study .a-hostel-head{display:flex;align-items:flex-start;gap:12px}
+#hm-admin-study .a-hostel-head>div{flex:1;min-width:0}
+#hm-admin-study .a-hostel h2{font-size:17px;letter-spacing:-.4px}
+#hm-admin-study .a-hostel p{font-size:12px;color:var(--a-muted);margin-top:6px}
+#hm-admin-study .a-hostel-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:22px}
+#hm-admin-study .a-settings-group{margin-top:24px}
+#hm-admin-study .a-settings-group>h2{color:var(--a-muted);font-size:11px;letter-spacing:1px;text-transform:uppercase;margin-bottom:4px}
+#hm-admin-study .a-overlay{position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:24px}
+#hm-admin-study .a-scrim{position:absolute;inset:0;border:0;background:#000b;padding:0}
+#hm-admin-study .a-sheet{position:relative;background:#1b1b1e;border:1px solid #36363c;border-radius:24px;padding:20px 24px 24px;width:100%;max-width:440px;max-height:90%;overflow-y:auto;overscroll-behavior:contain}
+#hm-admin-study .a-sheet-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#hm-admin-study .a-sheet-top>span{font-size:10px;letter-spacing:1.6px;color:var(--a-muted)}
+#hm-admin-study .a-sheet h2{font-size:26px;line-height:1.2;letter-spacing:-.9px;font-weight:500;margin-top:9px}
+#hm-admin-study .a-facts{margin:20px 0 0}
+#hm-admin-study .a-facts>div{display:flex;justify-content:space-between;gap:20px;padding:12px 0;border-bottom:1px solid #36363c;font-size:12px}
+#hm-admin-study dt{color:var(--a-muted)}
+#hm-admin-study dd{margin:0;text-align:right;max-width:65%;overflow-wrap:anywhere}
+#hm-admin-study .a-sheet-actions{display:grid;gap:9px;margin-top:24px}
+#hm-admin-study .a-sheet-actions .a-button{width:100%;min-height:48px}
+#hm-admin-study .a-sheet label{display:block;margin-top:20px;font-size:12px;color:#c0c0ca}
+#hm-admin-study .a-sheet label input,#hm-admin-study .a-sheet label select{margin-top:8px}
+#hm-admin-study .a-error{color:#efb7bd;font-size:12px;margin-top:14px}
+#hm-admin-study .a-change{padding:14px 0;border-bottom:1px solid #37373d}
+#hm-admin-study .a-change strong{font-size:13px;font-weight:500}
+#hm-admin-study .a-change p{margin-top:5px;font-size:12px;color:var(--a-muted)}
+#hm-admin-study .a-toast{position:absolute;z-index:30;bottom:22px;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 40px);background:#343439;color:#f4f4f6;padding:12px 18px;border:1px solid #515158;border-radius:14px;font-size:12px;box-shadow:0 8px 30px #0006}
+@media(max-width:650px){#hm-admin-study .a-shell{border-radius:34px;max-width:440px;margin:auto;min-height:850px}#hm-admin-study .a-header{padding:14px 22px;height:74px}#hm-admin-study .a-layout{display:flex;flex-direction:column;min-height:775px}#hm-admin-study .a-main{order:0;padding:26px 22px 20px;min-height:640px}#hm-admin-study .a-nav{order:1;margin:16px 16px 20px;padding:5px;border:1px solid #38383b;border-radius:40px;background:#191919;display:block}#hm-admin-study .a-nav-items{grid-template-columns:repeat(4,minmax(0,1fr));gap:0}#hm-admin-study .a-nav button{display:flex;flex-direction:column;justify-content:center;gap:3px;padding:10px 2px;border-radius:30px;min-height:60px;font-size:11px}#hm-admin-study .a-nav button svg{width:19px;height:19px}#hm-admin-study .a-nav-label,#hm-admin-study .a-rail-note{display:none}#hm-admin-study .a-demo{font-size:10px}#hm-admin-study .a-metrics{gap:8px}#hm-admin-study .a-metric{padding:15px 12px}#hm-admin-study .a-metric strong{font-size:24px}#hm-admin-study .a-metric span{font-size:11px}#hm-admin-study .a-overlay{align-items:flex-end;padding:0}#hm-admin-study .a-sheet{max-width:none;max-height:90%;border-radius:26px 26px 0 0;border-bottom:0;padding-bottom:28px}#hm-admin-study .a-toast{bottom:108px}#hm-admin-study .a-row{gap:10px}#hm-admin-study .a-pill{font-size:10px}#hm-admin-study .a-row strong{font-size:13px}}
+@media(prefers-reduced-motion:no-preference){#hm-admin-study .a-main{animation:a-enter 150ms ease-out}#hm-admin-study .a-overlay:not([hidden]) .a-sheet{animation:a-enter 180ms ease-out}@keyframes a-enter{from{opacity:.4;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}}
+#hm-admin-study .a-page-top{margin-bottom:20px}
+#hm-admin-study .a-page-top:has(.a-page-tools){align-items:flex-start}
+#hm-admin-study .a-page-tools{display:grid;gap:9px;justify-items:end;flex:none}
+#hm-admin-study .a-page-tools>small{display:flex;align-items:center;gap:6px;color:var(--a-muted);font-size:10px}
+#hm-admin-study .a-page-tools>small svg{width:12px;height:12px}
+#hm-admin-study .a-eyebrow{font-size:10px;letter-spacing:1.7px;color:var(--a-muted);margin-bottom:8px}
+#hm-admin-study .a-overview-toolbar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:20px}
+#hm-admin-study .a-overview-toolbar>span{display:flex;align-items:center;gap:7px;color:var(--a-muted);font-size:11px}
+#hm-admin-study .a-overview-toolbar>span svg{width:13px;height:13px}
+#hm-admin-study .a-scope-label{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--a-muted)}
+#hm-admin-study .a-scope-label select{width:auto;min-height:40px;padding:8px 12px;font-size:13px}
+#hm-admin-study .a-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--a-line);border-radius:16px;background:var(--a-soft);overflow:hidden}
+#hm-admin-study .a-summary .a-metric{position:relative;background:transparent;border-radius:0;min-height:102px;padding:17px 19px;border-left:1px solid var(--a-line)}
+#hm-admin-study .a-summary .a-metric:first-child{border-left:0}
+#hm-admin-study .a-summary .a-metric span{margin:0 0 9px;font-size:11px}
+#hm-admin-study .a-summary .a-metric strong{font-size:28px}
+#hm-admin-study .a-summary .a-metric>svg{position:absolute;bottom:21px;right:16px}
+#hm-admin-study .a-overview-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:28px;margin-top:26px}
+#hm-admin-study .a-overview-grid>section{min-width:0}
+#hm-admin-study .a-overview-grid .a-section-title{margin-top:0;margin-bottom:12px}
+#hm-admin-study .a-hostel-stack{display:grid;gap:12px}
+#hm-admin-study .a-overview-hostel{margin:0;padding:18px}
+#hm-admin-study .a-building{padding:9px;display:grid;place-items:center;border-radius:11px;background:#262629}
+#hm-admin-study .a-hostel-head .a-pill{font-size:10px}
+#hm-admin-study .a-hostel-numbers{display:grid;grid-template-columns:1fr 1fr;margin-top:17px}
+#hm-admin-study .a-hostel-numbers button{border:0;background:transparent;padding:0;text-align:left;min-height:44px}
+#hm-admin-study .a-hostel-numbers strong{display:block;font-size:22px;font-weight:500}
+#hm-admin-study .a-hostel-numbers span{display:block;color:var(--a-muted);font-size:11px;margin-top:2px}
+#hm-admin-study .a-overview-hostel .a-hostel-footer{border-top:1px solid var(--a-line);padding-top:11px;margin-top:15px}
+#hm-admin-study .a-hostel-footer small{font-size:11px;color:var(--a-muted)}
+#hm-admin-study .a-overview-hostel .a-button{background:#28282c;min-height:38px;padding:8px 12px;font-size:11px}
+#hm-admin-study .a-attention-column>.a-row{min-height:80px;align-items:flex-start;padding:16px 0}
+#hm-admin-study .a-attention-column>.a-row>svg{margin-top:2px}
+#hm-admin-study .a-attention-column>.a-row>svg:last-child{align-self:center}
+#hm-admin-study .a-attention-column .a-section-title:not(:first-child){margin-top:26px}
+#hm-admin-study .a-all-clear{display:flex;align-items:center;gap:9px;padding:14px 0;color:#c6c6ce;font-size:12px}
+#hm-admin-study .a-all-clear svg{width:17px;height:17px}
+#hm-admin-study .a-quick-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+#hm-admin-study .a-quick-actions .a-button{justify-content:flex-start;padding:13px 12px;font-size:12px;min-width:0}
+#hm-admin-study .a-quick-actions svg{width:17px;height:17px}
+#hm-admin-study .a-activity-section{margin-top:28px;padding-top:1px}
+#hm-admin-study .a-activity-section .a-section-title{margin:0 0 6px}
+#hm-admin-study .a-section-title .a-link{display:inline-flex;align-items:center;gap:8px}
+#hm-admin-study .a-log-row{min-height:62px;padding-block:12px}
+#hm-admin-study .a-log-row strong{font-size:12px}
+#hm-admin-study .a-log-row small{font-size:11px}
+#hm-admin-study .a-log-intro{display:flex;align-items:center;gap:13px;padding:18px 0;color:#c6c6cf}
+#hm-admin-study .a-log-intro>svg{width:21px;height:21px;color:var(--a-muted)}
+#hm-admin-study .a-log-intro strong{font-weight:500;font-size:13px}
+#hm-admin-study .a-log-intro p{font-size:12px;color:var(--a-muted);margin-top:4px}
+#hm-admin-study .a-add-row{margin-top:22px}
+#hm-admin-study .a-sheet.a-wide{max-width:720px}
+#hm-admin-study .a-report-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:18px 0}
+#hm-admin-study .a-report-filters label{margin:0;min-width:0}
+#hm-admin-study .a-report-filters input,#hm-admin-study .a-report-filters select{min-width:0}
+#hm-admin-study .a-warning{display:flex;align-items:flex-start;gap:10px;background:#303034;border-radius:13px;padding:14px;margin-top:16px;color:#e1e1e7;font-size:12px;line-height:1.6}
+#hm-admin-study .a-warning>svg{margin-top:2px;width:18px;height:18px}
+#hm-admin-study .a-warning strong{font-weight:500}
+#hm-admin-study .a-warning ul{padding-left:18px;margin:8px 0 0}
+#hm-admin-study .a-import-summary{display:flex;flex-wrap:wrap;gap:15px;margin:20px 0 6px;color:var(--a-muted);font-size:12px}
+#hm-admin-study .a-import-summary strong{color:var(--a-text);font-size:20px;font-weight:500;margin-right:3px}
+#hm-admin-study .a-sheet label.a-check{display:flex;align-items:flex-start;gap:10px;min-height:44px;padding-block:8px}
+#hm-admin-study .a-sheet label.a-check input{width:18px;height:18px;min-height:18px;flex:none;margin:1px 0 0;padding:0;accent-color:#e5e5eb}
+#hm-admin-study .a-calendar-layout{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px;margin-top:20px}
+#hm-admin-study .a-calendar-layout>div{min-width:0}
+#hm-admin-study .a-calendar-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+#hm-admin-study .a-calendar-heading strong{font-size:14px;font-weight:500}
+#hm-admin-study .a-calendar-heading .a-button{padding:10px;min-width:44px}
+#hm-admin-study .a-calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+#hm-admin-study .a-weekday{text-align:center;padding:5px 0;font-size:10px;color:var(--a-muted)}
+#hm-admin-study .a-cal-day{position:relative;border:1px solid transparent;background:transparent;min-height:44px;border-radius:10px;padding:7px 0;font-size:12px}
+#hm-admin-study .a-cal-day[aria-pressed=true]{background:#eee;color:#111}
+#hm-admin-study .a-cal-today:not([aria-pressed=true]){border-color:#74747e}
+#hm-admin-study .a-cal-dot{position:absolute;bottom:5px;left:calc(50% - 2px);width:4px;height:4px;border-radius:50%;background:currentColor}
+#hm-admin-study .a-calendar-detail h3{font-size:16px;font-weight:500;margin-bottom:12px}
+#hm-admin-study .a-calendar-detail .a-facts{margin-top:12px}
+#hm-admin-study .a-week-choices{display:grid;grid-template-columns:1fr 1fr;margin-top:12px}
+@media(max-width:900px){#hm-admin-study .a-overview-grid{gap:18px}#hm-admin-study .a-summary .a-metric{padding:16px 12px}#hm-admin-study .a-overview-hostel{padding:16px}#hm-admin-study .a-hostel-head{flex-wrap:wrap}#hm-admin-study .a-hostel-head>div{min-width:100px}}
+@media(max-width:750px){#hm-admin-study .a-overview-grid{grid-template-columns:1fr}#hm-admin-study .a-calendar-layout{grid-template-columns:1fr}#hm-admin-study .a-summary{grid-template-columns:repeat(2,minmax(0,1fr))}#hm-admin-study .a-summary .a-metric:nth-child(3){border-left:0}#hm-admin-study .a-summary .a-metric:nth-child(n+3){border-top:1px solid var(--a-line)}#hm-admin-study .a-overview-toolbar{gap:12px}#hm-admin-study .a-overview-toolbar>span{width:100%}#hm-admin-study .a-attention-column .a-section-title:not(:first-child){margin-top:20px}}
+@media(max-width:650px){#hm-admin-study .a-page-top:has(.a-page-tools){flex-wrap:wrap;gap:18px}#hm-admin-study .a-page-tools{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;width:100%}#hm-admin-study .a-page-tools>small{font-size:10px}}
+@media(max-width:360px){#hm-admin-study .a-sheet{padding-inline:16px}#hm-admin-study .a-report-filters{grid-template-columns:1fr}#hm-admin-study .a-overview-toolbar>span{font-size:10px}#hm-admin-study .a-quick-actions .a-button{font-size:11px;gap:7px}#hm-admin-study .a-page-top>.a-tag{display:none}}
+</style>
+<script>
+(() => {
+  const root=document.getElementById('hm-admin-study');
+  const main=root.querySelector('.a-main'),overlay=root.querySelector('.a-overlay');
+  const sheet=root.querySelector('.a-sheet'),content=root.querySelector('[data-dialog-content]');
+  const names=['Alex Morgan','Sam Patel','Isha Rao','Mira Chen','Noah Reed','Leo Park','Ava Lane','Eli Brooks','Zoe Kim','Owen Cole','Maya Shah','Kai Wells'];
+  const hostels=['anna','ktm'];
+  const day=value=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(value)).map(v=>[v.type,v.value]));return `${p.year}-${p.month}-${p.day}`;};
+  const today=()=>day(Date.now());
+  const shift=(date,n)=>day(new Date(date+'T12:00:00+05:30').getTime()+n*86400000);
+  const longDate=date=>new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'long',year:'numeric'}).format(new Date(date+'T12:00:00+05:30'));
+  const clock=at=>new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',hour:'numeric',minute:'2-digit'}).format(new Date(at));
+  const time=value=>{const [h,m]=value.split(':').map(Number);return `${h%12||12}:${String(m).padStart(2,'0')} ${h>=12?'PM':'AM'}`;};
+  const hostelName=id=>id==='anna'?'Anna Residency':id==='ktm'?'KTM':id?'Unknown hostel':'Not assigned';
+  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const icon=name=>`<i data-lucide="${name}" aria-hidden="true"></i>`;
+  const arrow=()=>'<i data-lucide="chevron-right" class="a-arrow" aria-hidden="true"></i>';
+  const icons=()=>globalThis.lucide?.createIcons({attrs:{width:20,height:20}});
+  const seed=()=>({version:2,demoDay:shift(today(),-1),students:names.map((name,i)=>({id:'student-'+(i+1),name,roll:'DEMO'+String(i+1).padStart(3,'0'),email:name.toLowerCase().replace(' ','.')+'@example.edu',hostel:i<6?'anna':'ktm',room:String(101+i%6),active:true,enrolled:true,credentialVersion:1})),staff:hostels.flatMap(hostel=>[{id:'guard-'+hostel,name:(hostel==='anna'?'Anna':'KTM')+' security',email:hostel+'.security@example.com',role:'Security',hostel,active:true},{id:'mess-'+hostel,name:(hostel==='anna'?'Anna':'KTM')+' mess',email:hostel+'.mess@example.com',role:'Mess staff',hostel,active:true}]),gates:{anna:{online:true,pending:0},ktm:{online:false,pending:8}},importApplied:false,logs:[],assignments:[],recoveries:{},calendar:[],weekdays:[1,2,3,4,5],lastRosterUpdate:new Date().toISOString(),policy:{morning:'08:15',leave:'08:30',evening:'20:30',out:'19:30',back:'21:00'}});
+  let state=seed(),view='overview',peopleMode='students',hostelFilter='all',overviewHostel='all',search='',edited=false,returnFocus=null,toastTimer,lastView=null;
+  let reportDate=state.demoDay,reportHostel='all',reportType='all',importScenario='clean',importDraft=null;
+  let selectedDate=today(),calendarMonth=today().slice(0,7),calendarDraft=null;
+  const activeStudents=()=>state.students.filter(s=>s.active);
+  const studentsAt=id=>activeStudents().filter(s=>s.hostel===id);
+  const findStudent=id=>state.students.find(s=>s.id===id);
+  const initials=name=>name.split(/\s+/).map(v=>v[0]).slice(0,2).join('').toUpperCase();
+  const button=(label,action,primary=false,extra='')=>`<button type="button" class="a-button cursor-interaction ${primary?'a-primary':''}" data-action="${action}" ${extra}>${label}</button>`;
+  const actions=html=>`<div class="a-sheet-actions">${html}</div>`;
+  const row=(title,sub,action,ic='chevron-right',extra='')=>`<button type="button" class="a-row cursor-interaction" data-action="${action}" ${extra}>${icon(ic)}<span class="a-row-text"><strong>${esc(title)}</strong><small>${esc(sub)}</small></span>${arrow()}</button>`;
+  const facts=rows=>'<dl class="a-facts">'+rows.map(([a,b])=>`<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('')+'</dl>';
+  const hostelOptions=(all=true,selected='all')=>(all?'<option value="all">All hostels</option>':'')+hostels.map(id=>`<option value="${id}" ${id===selected?'selected':''}>${hostelName(id)}</option>`).join('');
+  function audit(text){state.logs.unshift({text,at:new Date().toISOString()});state.logs=state.logs.slice(0,12);}
+  function persist(){edited=true;window.adminPreviewState?.setWidgetState?.({modelContent:{study:'hostelmate-admin',view,importApplied:state.importApplied},privateContent:{state,view,peopleMode,hostelFilter,overviewHostel}})?.catch(()=>{});}
+  function toast(text){const el=root.querySelector('.a-toast');el.textContent=text;el.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>{el.hidden=true;},4500);}
+  function page(title,sub,body,trailing=''){main.innerHTML=`<div class="a-page-top"><div><p class="a-eyebrow">COLLEGE WORKSPACE</p><h1>${title}</h1><p class="a-sub">${sub}</p></div>${trailing}</div>${body}`;icons();}
+  function render(){root.querySelectorAll('.a-nav [data-tab]').forEach(b=>{if(b.dataset.tab===view)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});({overview,people,hostels:hostelPage,settings}[view]||overview)();if(lastView!==view){main.scrollTop=0;if(lastView&&!matchMedia('(prefers-reduced-motion: reduce)').matches){main.getAnimations().forEach(a=>a.cancel());main.animate([{opacity:.55,transform:'translateY(5px)'},{opacity:1,transform:'translateY(0)'}],{duration:150,easing:'ease-out'});}lastView=view;}}
+  function open(title,html,context='ADMINISTRATION',wide=false){if(overlay.hidden)returnFocus=document.activeElement;root.querySelector('#a-dialog-title').textContent=title;root.querySelector('[data-context]').textContent=context;content.innerHTML=html;sheet.classList.toggle('a-wide',wide);overlay.hidden=false;root.querySelector('.a-layout').inert=true;root.querySelector('.a-header').inert=true;icons();sheet.scrollTop=0;sheet.querySelector('[data-action="close"]').focus({preventScroll:true});}
+  function close(){overlay.hidden=true;root.querySelector('.a-layout').inert=false;root.querySelector('.a-header').inert=false;(returnFocus?.isConnected?returnFocus:root.querySelector(`.a-nav [data-tab="${view}"]`))?.focus({preventScroll:true});}
+  function update(text){persist();render();close();toast(text);}
+  function error(text){const el=root.querySelector('.a-error');if(el){el.textContent=text;el.hidden=false;}}
+  function logRows(limit=4){return state.logs.length?state.logs.slice(0,limit).map(l=>`<div class="a-row a-log-row">${icon('history')}<span class="a-row-text"><strong>${esc(l.text)}</strong><small>${clock(l.at)} · Admin · Demo</small></span></div>`).join(''):`<div class="a-log-intro">${icon('clipboard-check')}<div><strong>Workspace ready for review</strong><p>Transfers, access changes and calendar updates will appear here.</p></div></div>`;}
+  // Fixed past-day examples make the report unambiguous before evening cut-off.
+  // They retain the hostel at event time even after a student transfers.
+  function cases(date,scope='all'){
+    if(![state.demoDay,shift(state.demoDay,-1)].includes(date))return [];
+    const latest=date===state.demoDay;
+    const make=(sid,type,title,detail)=>{const i=Number(sid.split('-')[1])-1;return {sid,type,title,detail,date,hostel:i<6?'anna':'ktm',room:String(101+i%6)};};
+    const data=latest?[
+      make('student-1','departure','Departure not verified','Returned at 8:10 PM; morning departure remains unverified.'),
+      make('student-8','departure','Departure not verified','No morning scan or staying-back declaration recorded.'),
+      make('student-2','return','Return not verified','Evening verification due at 8:30 PM.'),
+      make('student-9','return','Return not verified','Evening verification due at 8:30 PM.'),
+      make('student-11','return','Return not verified','Evening verification due at 8:30 PM.'),
+      make('student-5','outpass','Outpass return overdue','Due 9:00 PM; return not verified as of 9:15 PM.'),
+      make('student-4','complaint','Leaking tap','Acknowledged · Plumber follow-up pending.'),
+      make('student-10','complaint','Hostel Wi-Fi unavailable','Open · IT support follow-up pending.')
+    ]:[make('student-2','departure','Departure not verified','Morning record awaits guard follow-up.'),make('student-8','return','Return not verified','Evening record awaits guard follow-up.'),make('student-9','complaint','Corridor light not working','In progress · Electrician follow-up pending.')];
+    return data.filter(c=>scope==='all'||c.hostel===scope);
+  }
+  function overview(){const data=cases(state.demoDay,overviewHostel),verification=data.filter(c=>['departure','return'].includes(c.type)).length,outpasses=data.filter(c=>c.type==='outpass').length,complaints=data.filter(c=>c.type==='complaint').length;const scoped=activeStudents().filter(s=>overviewHostel==='all'||s.hostel===overviewHostel);const gates=hostels.filter(id=>overviewHostel==='all'||id===overviewHostel);const pending=Object.values(state.recoveries).filter(r=>r.status==='pending'&&(overviewHostel==='all'||findStudent(r.sid)?.hostel===overviewHostel));
+    const metric=(n,label,action,extra='')=>`<button type="button" class="a-metric cursor-interaction" data-action="${action}" ${extra}><span>${label}</span><strong>${n}</strong>${arrow()}</button>`;
+    const summary=metric(scoped.length,'Active students','overview-students')+metric(verification,'Verification follow-ups','reports','data-type="verification"')+metric(outpasses,'Overdue outpasses','reports','data-type="outpass"')+metric(complaints,'Open complaints','reports','data-type="complaint"');
+    const hostelCards=gates.map(id=>{const g=state.gates[id],follow=cases(state.demoDay,id).filter(c=>c.type!=='complaint').length;return `<section class="a-hostel a-overview-hostel"><div class="a-hostel-head"><span class="a-building">${icon('building-2')}</span><div><h2>${hostelName(id)}</h2><p>${studentsAt(id).length} ${studentsAt(id).length===1?'student':'students'} · External hostel</p></div><span class="a-pill">${g.online?'Connected':'Data delayed'}</span></div><div class="a-hostel-numbers"><button type="button" data-action="reports" data-hostel="${id}" class="cursor-interaction"><strong>${follow}</strong><span>Daily follow-ups</span></button><button type="button" data-action="gate" data-id="${id}" class="cursor-interaction"><strong>${g.pending}</strong><span>Queued gate updates</span></button></div><div class="a-hostel-footer"><small>${g.online?'Gate synced · Demo': 'Follow-up data may be incomplete'}</small>${button('View hostel','gate',false,`data-id="${id}"`)}</div></section>`;}).join('');
+    let attention=gates.filter(id=>!state.gates[id].online).map(id=>row(`${hostelName(id)} gate is offline`,`${state.gates[id].pending} updates waiting · Review provisional lists`,'gate','wifi-off',`data-id="${id}"`)).join('');
+    attention+=pending.map(r=>row(`${findStudent(r.sid)?.name} needs gate recovery`,'Guard identity check and enrolment pending','recovery','key-round',`data-id="${r.sid}"`)).join('');
+    const dueEnrol=scoped.filter(s=>!s.enrolled&&!state.recoveries[s.id]);attention+=dueEnrol.map(s=>row(`${s.name} needs enrolment`,`${hostelName(s.hostel)} · Room ${s.room}`,'student','fingerprint',`data-id="${s.id}"`)).join('');
+    if(!state.importApplied)attention+=row('College update ready to review','1 transfer · 1 new admission · 1 graduation','import','database');
+    const n=gates.filter(id=>!state.gates[id].online).length+pending.length+dueEnrol.length+(!state.importApplied?1:0);
+    const tools=`<div class="a-page-tools"><label class="a-scope-label">Hostel<select data-overview-hostel aria-label="Overview hostel">${hostelOptions(true,overviewHostel)}</select></label><small>${icon('refresh-cw')}Roster updated ${clock(state.lastRosterUpdate)} · Demo</small></div>`;
+    page('Overview',`${longDate(state.demoDay)} · Sample daily review at 9:15 PM`,
+      `<div class="a-summary">${summary}</div><div class="a-overview-grid"><section><div class="a-section-title"><h2>Hostel status</h2><span>${gates.length} ${gates.length===1?'hostel':'hostels'}</span></div><div class="a-hostel-stack">${hostelCards}</div></section><section class="a-attention-column"><div class="a-section-title"><h2>Needs your attention</h2><span>${n} ${n===1?'item':'items'}</span></div>${attention||'<p class="a-all-clear">'+icon('circle-check')+' All clear · No pending admin actions</p>'}<div class="a-section-title"><h2>Quick actions</h2></div><div class="a-quick-actions">${button(icon('file-text')+'Daily report','reports')}${button(icon('calendar-days')+'College calendar','calendar')}${button(icon('user-plus')+'Add staff','add-staff')}${button(icon('database')+'College update','import')}</div></section></div><section class="a-activity-section"><div class="a-section-title"><h2>Recent changes</h2><button type="button" class="a-link cursor-interaction" data-action="audit">View history ${arrow()}</button></div>${logRows(4)}</section>`, tools);}
+  function people(){page('People','Assignments, gate enrolment and hostel-scoped staff access',`<div class="a-segment" aria-label="People type"><button type="button" class="cursor-interaction" data-mode="students" aria-pressed="${peopleMode==='students'}">Students</button><button type="button" class="cursor-interaction" data-mode="staff" aria-pressed="${peopleMode==='staff'}">Staff</button></div><div class="a-filter-row"><label class="a-search">${icon('search')}<input type="search" aria-label="Search people" placeholder="Search name, roll or email" data-search value="${esc(search)}"></label><select data-hostel-filter aria-label="Filter by hostel">${hostelOptions(true,hostelFilter)}</select></div><div data-people-list></div>${peopleMode==='staff'?'<div class="a-add-row">'+button(icon('plus')+'Add staff account','add-staff')+'</div>':''}`);peopleList();}
+  function peopleList(){const pool=peopleMode==='students'?state.students:state.staff;const list=pool.filter(p=>(hostelFilter==='all'||p.hostel===hostelFilter)&&`${p.name} ${p.roll||''} ${p.email}`.toLowerCase().includes(search.toLowerCase()));root.querySelector('[data-people-list]').innerHTML=`<p class="a-note">${list.length} ${peopleMode==='students'?(list.length===1?'student':'students'):'staff accounts'}</p>`+list.map(p=>`<button type="button" class="a-row cursor-interaction" data-action="${peopleMode==='students'?'student':'staff'}" data-id="${p.id}"><span class="a-avatar">${initials(p.name)}</span><span class="a-row-text"><strong>${esc(p.name)}</strong><small>${hostelName(p.hostel)} · ${p.room?'Room '+esc(p.room):esc(p.role)}</small></span><span class="a-pill">${!p.active?'Inactive':p.roll?(p.enrolled?'Enrolled':'Enrolment due'):'Active'}</span>${arrow()}</button>`).join('')+(list.length?'':'<p class="a-empty">No matches. Try a different name or hostel.</p>');icons();}
+  function hostelPage(){page('Hostels','Local gate rosters and current mess audiences',hostels.map(id=>{const g=state.gates[id];return `<section class="a-hostel"><div class="a-hostel-head">${icon('building-2')}<div><h2>${hostelName(id)}</h2><p>External hostel · ${studentsAt(id).length} active students</p></div><span class="a-pill">${g.online?'Connected':'Offline'}</span></div><div class="a-hostel-footer"><span class="a-sub">${g.pending} gate updates waiting</span>${button('View hostel','gate',false,`data-id="${id}"`)}</div></section>`;}).join('')+'<p class="a-note">Hostel transfers update the gate roster and mess audience automatically. Historical reports keep the hostel and room recorded at event time.</p>');}
+  function settings(){page('Settings','College rules, access and data management',`<section class="a-settings-group"><h2>College data</h2>${row('College database','Validate admissions, transfers and explicit graduations','import','database')}${row('Daily follow-up reports','Filter unresolved records by hostel, date and type','reports','file-text')}${row('Academic year changes','Preserve student IDs, accounts and dated history','academic','graduation-cap')}</section><section class="a-settings-group"><h2>Daily rules</h2>${row('Attendance and outpass timings','Morning, evening and outpass cut-offs','timings','clock-3')}${row('College calendar','Schedule holidays and college days in advance','calendar','calendar-days')}${row('Notifications and snooze','10-minute snooze · Deadlines remain unchanged','notifications','bell')}</section><section class="a-settings-group"><h2>Workspace</h2>${row('Staff access','Hostel security and mess accounts','show-staff','shield-check')}${row('Admin activity','Access, assignment, recovery and calendar changes','audit','history')}${row('Backups and recovery','Service connection pending','backup','hard-drive-download')}</section>`);}
+  function reports(){const data=cases(reportDate,reportHostel).filter(c=>reportType==='all'||c.type===reportType||(reportType==='verification'&&['departure','return'].includes(c.type)));const delayed=hostels.filter(id=>(reportHostel==='all'||id===reportHostel)&&!state.gates[id].online);open('Daily follow-up report',`<p class="a-note">Sample records as of 9:15 PM. Missing verification does not establish whether a student is inside or outside the hostel.</p><div class="a-report-filters"><label>Date<input type="date" data-report-date value="${reportDate}"></label><label>Hostel<select data-report-hostel>${hostelOptions(true,reportHostel)}</select></label><label>Record type<select data-report-type>${[['all','All follow-ups'],['verification','All verifications'],['departure','Morning departure'],['return','Evening return'],['outpass','Overdue outpass'],['complaint','Open complaint']].map(([v,l])=>`<option value="${v}" ${reportType===v?'selected':''}>${l}</option>`).join('')}</select></label></div>${delayed.length?'<div class="a-warning">'+icon('wifi-off')+'<span>'+delayed.map(hostelName).join(', ')+' data may be incomplete while the gate is offline. Treat these lists as provisional.</span></div>':''}<div class="a-section-title"><h2>${data.length} ${data.length===1?'record':'records'}</h2><span>${longDate(reportDate)}</span></div>${data.map(c=>`<button type="button" class="a-row cursor-interaction" data-action="report-case" data-id="${c.sid}" data-case="${c.type}"><span class="a-avatar">${initials(findStudent(c.sid)?.name||'Student')}</span><span class="a-row-text"><strong>${esc(findStudent(c.sid)?.name)} · ${c.title}</strong><small>${hostelName(c.hostel)} · Room ${c.room} · ${esc(c.detail)}</small></span>${arrow()}</button>`).join('')||'<p class="a-empty">No sample records for this selection. The preview includes '+longDate(state.demoDay)+' and '+longDate(shift(state.demoDay,-1))+'.</p>'}`,'DAILY OPERATIONS',true);}
+  function reportCase(id,type){const c=cases(reportDate).find(c=>c.sid===id&&c.type===type);if(!c)return;open(c.title,facts([['Student',findStudent(id)?.name],['Report date',longDate(c.date)],['Hostel at event time',hostelName(c.hostel)],['Room at event time',c.room],['Record',c.detail]])+'<p class="a-note">Contact the hostel guard for follow-up. An evening return never invents a missing morning departure.</p>'+actions(button('Open student record','student',true,`data-id="${id}"`)+button('Back to report','report-back')),'FOLLOW-UP RECORD');}
+  function student(id){const s=findStudent(id);if(!s)return;const recovery=state.recoveries[id];open(s.name,facts([['Roll number',s.roll],['College email',s.email],['Current hostel',hostelName(s.hostel)],['Current room',s.room],['Account',s.active?'Active':'Inactive'],['Gate access',!s.active?'Access deactivated':s.enrolled?'Enrolled · Demo PIN':'Supervised enrolment required'],['Recovery',recovery?.status==='pending'?'Awaiting gate identity check':recovery?.status==='complete'?'Completed in demo':'No open request']])+actions(button('Change hostel or room','move',true,`data-id="${id}"`)+button(recovery?.status==='pending'?'View gate recovery':'Reset gate access','recovery',false,`data-id="${id}" ${!s.active?'disabled':''}`)+button(s.active?'Deactivate student':'Reactivate student','student-status',false,`data-id="${id}"`)),'STUDENT RECORD');}
+  function move(id){const s=findStudent(id);open('Change assignment',`<p class="a-note">The student keeps the same account and internal ID. Gate rosters and mess recipients follow the new assignment; old activity retains its original hostel.</p><label>Hostel<select data-new-hostel>${hostelOptions(false,s.hostel)}</select></label><label>Room number<input data-room maxlength="12" value="${esc(s.room)}" autocomplete="off"></label><p class="a-error" role="alert" hidden></p>`+actions(button('Save assignment','save-move',true,`data-id="${id}"`)),'STUDENT ASSIGNMENT');}
+  function applyAssignment(s,hostel,room){const old={hostel:s.hostel,room:s.room};if(old.hostel===hostel&&old.room===room)return;state.assignments.unshift({sid:s.id,from:old.hostel,to:hostel,at:new Date().toISOString()});state.assignments=state.assignments.slice(0,12);if(old.hostel!==hostel){for(const gate of [old.hostel,hostel])if(!state.gates[gate].online)state.gates[gate].pending++;}s.hostel=hostel;s.room=room;}
+  function staff(id){const s=state.staff.find(p=>p.id===id);if(!s)return;open(s.name,facts([['Email',s.email],['Role',s.role],['Assigned hostel',hostelName(s.hostel)],['Status',s.active?'Active':'Suspended'],['Access',s.role==='Security'?'Assigned hostel student and gate records':'Assigned hostel mess announcements']])+'<p class="a-note">Security uses a shared hostel account. This does not require individual guard sign-ins at each shift.</p>'+actions(button(s.active?'Suspend access':'Restore access','staff-status',true,`data-id="${id}"`)),'STAFF ACCESS');}
+  function gate(id){const g=state.gates[id];open(hostelName(id),facts([['Assigned students',studentsAt(id).length],['Registered gate','Gate 01 · Demo'],['Connection',g.online?'Connected':'Offline'],['Last contact',g.online?'Just now · Simulated':'12 minutes ago · Simulated'],['Queued gate updates',g.pending],['Mess audience',studentsAt(id).length+' current students']])+'<p class="a-note">Roster and access changes queue during an outage. An offline device receives them when it reconnects; revocation cannot be guaranteed on an unreachable device.</p>'+actions(button(g.online?'Simulate network outage':'Simulate reconnect and sync',g.online?'disconnect':'reconnect',true,`data-id="${id}"`)+button('View students','hostel-students',false,`data-id="${id}"`)+button('View daily report','reports',false,`data-hostel="${id}"`)),'HOSTEL AND GATE');}
+  function sampleImport(){const copy=s=>({id:s.id,name:s.name,roll:s.roll,email:s.email,hostel:s.hostel,room:s.room,status:s.active?'active':'graduated'});const alex=copy(findStudent('student-1')),noah=copy(findStudent('student-5'));const rows=[{...alex,hostel:'ktm',room:'208'},{...noah,status:'graduated'},{id:'student-13',name:'Eva Stone',roll:'DEMO013',email:'eva.stone@example.edu',hostel:'anna',room:'107',status:'active'}];
+    if(importScenario==='duplicate')rows[2].roll=alex.roll;
+    if(importScenario==='missing')rows[2].hostel='';
+    if(importScenario==='unknown')rows[2].hostel='unlisted-hostel';
+    if(importScenario==='bulk')return state.students.filter(s=>s.active).slice(0,5).map(s=>({...copy(s),status:'graduated'}));
+    return rows;
+  }
+  function validateImport(rows){const errors=[],changes=[],ids=new Set(),rolls=new Set(),emails=new Set();
+    for(const [index,incoming] of rows.entries()){
+      const n=index+1,record={...incoming,roll:String(incoming.roll||'').trim().toUpperCase(),email:String(incoming.email||'').trim().toLowerCase()};
+      if(!record.id||ids.has(record.id))errors.push(`Row ${n}: missing or duplicate student ID.`);ids.add(record.id);
+      if(!record.roll||rolls.has(record.roll))errors.push(`Row ${n}: missing or duplicate roll number ${record.roll}.`);rolls.add(record.roll);
+      if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(record.email)||emails.has(record.email))errors.push(`Row ${n}: invalid or duplicate college email.`);emails.add(record.email);
+      const existing=findStudent(record.id);
+      if(state.students.some(s=>s.id!==record.id&&s.roll.toUpperCase()===record.roll))errors.push(`Row ${n}: roll number belongs to another student.`);
+      if(state.students.some(s=>s.id!==record.id&&s.email.toLowerCase()===record.email))errors.push(`Row ${n}: email belongs to another student.`);
+      if(!['active','graduated'].includes(record.status))errors.push(`Row ${n}: unknown student status.`);
+      if(record.status==='active'&&!hostels.includes(record.hostel))errors.push(`Row ${n}: ${record.hostel?'unknown hostel '+record.hostel:'hostel assignment is missing'}.`);
+      if(record.status==='active'&&!String(record.room||'').trim())errors.push(`Row ${n}: room number is missing.`);
+      if(record.status==='graduated'&&!existing)errors.push(`Row ${n}: graduation has no existing student record.`);
+      if(!existing&&record.status==='active')changes.push({kind:'New admission',record,description:`${hostelName(record.hostel)} / ${record.room} · Supervised enrolment due`});
+      else if(existing&&record.status==='graduated'&&existing.active)changes.push({kind:'Graduation',record,description:'Deactivate app and gate access; retain dated history'});
+      else if(existing&&record.status==='active'&&(!existing.active||existing.hostel!==record.hostel||existing.room!==record.room||existing.roll!==record.roll||existing.email!==record.email||existing.name!==record.name))changes.push({kind:existing.active?(existing.hostel!==record.hostel?'Hostel transfer':'Student update'):'Reactivation',record,description:`${hostelName(existing.hostel)} / ${existing.room} → ${hostelName(record.hostel)} / ${record.room}`});
+    }
+    const graduating=changes.filter(c=>c.kind==='Graduation').length;
+    return {rows,errors:[...new Set(errors)],changes,graduating,large:graduating>=3||graduating>activeStudents().length*.25};
+  }
+  function importData(){importDraft=validateImport(sampleImport());const draft=importDraft;open('Review college update',`<p class="a-note">Demo source · The official college connection is pending. Missing rows never imply graduation; deactivation requires an explicit college status.</p><label>Update sample<select data-import-scenario>${[['clean','Admission, transfer and graduation'],['duplicate','Test duplicate roll number'],['missing','Test missing hostel'],['unknown','Test unknown hostel'],['bulk','Test large graduation batch']].map(([v,l])=>`<option value="${v}" ${v===importScenario?'selected':''}>${l}</option>`).join('')}</select></label><div class="a-import-summary"><span><strong>${draft.changes.length}</strong> changes</span><span><strong>${draft.errors.length}</strong> validation issues</span><span><strong>${draft.graduating}</strong> deactivations</span></div>${draft.errors.length?'<div class="a-warning" role="alert">'+icon('triangle-alert')+'<div><strong>Update blocked</strong><ul>'+draft.errors.map(e=>'<li>'+esc(e)+'</li>').join('')+'</ul></div></div>':'<p class="a-all-clear">'+icon('circle-check')+' Validation passed</p>'}${draft.changes.map(c=>`<div class="a-change"><strong>${esc(c.record.name)} · ${c.kind}</strong><p>${esc(c.description)}</p></div>`).join('')||'<p class="a-empty">These records are already up to date.</p>'}${draft.large?'<div class="a-warning">'+icon('shield-alert')+'<div><strong>Large access change</strong><p>'+draft.graduating+' students would lose access. Review the college graduation list before proceeding.</p></div></div><label class="a-check"><input type="checkbox" data-confirm-graduates><span>I verified all listed graduations with the college.</span></label>':''}<p class="a-note">Student IDs, accounts and old reports remain stable. Online gates update immediately in the demo; offline gates queue access changes. Mess staff accounts stay unchanged.</p><p class="a-error" role="alert" hidden></p>`+actions(button(draft.changes.length?`Apply ${draft.changes.length} changes`:'Already up to date','apply-import',true,(draft.errors.length||!draft.changes.length)?'disabled':'')+button('Cancel','close')),'COLLEGE DATABASE',true);}
+  function applyImport(){if(!importDraft)return;const draft=validateImport(importDraft.rows);if(draft.errors.length){error('Resolve the validation issues before applying this update.');return;}if(draft.large&&!root.querySelector('[data-confirm-graduates]')?.checked){error('Confirm that the college verified these graduations.');return;}if(!draft.changes.length)return;for(const c of draft.changes){const r=c.record,s=findStudent(r.id);if(!s){state.students.push({id:r.id,name:r.name,roll:r.roll,email:r.email,hostel:r.hostel,room:r.room,active:true,enrolled:false,credentialVersion:1});}else if(r.status==='graduated'){s.active=false;s.enrolled=false;s.credentialVersion=(s.credentialVersion||1)+1;if(!state.gates[s.hostel].online)state.gates[s.hostel].pending++;}else{applyAssignment(s,r.hostel,r.room);s.active=true;s.name=r.name;s.roll=r.roll;s.email=r.email;}}state.importApplied=true;state.lastRosterUpdate=new Date().toISOString();audit(`College update applied: ${draft.changes.length} changes, ${draft.graduating} ${draft.graduating===1?'graduation':'graduations'}`);importDraft=null;update('Validated update applied · Accounts and dated history preserved');}
+  function recovery(id){const s=findStudent(id);if(!s?.active)return;const request=state.recoveries[id];if(request?.status==='pending'){open('Gate recovery pending',facts([['Student',s.name],['Hostel',hostelName(s.hostel)],['Reason',request.reason],['Current gate access','Blocked pending supervised enrolment'],['Offline gate',state.gates[s.hostel].online?'Connected · Demo access change synced':'Revocation queued; old local access may persist until sync']])+'<p class="a-note">The guard checks the student’s college identity and issues a short-lived gate enrolment code. No attendance record is created by recovery.</p>'+actions(button('Preview guard completion','recovery-complete-preview',true,`data-id="${id}"`)),'GATE ACCESS RECOVERY');return;}open('Reset gate access',`<p class="a-note">Revoke ${esc(s.name)}’s current demo PIN and require an identity check at the gate. The same route can request supervised fingerprint re-enrolment when supported hardware is introduced.</p><label>Reason<select data-recovery-reason><option value="">Choose a reason</option><option>PIN lost</option><option>PIN may have been shared</option><option>Scanner repeatedly fails</option><option>Supervised re-enrolment requested</option></select></label><p class="a-note">An offline gate receives revocation after reconnection. The student’s account, reports and past activity remain intact.</p><p class="a-error" role="alert" hidden></p>`+actions(button('Revoke access and request enrolment','recovery-submit',true,`data-id="${id}"`)+button('Cancel','close')),'CONFIRM GATE ACCESS RESET');}
+  function dayType(date){const rule=[...state.calendar].reverse().find(r=>r.from<=date&&r.to>=date);const weekday=new Date(date+'T12:00:00+05:30').getUTCDay();return rule?{college:rule.type==='college',label:rule.label||'Calendar exception',exception:true}:{college:state.weekdays.includes(weekday),label:'Default weekly schedule',exception:false};}
+  function monthChange(delta){const d=new Date(calendarMonth+'-01T12:00:00Z');d.setUTCMonth(d.getUTCMonth()+delta);calendarMonth=d.toISOString().slice(0,7);calendar();}
+  function calendar(){const first=new Date(calendarMonth+'-01T12:00:00Z'),offset=(first.getUTCDay()+6)%7,total=new Date(Date.UTC(first.getUTCFullYear(),first.getUTCMonth()+1,0)).getUTCDate();const heading=new Intl.DateTimeFormat('en-IN',{month:'long',year:'numeric',timeZone:'UTC'}).format(first);const selected=dayType(selectedDate);let cells='<span aria-hidden="true"></span>'.repeat(offset);for(let n=1;n<=total;n++){const date=calendarMonth+'-'+String(n).padStart(2,'0'),type=dayType(date);cells+=`<button type="button" class="a-cal-day cursor-interaction ${date===today()?'a-cal-today':''}" data-action="select-date" data-date="${date}" aria-pressed="${date===selectedDate}" aria-label="${longDate(date)}, ${type.college?'college day':'non-teaching day'}${type.exception?', '+esc(type.label):''}"><span>${n}</span>${type.exception?'<span class="a-cal-dot" aria-hidden="true"></span>':''}</button>`;}
+    open('College calendar',`<p class="a-note">Plan non-teaching days in advance. Evening verification continues on every day unless an individual has approved leave or an active outpass.</p><div class="a-calendar-layout"><div><div class="a-calendar-heading">${button(icon('chevron-left'),'month-prev',false,'aria-label="Previous month"')}<strong>${heading}</strong>${button(icon('chevron-right'),'month-next',false,'aria-label="Next month"')}</div><div class="a-calendar-grid"><div class="a-weekday">Mon</div><div class="a-weekday">Tue</div><div class="a-weekday">Wed</div><div class="a-weekday">Thu</div><div class="a-weekday">Fri</div><div class="a-weekday">Sat</div><div class="a-weekday">Sun</div>${cells}</div><p class="a-note">A dot marks a scheduled exception.</p></div><div class="a-calendar-detail"><h3>${longDate(selectedDate)}</h3><span class="a-pill">${selected.college?'College day':'Non-teaching day'}</span><p class="a-note">${esc(selected.label)}</p>${facts([['Morning departure',selected.college?'Expected':'Not expected'],['Evening check',time(state.policy.evening)]])}${actions(button('Schedule selected day or range','calendar-edit',true)+button('Default teaching week','calendar-week')+(selected.exception?button('Use default for this day','calendar-remove') :''))}</div></div>`,'COLLEGE CALENDAR',true);}
+  function editCalendar(){const d=dayType(selectedDate);open('Schedule college days',`<div class="a-report-filters"><label>Start date<input type="date" data-cal-from value="${selectedDate}"></label><label>End date<input type="date" data-cal-to value="${selectedDate}"></label></div><label>Day type<select data-cal-type><option value="holiday" ${!d.college?'selected':''}>Non-teaching day</option><option value="college" ${d.college?'selected':''}>College day</option></select></label><label>Reason<input data-cal-label maxlength="40" placeholder="e.g. College holiday" value="${d.exception?esc(d.label):''}"></label><p class="a-note">Existing exceptions in the selected range will be replaced after review. Gate activity history remains unchanged.</p><p class="a-error" role="alert" hidden></p>`+actions(button('Review schedule','calendar-review',true)),'CALENDAR CHANGE');}
+  function weekEditor(){open('Default teaching week','<p class="a-note">Choose the days on which morning departure is normally expected. Scheduled date exceptions take priority.</p><div class="a-week-choices">'+[['Monday',1],['Tuesday',2],['Wednesday',3],['Thursday',4],['Friday',5],['Saturday',6],['Sunday',0]].map(([label,n])=>`<label class="a-check"><input type="checkbox" data-weekday="${n}" ${state.weekdays.includes(n)?'checked':''}><span>${label}</span></label>`).join('')+'</div>'+actions(button('Save teaching week','calendar-save-week',true)),'WEEKLY SCHEDULE');}
+  function reviewCalendar(){const from=root.querySelector('[data-cal-from]').value,to=root.querySelector('[data-cal-to]').value,type=root.querySelector('[data-cal-type]').value,label=root.querySelector('[data-cal-label]').value.trim();if(!from||!to||from>to){error('Choose valid dates with the end date on or after the start.');return;}if((new Date(to)-new Date(from))/86400000>365){error('Use a date range of one year or less.');return;}if(!label){error('Add a reason for the schedule change.');return;}if(state.calendar.length>=20){error('Remove an older exception before adding another range in this preview.');return;}calendarDraft={from,to,type,label};const overlaps=state.calendar.filter(r=>r.from<=to&&r.to>=from).length;open('Confirm calendar change',facts([['From',longDate(from)],['Through',longDate(to)],['Day type',type==='college'?'College day':'Non-teaching day'],['Reason',label],['Overlapping ranges',overlaps],['Evening verification','Unchanged']])+actions(button('Save calendar change','calendar-save',true)+button('Cancel','calendar')),'REVIEW SCHEDULE');}
+  function timings(){open('Daily timings',facts([['Morning reminder','7:45 AM'],['Departure deadline',time(state.policy.morning)],['Staying-back notification by',time(state.policy.leave)],['Evening reminder','7:45 PM'],['Evening verification',time(state.policy.evening)],['Last outpass departure',time(state.policy.out)],['Outpass return',time(state.policy.back)]])+'<p class="a-note">Unverified departure remains unverified after an evening return. Outpass departure after 7:30 PM is not allowed.</p>'+actions(button('Edit college timings','edit-timings',true)),'COLLEGE RULES');}
+  function editTimings(){open('Edit timings','<p class="a-note">Reminders remain at 7:45 AM and 7:45 PM. Last outpass departure stays at 7:30 PM.</p>'+[['morning','Departure deadline'],['leave','Staying-back notification'],['evening','Evening verification'],['out','Last outpass departure'],['back','Outpass return']].map(([key,label])=>`<label>${label}<input type="time" data-time="${key}" value="${state.policy[key]}" ${key==='out'?'readonly':''} required></label>`).join('')+'<p class="a-error" role="alert" hidden></p>'+actions(button('Save college timings','save-timings',true)),'EDIT COLLEGE RULES');}
+  function confirmStatus(id,isStaff){const p=(isStaff?state.staff:state.students).find(s=>s.id===id);open((p.active?'Suspend ':'Restore ')+p.name+'?','<p class="a-note">'+(p.active?'Disable account access and revoke active sessions in the real system. Historical records remain. Offline gates receive access changes after reconnection.':'Restore account eligibility. Student gate access still requires supervised enrolment.')+'</p>'+actions(button(p.active?'Confirm suspension':'Confirm restoration',isStaff?'commit-staff':'commit-student',true,`data-id="${id}"`)),'CONFIRM ACCESS CHANGE');}
+  function showPeople(mode,scope='all'){view='people';peopleMode=mode;hostelFilter=scope;search='';close();render();persist();}
+  root.addEventListener('click',e=>{
+    const tab=e.target.closest('[data-tab]');if(tab){view=tab.dataset.tab;search='';render();persist();return;}
+    const mode=e.target.closest('[data-mode]');if(mode){peopleMode=mode.dataset.mode;search='';people();persist();return;}
+    const el=e.target.closest('[data-action]');if(!el)return;const a=el.dataset.action,id=el.dataset.id;
+    if(a==='close')close();
+    else if(a==='account')open('College administrator',facts([['Account','admin@example.com'],['Role','College administrator'],['Scope','Anna Residency and KTM'],['Environment','Fictional demo data']])+'<p class="a-note">All changes are local to this preview. Real sign-in, permissions, college data, notifications and hardware are not connected.</p>','YOUR ACCOUNT');
+    else if(a==='show-students'||a==='show-staff')showPeople(a==='show-staff'?'staff':'students');
+    else if(a==='overview-students')showPeople('students',overviewHostel);
+    else if(a==='student')student(id);
+    else if(a==='move')move(id);
+    else if(a==='save-move'){const s=findStudent(id),room=root.querySelector('[data-room]').value.trim(),dest=root.querySelector('[data-new-hostel]').value;if(!room){error('Enter a room number.');return;}const previous=hostelName(s.hostel)+' / '+s.room;applyAssignment(s,dest,room);state.lastRosterUpdate=new Date().toISOString();audit(`${s.name}: ${previous} → ${hostelName(dest)} / ${room}`);update('Assignment saved · Gate rosters and mess audience updated in demo');}
+    else if(a==='student-status'||a==='staff-status')confirmStatus(id,a==='staff-status');
+    else if(a==='commit-staff'||a==='commit-student'){const p=(a==='commit-staff'?state.staff:state.students).find(s=>s.id===id);p.active=!p.active;if(a==='commit-student'&&!p.active){p.enrolled=false;p.credentialVersion=(p.credentialVersion||1)+1;if(!state.gates[p.hostel].online)state.gates[p.hostel].pending++;}audit(`${p.name} access ${p.active?'restored':'suspended'}`);update('Access change saved in demo');}
+    else if(a==='staff')staff(id);
+    else if(a==='gate')gate(id);
+    else if(a==='disconnect'||a==='reconnect'){const g=state.gates[id];if(a==='disconnect'){g.online=false;audit(hostelName(id)+' gate outage simulated');}else{audit(`${hostelName(id)} gate reconnected; ${g.pending} queued updates synced in demo`);g.online=true;g.pending=0;}persist();render();gate(id);toast(a==='disconnect'?'Offline · New updates will queue':'Demo reconnection and automatic sync complete');}
+    else if(a==='hostel-students')showPeople('students',id);
+    else if(a==='reports'){reportDate=reportDate||state.demoDay;reportHostel=el.dataset.hostel||overviewHostel;reportType=el.dataset.type||'all';reports();}
+    else if(a==='report-back')reports();
+    else if(a==='report-case')reportCase(id,el.dataset.case);
+    else if(a==='import')importData();
+    else if(a==='apply-import')applyImport();
+    else if(a==='calendar')calendar();
+    else if(a==='month-prev')monthChange(-1);
+    else if(a==='month-next')monthChange(1);
+    else if(a==='select-date'){selectedDate=el.dataset.date;calendar();}
+    else if(a==='calendar-edit')editCalendar();
+    else if(a==='calendar-review')reviewCalendar();
+    else if(a==='calendar-save'){if(!calendarDraft)return;state.calendar.push(calendarDraft);audit(`Calendar: ${calendarDraft.from} to ${calendarDraft.to}, ${calendarDraft.type==='college'?'college':'non-teaching'} days`);selectedDate=calendarDraft.from;calendarMonth=selectedDate.slice(0,7);calendarDraft=null;persist();render();calendar();toast('Calendar saved · Evening verification stays unchanged');}
+    else if(a==='calendar-remove'){const result=[];for(const r of state.calendar){if(selectedDate<r.from||selectedDate>r.to)result.push(r);else{if(r.from<selectedDate)result.push({...r,to:shift(selectedDate,-1)});if(r.to>selectedDate)result.push({...r,from:shift(selectedDate,1)});}}state.calendar=result;audit('Default schedule restored for '+selectedDate);persist();render();calendar();toast('Selected day now follows the default teaching week');}
+    else if(a==='calendar-week')weekEditor();
+    else if(a==='calendar-save-week'){state.weekdays=[...root.querySelectorAll('[data-weekday]:checked')].map(el=>Number(el.dataset.weekday));audit('Default college teaching week updated');persist();render();calendar();toast('Teaching week saved');}
+    else if(a==='recovery')recovery(id);
+    else if(a==='recovery-submit'){const reason=root.querySelector('[data-recovery-reason]').value;if(!reason){error('Choose a recovery reason.');return;}const s=findStudent(id);s.enrolled=false;s.credentialVersion=(s.credentialVersion||1)+1;state.recoveries[id]={sid:id,reason,status:'pending',at:new Date().toISOString()};if(!state.gates[s.hostel].online)state.gates[s.hostel].pending++;audit('Gate access recovery requested for '+s.name);persist();render();recovery(id);toast('Recovery requested · No PIN displayed or emailed');}
+    else if(a==='recovery-complete-preview')open('Simulate guard completion','<p class="a-note">Demo only. In the real system the hostel guard verifies identity and supervises enrolment at the gate.</p><label class="a-check"><input type="checkbox" data-identity-checked><span>Student identity was checked at the gate.</span></label><p class="a-error" role="alert" hidden></p>'+actions(button('Complete demo enrolment','recovery-complete',true,`data-id="${id}"`)),'SUPERVISED GATE ENROLMENT');
+    else if(a==='recovery-complete'){if(!root.querySelector('[data-identity-checked]').checked){error('Confirm the gate identity check first.');return;}const s=findStudent(id);s.enrolled=true;state.recoveries[id].status='complete';if(!state.gates[s.hostel].online)state.gates[s.hostel].pending++;audit('Supervised demo gate enrolment completed for '+s.name);update('Demo enrolment completed · Attendance history unchanged');}
+    else if(a==='timings')timings();
+    else if(a==='edit-timings')editTimings();
+    else if(a==='save-timings'){const p={};root.querySelectorAll('[data-time]').forEach(el=>p[el.dataset.time]=el.value);if(Object.values(p).some(v=>!v)||p.morning<='07:45'||p.morning>='12:00'||p.leave<p.morning||p.leave>='12:00'||p.evening<='19:45'||p.back<p.evening||p.out!=='19:30'){error('Keep morning departure between 7:45 AM and noon, staying-back notification after departure and before noon, evening check after 7:45 PM, and outpass return at or after evening verification. Last departure remains 7:30 PM.');return;}state.policy=p;audit('College timing rules updated');update('College timings saved in demo');}
+    else if(a==='notifications')open('Notifications',facts([['Snooze','10 minutes; no deadline extension'],['Morning reminder','7:45 AM on college days'],['Evening reminder','7:45 PM daily'],['Mess audience','Current assigned hostel'],['Stale gate data','Flag potentially incomplete follow-up lists']]),'NOTIFICATION RULES');
+    else if(a==='academic')open('Academic year changes','<p class="a-note">Keep each student’s permanent ID and account. College changes update their current hostel, room, roll number when applicable, and active status.</p>'+facts([['Transfer','Update gate roster and mess audience'],['Admission','Allow sign-up and supervised gate enrolment'],['Graduation','Explicitly deactivate access'],['Old events','Retain original hostel and room'],['Mess accounts','Continue unless the college replaces staff']])+actions(button('Review college update','import',true)),'ACADEMIC YEAR');
+    else if(a==='audit')open('Admin activity',logRows(12),'CHANGE HISTORY',true);
+    else if(a==='backup')open('Backups and recovery',facts([['Backup service','Not connected'],['Preview storage','This browser only'],['Planned database backups','Encrypted daily copy'],['Planned retention','30 days'],['Planned extra copy','Latest copy to Mac when online']])+'<p class="a-note">Backup delivery and restore tests will be implemented with the real backend.</p>','DATA RECOVERY');
+    else if(a==='add-staff')open('Add staff account','<label>Display name<input data-staff-name maxlength="60" autocomplete="off"></label><label>Email<input type="email" data-staff-email maxlength="120" autocomplete="off"></label><label>Role<select data-staff-role><option>Security</option><option>Mess staff</option></select></label><label>Hostel<select data-staff-hostel>'+hostelOptions(false,'anna')+'</select></label><p class="a-error" role="alert" hidden></p>'+actions(button('Add demo account','save-staff',true)),'STAFF ACCESS');
+    else if(a==='save-staff'){const name=root.querySelector('[data-staff-name]').value.trim(),input=root.querySelector('[data-staff-email]'),email=input.value.trim().toLowerCase();if(!name||!email||!input.validity.valid){error('Enter a name and valid email address.');return;}if(state.staff.some(s=>s.email.toLowerCase()===email)){error('This staff account already exists.');return;}if(state.staff.length>=12){error('This preview supports up to 12 staff accounts.');return;}state.staff.push({id:'staff-'+Date.now(),name,email,role:root.querySelector('[data-staff-role]').value,hostel:root.querySelector('[data-staff-hostel]').value,active:true});audit(name+' added as a staff account');update('Demo staff account added · No invitation email sent');}
+  });
+  root.addEventListener('input',e=>{if(e.target.matches('[data-search]')){search=e.target.value;peopleList();}});
+  root.addEventListener('change',e=>{const el=e.target;if(el.matches('[data-hostel-filter]')){hostelFilter=el.value;peopleList();persist();}else if(el.matches('[data-overview-hostel]')){overviewHostel=el.value;render();persist();}else if(el.matches('[data-report-date]')){if(el.value){reportDate=el.value;reports();}}else if(el.matches('[data-report-hostel]')){reportHostel=el.value;reports();}else if(el.matches('[data-report-type]')){reportType=el.value;reports();}else if(el.matches('[data-import-scenario]')){importScenario=el.value;importData();}});
+  const dock=root.querySelector('.a-nav-items'),dockTabs=[...dock.querySelectorAll('[data-tab]')];let dockDrag=null,suppressClickUntil=0;
+  function paintDock(index){dockTabs.forEach((el,i)=>{if(i===index)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');});}
+  dock.addEventListener('pointerdown',e=>{if(!matchMedia('(max-width:650px)').matches||e.button!==0)return;dockDrag={id:e.pointerId,x:e.clientX,pressed:e.target.closest('[data-tab]')?.dataset.tab,target:dockTabs.findIndex(b=>b.dataset.tab===view),moved:false};dock.setPointerCapture(e.pointerId);});
+  dock.addEventListener('pointermove',e=>{if(!dockDrag||e.pointerId!==dockDrag.id)return;const dx=e.clientX-dockDrag.x;if(!dockDrag.moved&&Math.abs(dx)<8)return;dockDrag.moved=true;e.preventDefault();const centers=dockTabs.map(b=>{const r=b.getBoundingClientRect();return r.left+r.width/2;});const x=e.clientX+Math.sign(dx)*(centers[1]-centers[0])*.1;dockDrag.target=centers.reduce((best,c,i)=>Math.abs(c-x)<Math.abs(centers[best]-x)?i:best,0);paintDock(dockDrag.target);});
+  dock.addEventListener('pointerup',e=>{if(!dockDrag||e.pointerId!==dockDrag.id)return;const drag=dockDrag;dockDrag=null;if(dock.hasPointerCapture(e.pointerId))dock.releasePointerCapture(e.pointerId);const next=drag.moved?dockTabs[drag.target].dataset.tab:drag.pressed;if(next){suppressClickUntil=performance.now()+400;view=next;search='';render();persist();}});
+  dock.addEventListener('pointercancel',()=>{dockDrag=null;paintDock(dockTabs.findIndex(b=>b.dataset.tab===view));});
+  dock.addEventListener('click',e=>{if(e.detail&&performance.now()<suppressClickUntil){e.preventDefault();e.stopPropagation();}},true);
+  root.addEventListener('keydown',e=>{if(overlay.hidden)return;if(e.key==='Escape'){e.preventDefault();close();}else if(e.key==='Tab'){const all=[...sheet.querySelectorAll('button:not(:disabled),input,select')].filter(el=>el.getClientRects().length),first=all[0],last=all.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}});
+  function restore(saved){const p=saved?.privateContent;if(!p?.state||!Array.isArray(p.state.students)||!Array.isArray(p.state.staff))return;const defaults=seed();state={...defaults,...p.state,policy:{...defaults.policy,...p.state.policy}};state.gates={anna:{...defaults.gates.anna,...p.state.gates?.anna},ktm:{...defaults.gates.ktm,...p.state.gates?.ktm}};state.recoveries=state.recoveries||{};state.assignments=state.assignments||[];state.calendar=state.calendar||[];if(p.state.workingDay!==undefined&&p.state.version!==2)state.calendar.push({from:today(),to:today(),type:p.state.workingDay?'college':'holiday',label:'Previously selected day type'});delete state.workingDay;state.version=2;if(['overview','people','hostels','settings'].includes(p.view))view=p.view;peopleMode=p.peopleMode==='staff'?'staff':'students';hostelFilter=hostels.includes(p.hostelFilter)?p.hostelFilter:'all';overviewHostel=hostels.includes(p.overviewHostel)?p.overviewHostel:'all';reportDate=state.demoDay;}
+  restore(window.adminPreviewState?.widgetState);render();window.addEventListener('openai:set_globals',e=>{if(!edited){restore(e.detail?.globals?.widgetState);render();}});
+})();
+
+</script>
+<style>
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080808;color-scheme:dark;overscroll-behavior:none;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+button{cursor:pointer}
+#hm-admin-study{padding:0;width:100%;height:100vh;height:100dvh;overflow:hidden}
+#hm-admin-study .a-shell{width:100%;max-width:none;margin:0;height:100%;min-height:0;border:0;border-radius:0;display:flex;flex-direction:column}
+#hm-admin-study .a-header{height:auto;flex:none;padding-top:calc(14px + env(safe-area-inset-top));padding-left:max(22px,env(safe-area-inset-left));padding-right:max(22px,env(safe-area-inset-right))}
+#hm-admin-study .a-layout{min-height:0;flex:1;overflow:hidden}
+#hm-admin-study .a-main{min-height:0;overflow-y:auto;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch}
+#hm-admin-study .a-nav{min-height:0}
+#hm-admin-study .a-sheet{padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+@media(max-width:650px){#hm-admin-study .a-nav{flex:none;margin-bottom:max(14px,env(safe-area-inset-bottom))}#hm-admin-study .a-main{flex:1}#hm-admin-study .a-toast{bottom:calc(104px + env(safe-area-inset-bottom))}}
+@media(min-width:651px){#hm-admin-study .a-main{padding:30px clamp(24px,3.5vw,62px)}#hm-admin-study .a-main>*{max-width:1120px;margin-inline:auto}#hm-admin-study .a-main>.a-section-title{margin-top:26px;margin-bottom:12px}#hm-admin-study .a-main>.a-page-top{margin-bottom:20px}#hm-admin-study .a-main>.a-note{margin-top:18px}#hm-admin-study .a-main>.a-overview-toolbar{margin-bottom:20px}#hm-admin-study .a-main>.a-overview-grid{margin-top:26px}#hm-admin-study .a-main>.a-activity-section{margin-top:28px}}
+</style>
+</body></html>

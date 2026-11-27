@@ -1,0 +1,17 @@
+{
+  "name": "hostelmate",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev:api": "npm run dev -w apps/api",
+    "dev:web": "npm run dev -w apps/web",
+    "db:migrate": "node scripts/project.mjs migrate",
+    "db:seed": "node scripts/project.mjs seed",
+    "test": "node scripts/project.mjs test",
+    "build": "node scripts/project.mjs build",
+    "start": "node scripts/project.mjs start"
+  }
+}

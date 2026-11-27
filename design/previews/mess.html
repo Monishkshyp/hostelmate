@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#080808">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Mess">
+<link rel="manifest" href="/mess.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<title>Hostel Mate · Mess</title>
+<script src="/lucide.js" defer></script>
+<script>
+let savedMessState = null;
+try { savedMessState = JSON.parse(localStorage.getItem('hostelmate-mess-v1')); } catch {}
+window.messPreviewState = {
+  widgetState: savedMessState,
+  async setWidgetState(snapshot) {
+    this.widgetState = snapshot;
+    try { localStorage.setItem('hostelmate-mess-v1',JSON.stringify(snapshot)); } catch {}
+  }
+};
+document.addEventListener('DOMContentLoaded', () => lucide.createIcons());
+</script>
+</head>
+<body>
+<div id="hm-mess-study" >
+  <div class="m-stage">
+    <div class="m-shell" aria-label="Hostel Mate mess dashboard preview">
+      <div class="m-base">
+        <header class="m-header"><span class="m-brand">hostelmate<span>.</span></span><button type="button" class="m-icon cursor-interaction" data-account aria-label="Mess account"><i data-lucide="user-round" aria-hidden="true"></i></button></header>
+        <main class="m-main">
+          <div class="m-heading"><h1>Mess</h1><p>Demo Hostel <span aria-hidden="true">·</span> Mess staff</p></div>
+          <p class="m-connection" role="status" hidden></p>
+          <div class="m-section"><h2>Start serving</h2><span>Notify your hostel</span></div>
+          <div class="m-meals">
+            <button type="button" class="m-meal cursor-interaction" data-meal="breakfast"><i data-lucide="sunrise" aria-hidden="true"></i><span><strong>Start breakfast</strong><small data-last="breakfast">Last announced yesterday</small></span><i data-lucide="chevron-right" aria-hidden="true"></i></button>
+            <button type="button" class="m-meal cursor-interaction" data-meal="lunch"><i data-lucide="sun" aria-hidden="true"></i><span><strong>Start lunch</strong><small data-last="lunch">Last announced yesterday</small></span><i data-lucide="chevron-right" aria-hidden="true"></i></button>
+            <button type="button" class="m-meal cursor-interaction" data-meal="dinner"><i data-lucide="moon" aria-hidden="true"></i><span><strong>Start dinner</strong><small data-last="dinner">Last announced yesterday</small></span><i data-lucide="chevron-right" aria-hidden="true"></i></button>
+          </div>
+          <p class="m-feedback" role="status" hidden></p>
+          <div class="m-section m-history-heading"><h2>Announcement history</h2><span data-count>3 announcements</span></div>
+          <div class="m-history" data-history></div>
+          <p class="m-demo-note">Demo announcements are saved in this preview.</p>
+        </main>
+      </div>
+      <div class="m-overlay" hidden>
+        <button type="button" class="m-scrim" data-dismiss aria-label="Dismiss announcement"></button>
+        <section class="m-sheet" role="dialog" aria-modal="true" aria-labelledby="m-sheet-title">
+          <div class="m-grab" aria-hidden="true"><span></span></div>
+          <div class="m-sheet-header"><p data-context>MEAL ANNOUNCEMENT</p><button type="button" class="m-icon cursor-interaction" data-dismiss aria-label="Close"><i data-lucide="x" aria-hidden="true"></i></button></div>
+          <h2 id="m-sheet-title"></h2>
+          <div data-sheet-content></div>
+          <div class="m-sheet-actions"><button type="button" class="m-primary cursor-interaction" data-confirm>Send announcement</button><button type="button" class="m-secondary cursor-interaction" data-dismiss>Cancel</button></div>
+        </section>
+      </div>
+    </div>
+  </div>
+</div>
+<style>
+#hm-mess-study{padding:28px 4px 18px;background:transparent}
+#hm-mess-study .m-stage{display:flex;justify-content:center}
+#hm-mess-study .m-shell{position:relative;isolation:isolate;box-sizing:border-box;width:100%;max-width:390px;min-height:850px;border:1px solid #292929;border-radius:40px;overflow:hidden;background:#080808;color:#f4f4f4;font:14px/1.5 Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;letter-spacing:-.015em;color-scheme:dark}
+#hm-mess-study .m-shell *{box-sizing:border-box}
+#hm-mess-study [hidden]{display:none!important}
+#hm-mess-study h1,#hm-mess-study h2,#hm-mess-study p{margin:0}
+#hm-mess-study button{font:inherit;color:inherit;letter-spacing:inherit;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+#hm-mess-study button:focus-visible{outline:2px solid #f4f4f4;outline-offset:3px}
+#hm-mess-study svg{width:22px;height:22px;flex:none;stroke-width:1.7}
+#hm-mess-study .m-header{display:flex;align-items:center;justify-content:space-between;padding:14px 22px 6px;flex:none}
+#hm-mess-study .m-brand{font-size:21px;font-weight:650;letter-spacing:-1.1px}
+#hm-mess-study .m-brand>span{color:#939393}
+#hm-mess-study .m-icon{display:grid;place-items:center;width:44px;height:44px;flex:none;padding:10px;border:0;border-radius:50%;background:transparent}
+#hm-mess-study .m-header .m-icon{background:#202023;border:1px solid #35353a}
+#hm-mess-study .m-header .m-icon svg{width:19px;height:19px}
+#hm-mess-study .m-main{padding:26px 22px 32px}
+#hm-mess-study .m-heading{margin-bottom:32px}
+#hm-mess-study .m-heading h1{font-size:34px;line-height:1.2;letter-spacing:-1.4px;font-weight:500}
+#hm-mess-study .m-heading p{margin-top:9px;color:#aaaab2;font-size:13px}
+#hm-mess-study .m-heading p span{margin:0 5px;color:#888890}
+#hm-mess-study .m-section{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:5px 10px}
+#hm-mess-study .m-section h2{font-size:14px;font-weight:500;letter-spacing:-.2px}
+#hm-mess-study .m-section>span{font-size:11px;color:#aaaab2}
+#hm-mess-study .m-meals{display:grid;gap:10px;margin-top:14px}
+#hm-mess-study .m-meal{display:flex;align-items:center;gap:14px;width:100%;min-height:82px;padding:16px;border:0;border-radius:14px;background:#29292d;text-align:left;transition:background 120ms,transform 120ms}
+#hm-mess-study .m-meal>span{flex:1;min-width:0}
+#hm-mess-study .m-meal>svg{color:#d0d0d7}
+#hm-mess-study .m-meal>svg:last-child{width:16px;height:16px;color:#b5b5bf}
+#hm-mess-study .m-meal strong{display:block;font-size:15px;font-weight:500}
+#hm-mess-study .m-meal small{display:block;margin-top:5px;font-size:11px;color:#b9b9c1;line-height:1.5}
+#hm-mess-study .m-meal:active{background:#343439;transform:scale(.99)}
+#hm-mess-study .m-history-heading{margin-top:32px;margin-bottom:8px}
+#hm-mess-study .m-history-row{display:flex;align-items:center;gap:12px;width:100%;padding:17px 0;min-height:73px;border:0;border-bottom:1px solid #26262a;background:transparent;text-align:left}
+#hm-mess-study .m-history-row>svg{width:20px;height:20px;color:#aaaab4}
+#hm-mess-study .m-history-row>svg:last-child{width:15px;height:15px;margin-left:auto}
+#hm-mess-study .m-history-row>span{min-width:0;flex:1}
+#hm-mess-study .m-history-row strong{display:block;font-size:13px;font-weight:500}
+#hm-mess-study .m-history-row small{display:block;color:#aaaab2;font-size:11px;margin-top:4px;line-height:1.45}
+#hm-mess-study .m-history-row:active{opacity:.7}
+#hm-mess-study .m-demo-note{margin-top:22px;color:#a2a2ad;font-size:11px;line-height:1.5}
+#hm-mess-study .m-feedback{margin-top:15px;padding:13px 14px;border-radius:12px;background:#1b1b1e;color:#dedee5;font-size:12px;line-height:1.5}
+#hm-mess-study .m-overlay{position:absolute;inset:0;display:flex;align-items:flex-end;z-index:10}
+#hm-mess-study .m-scrim{position:absolute;inset:0;border:0;padding:0;background:#000b}
+#hm-mess-study .m-sheet{position:relative;width:100%;max-height:100%;overflow-y:auto;border-radius:26px 26px 0 0;background:#1b1b1e;padding:0 24px 24px;overscroll-behavior:contain}
+#hm-mess-study .m-grab{height:28px;display:grid;place-items:center;touch-action:pan-x}
+#hm-mess-study .m-grab span{height:4px;width:34px;border-radius:99px;background:#75757e}
+#hm-mess-study .m-sheet-header{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#hm-mess-study .m-sheet-header p{font-size:10px;letter-spacing:1.5px;color:#b5b5bf}
+#hm-mess-study .m-sheet h2{margin-top:9px;font-size:27px;line-height:1.2;letter-spacing:-.8px;font-weight:500}
+#hm-mess-study .m-copy{font-size:13px;line-height:1.65;color:#bdbdc7;margin-top:14px}
+#hm-mess-study .m-message{display:flex;align-items:flex-start;gap:12px;background:#2b2b30;border-radius:14px;padding:16px;margin-top:21px}
+#hm-mess-study .m-message>svg{width:20px;height:20px;margin-top:2px;color:#d2d2da}
+#hm-mess-study .m-message strong{display:block;font-size:14px;font-weight:500}
+#hm-mess-study .m-message small{display:block;margin-top:5px;font-size:11px;color:#b5b5bf}
+#hm-mess-study .m-facts{margin:20px 0 0;padding:0}
+#hm-mess-study .m-facts>div{display:flex;justify-content:space-between;gap:16px;font-size:12px;padding:12px 0;border-bottom:1px solid #35353b}
+#hm-mess-study .m-facts dt{color:#b0b0bb}
+#hm-mess-study .m-facts dd{margin:0;text-align:right;color:#eee;overflow-wrap:anywhere}
+#hm-mess-study .m-sheet-actions{display:grid;gap:8px;margin-top:24px}
+#hm-mess-study .m-primary{width:100%;min-height:48px;padding:13px 16px;border:0;border-radius:14px;background:#eee;color:#111;font-size:13px;font-weight:600}
+#hm-mess-study .m-secondary{width:100%;min-height:44px;padding:10px;border:0;border-radius:12px;background:transparent;color:#ccc;font-size:13px}
+#hm-mess-study .m-primary:active{background:#d6d6d6}
+#hm-mess-study .m-primary:disabled{opacity:.65}
+#hm-mess-study .m-connection{padding:12px 14px;margin-bottom:20px;border-radius:12px;background:#202023;color:#d2d2db;font-size:12px;line-height:1.5}
+#hm-mess-study .m-duplicate{display:flex;align-items:flex-start;gap:10px;padding:14px;margin-top:18px;background:#333339;border-radius:12px;font-size:13px;line-height:1.6;color:#f1f1f4}
+#hm-mess-study .m-duplicate svg{width:19px;height:19px;margin-top:3px}
+#hm-mess-study .m-label{display:block;margin-top:20px;color:#c1c1cb;font-size:13px}
+#hm-mess-study select{display:block;width:100%;margin-top:8px;padding:12px;min-height:46px;border:1px solid #50505a;border-radius:12px;color:#f2f2f5;background:#28282e;font:inherit;font-size:16px;color-scheme:dark}
+#hm-mess-study .m-error{margin-top:14px;color:#f0c2c8;font-size:13px;line-height:1.5}
+#hm-mess-study .m-outline{width:100%;margin-top:12px;min-height:46px;padding:12px;border:1px solid #54545e;border-radius:13px;background:transparent;font-size:13px}
+#hm-mess-study .m-delivery{display:inline-flex;align-items:center;gap:6px;color:#cdced8}
+#hm-mess-study .m-delivery::before{content:"";display:inline-block;width:5px;height:5px;border-radius:50%;background:currentColor}
+#hm-mess-study .m-delivery-sending::before{animation:m-sending 1s ease-in-out infinite}
+@keyframes m-sending{50%{opacity:.35}}
+@media(max-width:360px){#hm-mess-study .m-main{padding-left:18px;padding-right:18px}#hm-mess-study .m-meal{padding:14px;gap:12px}#hm-mess-study .m-sheet{padding-left:20px;padding-right:20px}}
+@media(prefers-reduced-motion:reduce){#hm-mess-study *{transition:none!important;animation:none!important}}
+</style>
+<script>
+(() => {
+  const root=document.getElementById('hm-mess-study');
+  const base=root.querySelector('.m-base');
+  const overlay=root.querySelector('.m-overlay');
+  const sheet=root.querySelector('.m-sheet');
+  const title=root.querySelector('#m-sheet-title');
+  const content=root.querySelector('[data-sheet-content]');
+  const confirm=root.querySelector('[data-confirm]');
+  const cancel=root.querySelector('.m-secondary');
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  const meals={
+    breakfast:{name:'Breakfast',icon:'sunrise'},
+    lunch:{name:'Lunch',icon:'sun'},
+    dinner:{name:'Dinner',icon:'moon'}
+  };
+  const dayMs=24*60*60*1000;
+  const dayFormatter=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'});
+  function collegeDay(at){
+    const parts=Object.fromEntries(dayFormatter.formatToParts(new Date(at)).map(part=>[part.type,part.value]));
+    return parts.year+'-'+parts.month+'-'+parts.day;
+  }
+  function sampleDate(hours,minutes){
+    const day=collegeDay(Date.now()-dayMs);
+    return new Date(day+'T'+String(hours).padStart(2,'0')+':'+String(minutes).padStart(2,'0')+':00+05:30').toISOString();
+  }
+  let history=[
+    {id:'sample-dinner',meal:'dinner',at:sampleDate(19,40)},
+    {id:'sample-lunch',meal:'lunch',at:sampleDate(12,45)},
+    {id:'sample-breakfast',meal:'breakfast',at:sampleDate(7,35)}
+  ];
+  let pending=null,closing=false,returnFocus=null,drag=null,suppressClick=false;
+  let announcementMessage='',connectionMode='online',viewedEvent=null,edited=false;
+  const sendingJobs=new Map();
+  const deliveryNames={sending:'Sending…',sent:'Sent · Demo',waiting:'Waiting for connection',failed:'Failed — retry',cancelled:'Cancelled'};
+  const saved=window.messPreviewState?.widgetState;
+  function remember(){
+    edited=true;
+    window.messPreviewState?.setWidgetState({modelContent:{study:'hostelmate-mess',lastMeal:history[0]?.meal??null},privateContent:{history,connectionMode}}).catch(()=>{});
+  }
+  function restore(snapshot){
+    if(edited||snapshot?.modelContent?.study!=='hostelmate-mess'||!Array.isArray(snapshot.privateContent?.history))return;
+    history=snapshot.privateContent.history.filter(event=>meals[event.meal]&&typeof event.id==='string'&&Number.isFinite(Date.parse(event.at))).map(event=>({...event,kind:event.kind==='correction'?'correction':'announcement',status:event.status==='sending'?'waiting':deliveryNames[event.status]?event.status:'sent'}));
+    if(['online','offline','fail-next'].includes(snapshot.privateContent.connectionMode))connectionMode=snapshot.privateContent.connectionMode;
+    render();
+  }
+  function icon(name){return '<i data-lucide="'+name+'" aria-hidden="true"></i>'}
+  function icons(){globalThis.lucide?.createIcons()}
+  function escapeText(value){return String(value).replace(/[&<>"']/g,character=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[character]))}
+  function offline(){return connectionMode==='offline'||navigator.onLine===false}
+  function eventStatus(event){return event.status||'sent'}
+  function eventName(event){return event.kind==='correction'?'Correction · '+meals[event.meal].name:meals[event.meal].name+' started'}
+  function message(event){
+    const name=meals[event.meal].name;
+    if(event.kind!=='correction')return {title:name+' is ready',body:'Demo Hostel mess · Serving has started'};
+    if(event.reason==='delayed')return {title:'Correction · '+name+' serving delayed',body:name+' serving is delayed. Please wait for a new serving announcement.'};
+    const original=meals[event.originalMeal]?.name||name;
+    return {title:'Correction · '+name+' is ready',body:'Please disregard the '+original.toLowerCase()+' notice. '+name+' serving has started.'};
+  }
+  function messageCard(event){
+    const copy=message(event);
+    return '<div class="m-message">'+icon(event.kind==='correction'?'pencil':meals[event.meal].icon)+'<span><strong>'+escapeText(copy.title)+'</strong><small>'+escapeText(copy.body)+'</small></span></div>';
+  }
+  function minutesAgo(at){
+    const minutes=Math.max(0,Math.floor((Date.now()-Date.parse(at))/60000));
+    if(!minutes)return 'just now';
+    if(minutes<60)return minutes+' minute'+(minutes===1?'':'s')+' ago';
+    const hours=Math.floor(minutes/60);return hours+' hour'+(hours===1?'':'s')+' ago';
+  }
+  function stamp(at){
+    const date=new Date(at),today=new Date();
+    const key=collegeDay(date);
+    const day=key===collegeDay(today)?'Today':key===collegeDay(today.getTime()-dayMs)?'Yesterday':date.toLocaleDateString('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short'});
+    return day+' · '+date.toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata',hour:'numeric',minute:'2-digit'});
+  }
+  function recentHistory(now=new Date()){
+    const days=new Set([collegeDay(now),collegeDay(now.getTime()-dayMs)]);
+    return history.filter(event=>days.has(collegeDay(event.at))).sort((a,b)=>Date.parse(b.at)-Date.parse(a.at));
+  }
+  function render(){
+    const list=root.querySelector('[data-history]');list.replaceChildren();
+    const visibleHistory=recentHistory();
+    visibleHistory.forEach(event=>{
+      const button=document.createElement('button');button.type='button';button.className='m-history-row cursor-interaction';button.dataset.event=event.id;
+      const meal=meals[event.meal];
+      const status=eventStatus(event);
+      button.innerHTML=icon(event.kind==='correction'?'pencil':meal.icon)+'<span><strong>'+escapeText(eventName(event))+'</strong><small>'+stamp(event.at)+' · <span class="m-delivery m-delivery-'+status+'">'+deliveryNames[status]+'</span></small></span>'+icon('chevron-right');
+      list.append(button);
+    });
+    if(!visibleHistory.length){
+      const empty=document.createElement('p');empty.className='m-copy';empty.textContent='No announcements today or yesterday.';list.append(empty);
+    }
+    root.querySelector('[data-count]').textContent=visibleHistory.length+' announcement'+(visibleHistory.length===1?'':'s');
+    Object.keys(meals).forEach(key=>{
+      const latest=history.find(event=>event.meal===key&&eventStatus(event)==='sent');
+      root.querySelector('[data-last="'+key+'"]').textContent=latest?'Last announced '+stamp(latest.at).toLowerCase():'No recent announcement';
+    });
+    const feedback=root.querySelector('.m-feedback');
+    feedback.hidden=!announcementMessage;feedback.textContent=announcementMessage;
+    const banner=root.querySelector('.m-connection');
+    banner.hidden=!offline()&&connectionMode!=='fail-next';
+    banner.textContent=offline()?'Offline · New announcements will wait for connection.':'Preview mode · The next send will fail so you can try retrying.';
+    icons();
+  }
+  function open(heading,html,trigger,action,context='MEAL ANNOUNCEMENT'){
+    if(closing)return;
+    const wasOpen=!overlay.hidden;
+    pending=action;viewedEvent=null;if(!wasOpen)returnFocus=trigger;
+    title.textContent=heading;content.innerHTML=html;
+    root.querySelector('[data-context]').textContent=context;
+    confirm.hidden=!action;confirm.disabled=false;
+    confirm.textContent=action?.label||'Send announcement';cancel.textContent=action?'Cancel':'Done';
+    base.inert=true;overlay.hidden=false;sheet.scrollTop=0;
+    if(!wasOpen&&!reduced.matches)sheet.animate([{transform:'translateY(100%)'},{transform:'translateY(0)'}],{duration:220,easing:'cubic-bezier(.2,.75,.2,1)'});
+    icons();sheet.querySelector('[data-dismiss]').focus({preventScroll:true});
+  }
+  function close(offset=0){
+    if(overlay.hidden||closing)return;
+    closing=true;pending=null;
+    const finish=()=>{overlay.hidden=true;base.inert=false;sheet.style.transform='';closing=false;viewedEvent=null;(returnFocus?.isConnected?returnFocus:root.querySelector('[data-meal]')).focus({preventScroll:true})};
+    if(reduced.matches){finish();return}
+    const animation=sheet.animate([{transform:'translateY('+offset+'px)'},{transform:'translateY(100%)'}],{duration:180,easing:'cubic-bezier(.2,.75,.2,1)'});
+    animation.onfinish=finish;
+  }
+  function announce(key,trigger){
+    const queued=history.find(event=>event.meal===key&&['waiting','sending'].includes(eventStatus(event)));
+    if(queued){showEvent(queued.id,trigger);return}
+    const meal=meals[key],latest=history.find(event=>event.meal===key&&eventStatus(event)==='sent');
+    const repeat=latest&&collegeDay(latest.sentAt||latest.at)===collegeDay(Date.now());
+    open('Announce '+meal.name.toLowerCase()+'?',
+      '<p class="m-copy">This announcement is for students assigned to Demo Hostel.</p>'+
+      (repeat?'<div class="m-duplicate">'+icon('circle-alert')+'<span>'+meal.name+' was already announced '+minutesAgo(latest.sentAt||latest.at)+'. Send again?</span></div>':'')+
+      messageCard({meal:key})+
+      '<dl class="m-facts"><div><dt>Recipients</dt><dd>Demo Hostel · 6 demo students</dd></div></dl>'+
+      (latest?'<p class="m-copy">Last announced '+stamp(latest.at).toLowerCase()+'.</p>':''),
+      trigger,{kind:'announcement',meal:key,id:newId(),label:repeat?'Send again':'Send announcement'});
+  }
+  function newId(){return 'demo-'+Date.now()+'-'+Math.random().toString(36).slice(2,8)}
+  function deliveryChanged(event){
+    announcementMessage=eventName(event)+' · '+deliveryNames[eventStatus(event)];
+    render();remember();
+    if(viewedEvent===event.id&&!overlay.hidden&&!closing)showEvent(event.id,returnFocus);
+  }
+  function sendEvent(event){
+    if(sendingJobs.has(event.id)||eventStatus(event)==='sent'||eventStatus(event)==='cancelled')return;
+    if(offline()){event.status='waiting';deliveryChanged(event);return}
+    const fail=connectionMode==='fail-next';
+    if(fail)connectionMode='online';
+    event.status='sending';deliveryChanged(event);
+    const job=setTimeout(()=>{
+      sendingJobs.delete(event.id);
+      if(eventStatus(event)!=='sending')return;
+      event.status=offline()?'waiting':fail?'failed':'sent';
+      if(event.status==='sent')event.sentAt=new Date().toISOString();
+      deliveryChanged(event);
+    },800);
+    sendingJobs.set(event.id,job);
+  }
+  function resumeWaiting(){
+    if(offline())return;
+    history.filter(event=>eventStatus(event)==='waiting').forEach(sendEvent);
+  }
+  function showEvent(id,trigger){
+    const event=history.find(item=>item.id===id);if(!event)return;
+    const status=eventStatus(event);
+    const correction=history.find(item=>item.parentId===id&&item.kind==='correction'&&eventStatus(item)==='sent');
+    let actions='';
+    if(status==='failed'||status==='waiting'){
+      actions='<button type="button" class="m-outline cursor-interaction" data-retry="'+id+'">'+(status==='failed'?'Retry announcement':'Try now')+'</button><button type="button" class="m-secondary cursor-interaction" data-cancel-event="'+id+'">Cancel unsent announcement</button>';
+    }else if(status==='sent'){
+      actions='<button type="button" class="m-outline cursor-interaction" data-correct="'+id+'">Correct announcement</button>';
+    }
+    open(eventName(event),messageCard(event)+
+      '<dl class="m-facts"><div><dt>Created</dt><dd>'+stamp(event.at)+'</dd></div><div><dt>Recipients</dt><dd>Demo Hostel · 6 demo students</dd></div><div><dt>Status</dt><dd>'+deliveryNames[status]+'</dd></div>'+
+      (event.sentAt?'<div><dt>Sent</dt><dd>'+stamp(event.sentAt)+'</dd></div>':'')+'</dl>'+
+      (correction?'<p class="m-copy">A correction to this announcement was sent '+stamp(correction.sentAt||correction.at).toLowerCase()+'.</p>':'')+
+      (status==='waiting'?'<p class="m-copy">This announcement is saved and will retry when the connection returns.</p>':'')+
+      (status==='failed'?'<p class="m-copy">The demo send failed. Retry uses this same announcement record.</p>':'')+actions,
+      trigger,null,event.kind==='correction'?'CORRECTION':'MEAL ANNOUNCEMENT');
+    viewedEvent=id;
+  }
+  function correctEvent(id,trigger){
+    const original=history.find(event=>event.id===id);
+    if(!original||eventStatus(original)!=='sent')return;
+    const existing=history.find(event=>event.parentId===id&&['sending','waiting'].includes(eventStatus(event)));
+    if(existing){showEvent(existing.id,trigger);return}
+    open('Correct announcement',
+      '<p class="m-copy">Correct the '+meals[original.meal].name.toLowerCase()+' notice from '+stamp(original.sentAt||original.at).toLowerCase()+'. Students receive a clearly labelled correction.</p>'+
+      '<label class="m-label" for="m-correction-reason">What needs correcting?</label><select id="m-correction-reason" data-reason><option value="">Choose a reason</option><option value="wrong-meal">Wrong meal announced</option><option value="delayed">Serving delayed</option></select>'+
+      '<div data-meal-field hidden><label class="m-label" for="m-correct-meal">Which meal is being served?</label><select id="m-correct-meal" data-correct-meal><option value="">Choose the correct meal</option>'+Object.keys(meals).filter(key=>key!==original.meal).map(key=>'<option value="'+key+'">'+meals[key].name+'</option>').join('')+'</select></div>'+
+      '<div data-correction-preview aria-live="polite"><p class="m-copy">Choose a reason to preview the correction.</p></div><p class="m-error" role="alert" data-correction-error hidden></p>',
+      trigger,{id:newId(),kind:'correction',meal:original.meal,originalMeal:original.meal,parentId:original.id,reason:'',label:'Send correction'},'CORRECTION');
+  }
+  function updateCorrection(){
+    if(pending?.kind!=='correction')return;
+    pending.reason=content.querySelector('[data-reason]').value;
+    const wrong=pending.reason==='wrong-meal';
+    content.querySelector('[data-meal-field]').hidden=!wrong;
+    pending.meal=wrong?content.querySelector('[data-correct-meal]').value:pending.originalMeal;
+    const valid=pending.reason&&meals[pending.meal]&&(!wrong||pending.meal!==pending.originalMeal);
+    content.querySelector('[data-correction-preview]').innerHTML=valid?messageCard(pending):'<p class="m-copy">Choose a reason and the correct meal to preview your message.</p>';
+    content.querySelector('[data-correction-error]').hidden=true;
+    icons();
+  }
+  function submitOperation(operation){
+    const event={id:operation.id,kind:operation.kind,meal:operation.meal,at:new Date().toISOString(),status:'waiting'};
+    if(operation.kind==='correction')Object.assign(event,{reason:operation.reason,originalMeal:operation.originalMeal,parentId:operation.parentId});
+    if(history.some(item=>item.id===event.id))return;
+    history.unshift(event);
+    let finished=0;
+    history=history.filter(item=>['waiting','sending','failed'].includes(eventStatus(item))||++finished<=20);
+    sendEvent(event);
+  }
+  root.addEventListener('change',event=>{
+    if(event.target.matches('[data-reason],[data-correct-meal]'))updateCorrection();
+    if(event.target.matches('[data-connection]')){
+      connectionMode=event.target.value;render();remember();resumeWaiting();
+    }
+  });
+  root.addEventListener('pointerdown',()=>{suppressClick=false},true);
+  root.addEventListener('click',event=>{
+    if(suppressClick&&event.detail){suppressClick=false;event.preventDefault();return}
+    const button=event.target.closest('button');if(!button)return;
+    if(button.hasAttribute('data-dismiss')){close();return}
+    if(button.hasAttribute('data-confirm')){
+      if(!pending||closing)return;
+      if(pending.kind==='correction'&&(!pending.reason||!meals[pending.meal]||(pending.reason==='wrong-meal'&&pending.meal===pending.originalMeal))){
+        const error=content.querySelector('[data-correction-error]');
+        error.textContent='Choose a reason and, if needed, the correct meal.';error.hidden=false;return;
+      }
+      const operation=pending;pending=null;confirm.disabled=true;
+      submitOperation(operation);close();return;
+    }
+    if(button.dataset.retry){const item=history.find(event=>event.id===button.dataset.retry);if(item&&['failed','waiting'].includes(eventStatus(item)))sendEvent(item);return}
+    if(button.dataset.cancelEvent){
+      const item=history.find(event=>event.id===button.dataset.cancelEvent);
+      if(item&&['failed','waiting'].includes(eventStatus(item))){item.status='cancelled';deliveryChanged(item)}
+      return;
+    }
+    if(button.dataset.correct){correctEvent(button.dataset.correct,button);return}
+    if(button.dataset.meal){announce(button.dataset.meal,button);return}
+    if(button.dataset.event){
+      showEvent(button.dataset.event,button);return;
+    }
+    if(button.hasAttribute('data-account')){
+      open('Mess account','<dl class="m-facts"><div><dt>Role</dt><dd>Mess staff</dd></div><div><dt>Assigned hostel</dt><dd>Demo Hostel</dd></div><div><dt>Audience</dt><dd>6 demo students</dd></div></dl><p class="m-copy">Announcements use the students currently assigned to this hostel.</p>'+
+      '<label class="m-label" for="m-preview-connection">Preview connection</label><select id="m-preview-connection" data-connection><option value="online">Online</option><option value="offline">Offline</option><option value="fail-next">Fail next send</option></select><p class="m-copy">Use this control to try delivery states in the demo.</p>',button,null,'HOSTEL ACCOUNT');
+      content.querySelector('[data-connection]').value=connectionMode;
+    }
+  });
+  root.addEventListener('keydown',event=>{
+    if(overlay.hidden)return;
+    if(event.key==='Escape'){event.preventDefault();close()}
+    if(event.key==='Tab'){
+      const buttons=[...sheet.querySelectorAll('button,select')].filter(button=>!button.hidden&&!button.disabled&&button.getClientRects().length);
+      const first=buttons[0],last=buttons[buttons.length-1];
+      if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus()}
+      else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus()}
+    }
+  });
+  sheet.addEventListener('pointerdown',event=>{
+    if(!event.isPrimary||event.button!==0||!event.target.closest('.m-grab'))return;
+    drag={id:event.pointerId,x:event.clientX,y:event.clientY,offset:0,started:false};
+  });
+  sheet.addEventListener('pointermove',event=>{
+    if(!drag||event.pointerId!==drag.id)return;
+    const dy=event.clientY-drag.y,dx=event.clientX-drag.x;
+    if(!drag.started){
+      if(Math.max(Math.abs(dx),Math.abs(dy))<7)return;
+      if(dy<0||Math.abs(dx)>dy){drag=null;return}
+      drag.started=true;sheet.setPointerCapture(event.pointerId);suppressClick=true;
+    }
+    event.preventDefault();drag.offset=Math.max(0,dy);
+    if(!reduced.matches)sheet.style.transform='translateY('+drag.offset+'px)';
+  });
+  function finishDrag(event){
+    if(!drag||event.pointerId!==drag.id)return;const gesture=drag;drag=null;
+    if(!gesture.started)return;
+    if(sheet.hasPointerCapture(event.pointerId))sheet.releasePointerCapture(event.pointerId);
+    if(event.type==='pointerup'&&gesture.offset>70)close(gesture.offset);
+    else {sheet.style.transform='';if(!reduced.matches)sheet.animate([{transform:'translateY('+gesture.offset+'px)'},{transform:'translateY(0)'}],{duration:160})}
+  }
+  ['pointerup','pointercancel','lostpointercapture'].forEach(type=>sheet.addEventListener(type,finishDrag));
+  let dayRefresh=0;
+  function scheduleDayRefresh(){
+    clearTimeout(dayRefresh);
+    const now=Date.now();
+    const nextMidnight=Date.parse(collegeDay(now)+'T00:00:00+05:30')+dayMs;
+    dayRefresh=setTimeout(()=>{render();scheduleDayRefresh()},nextMidnight-now+50);
+  }
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden){render();scheduleDayRefresh()}});
+  window.addEventListener('online',()=>{render();resumeWaiting()});
+  window.addEventListener('offline',render);
+  restore(saved);render();resumeWaiting();
+  scheduleDayRefresh();
+  window.addEventListener('openai:set_globals',event=>{if(overlay.hidden)restore(event.detail?.globals?.widgetState)});
+  if(globalThis.Tweak){const design={radius:14};const tweak=new Tweak({container:root.querySelector('.m-shell'),onChange:()=>root.querySelectorAll('.m-meal').forEach(button=>button.style.borderRadius=design.radius+'px')});tweak.addSlider(design,'radius',{label:'Meal button corners',min:8,max:24,unit:'px'});}
+})();
+</script>
+
+<style>
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080808;color-scheme:dark;overscroll-behavior:none;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+button{cursor:pointer}
+#hm-mess-study{padding:0;width:100%;height:100vh;height:100dvh;overflow:hidden}
+#hm-mess-study .m-stage{height:100%;width:100%}
+#hm-mess-study .m-shell{width:100%;max-width:none;height:100%;min-height:0;border:0;border-radius:0}
+#hm-mess-study .m-base{height:100%;display:flex;flex-direction:column;min-height:0}
+#hm-mess-study .m-header{padding-top:calc(14px + env(safe-area-inset-top));padding-left:max(22px,env(safe-area-inset-left));padding-right:max(22px,env(safe-area-inset-right))}
+#hm-mess-study .m-main{flex:1;min-height:0;overflow-y:auto;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;padding-bottom:calc(30px + env(safe-area-inset-bottom));padding-left:max(22px,env(safe-area-inset-left));padding-right:max(22px,env(safe-area-inset-right))}
+#hm-mess-study .m-sheet{padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+@media(min-width:700px){#hm-mess-study .m-main{padding-left:max(28px,calc((100% - 600px)/2));padding-right:max(28px,calc((100% - 600px)/2))}#hm-mess-study .m-sheet{max-width:600px;margin-inline:auto}}
+</style>
+
+</body></html>

@@ -1,0 +1,74 @@
+# Implementation status — 27 November 2026
+
+## Working local application
+
+The prior React/Node application and approved dashboard designs are consolidated into this project.
+The original Downloads source and earlier phone previews are preserved outside this folder.
+
+- React screens for sign-up/sign-in, student, shared hostel security, mess, admin and paired gate.
+- Dark, monochrome UI; original 14px base and 34px student headline; floating four-item navigation,
+  partial-drag tab selection, scroll compaction, right-swipe back within details and reduced-motion support.
+- Mobile viewport uses the drawable visual viewport, bounded by `innerHeight`/`innerWidth`; no forced
+  large viewport height and no translucent iOS status-bar workaround. Manifest and public-shell service worker.
+- Server allowlist, OTP expiry/attempt limits, password hashes, session cookies, role and hostel scope.
+- Signup email/OTP checkpoint in session storage; verified account state resumes on the server. Passwords/OTP values are not checkpointed.
+- Guard Start duty; previous phone loses write/approval access. Identity-checked guard-issued five-minute
+  setup code, gate code redemption, emailed demo PIN, activation at the gate, replacement/revocation.
+- PIN identification, single-action signed identification, explicit repeat confirmation, immutable gate events,
+  occurrence and receipt times, idempotent client IDs and same-identification replay rejection.
+- Daily college departure 8:15 AM, morning reminder 7:45 AM, staying-back reporting cutoff 8:30 AM,
+  morning guard follow-up at 8:30 AM, evening reminder 7:45 PM and evening verification cutoff 8:30 PM, all IST.
+- Late staying-back reports notify security but do not retrospectively satisfy departure verification.
+- A return can close the current follow-up without inventing the missing morning departure. Historical morning
+  status remains unverified. Follow-up notes / phone contact do not create a verification event.
+- Paper-approved leave recording by active duty security; separate from the morning declaration.
+- Weekday default college calendar, admin date overrides and a development-only demo clock.
+- Durable notification records, account-specific read state and 10-minute snooze capped at the deadline.
+  These are IN-APP notifications. Delivery while the app is closed via OS push is not implemented.
+- Mess Start breakfast/lunch/dinner, duplicate warning, retry deduplication, today/yesterday history,
+  hostel-specific student notification recipients. A send is confirmed only after server acknowledgement.
+- Generic parcel-received student notice; no parcel photo or marketplace identification.
+- IndexedDB gate outbox written before transmission, automatic retry every 15 seconds, reconnect/resume retry,
+  preserved IDs and captured times. A lost acknowledgement cannot create a duplicate action.
+- Local database ownership lock; live streams close during shutdown so old clients reconnect.
+
+## Offline limits
+
+A new PIN identification or enrolment needs the server. A student already identified online has a 60-second
+window to choose an action. That action can be queued and uploaded later (up to 72 hours), subject to
+PIN/student/hostel validity at upload. Signed capture bounds keep delayed upload distinct from clock drift.
+Permanent failures remain on the gate in Needs review; staff must resolve them. No failed upload is silently removed.
+Browser storage loss, device damage or clearing site data can lose an unsynced outbox. A power failure prevents
+new scans while power is absent; UPS and a supervised backup procedure are still hardware/deployment work.
+Cold-launch offline caching requires HTTPS or localhost; plain LAN HTTP does not provide service-worker support.
+Mess retry currently survives ordinary network failure within the open screen, not app closure; a durable mess
+send queue and announcement correction workflow are still pending.
+
+## Verified
+
+- 20 automated tests pass: the original auth/gate tests plus deadlines, snooze, scope, leave/declarations,
+  holiday rules, notices, parcel and mess deduplication, new enrolment, delayed upload, replay protection,
+  stopped-database backup restoration, single-process locking and abrupt-process-exit persistence.
+- API and React TypeScript checks pass; Vite production bundle builds.
+- Browser: OTP signup, password checkpoint after reload, student and security screens, guard-issued setup,
+  PIN activation, gate recording during a stopped-server outage, queue survival after reload, automatic
+  reconnect upload and both dashboards updating. Mess announcement reached the student inbox.
+- Browser: forgiving partial tab drag; 300px and 390px effective viewports without horizontal overflow;
+  original font sizing and dock position; admin access, corrected demo clock, persisted snooze and profile.
+- The existing phone-preview version was previously confirmed by the user on a physical iPhone. This new
+  React app still needs the user's physical iPhone/Android review; browser emulation does not establish that.
+
+## Remaining
+
+1. Outpass creation/approval/card verification/departure/return and 7:30 PM / 9 PM rules; food-collection logging.
+2. Complaints, service contacts and their guard actions.
+3. College source import/connection, hostel/year transfers, graduation and biometric provisioning/deletion.
+4. Real email, Google sign-in, OS push notifications, durable mess queue and announcement corrections.
+5. Real fingerprint/card hardware; PIN remains a shareable demo substitute.
+6. Hosted PostgreSQL verification, AWS hosting, HTTPS, external backups, load tests and full security review.
+7. Private GitHub remote and off-device source backup. A local Git checkpoint is not a remote backup.
+
+The old student-generated enrolment-code endpoints remain for compatibility with the inherited test slice;
+they are not exposed by the current UI. Remove them after the new workflow replaces all old callers.
+The API rate limiter and live event bus are single-process. This is a local demonstration, not a tested
+1,000–2,000-user production deployment. No AWS resources were created.

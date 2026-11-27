@@ -1,0 +1,24 @@
+import { useEffect,useState } from 'react';
+import { api } from '../api';
+const CHECKPOINT='hostelmate-auth-checkpoint';
+function checkpoint(){try{const c=JSON.parse(sessionStorage.getItem(CHECKPOINT)??'{}');return {email:typeof c.email==='string'?c.email:'',step:c.step==='otp'&&Date.now()-c.at<600_000?'otp':'email',mode:c.mode==='signup'?'signup':'signin'};}catch{return {email:'',step:'email',mode:'signin'}}}
+export function Auth({onDone,resumeEmail}:{onDone:()=>void;resumeEmail?:string}){
+ const [saved]=useState(checkpoint),[mode,setMode]=useState(resumeEmail?'signup':saved.mode),[step,setStep]=useState(resumeEmail?'password':saved.step),[email,setEmail]=useState(resumeEmail??saved.email),[code,setCode]=useState(''),[pw,setPw]=useState(''),[busy,setBusy]=useState(false),[msg,setMsg]=useState(''),[mail,setMail]=useState<any[]|null>(null),[dev,setDev]=useState(false);
+ useEffect(()=>{api('GET','/api/health').then(r=>setDev(r.env!=='production')).catch(()=>{})},[]);
+ useEffect(()=>{if(step!=='password')sessionStorage.setItem(CHECKPOINT,JSON.stringify({email,step,mode,at:Date.now()}));},[email,step,mode]);
+ const run=async(fn:()=>Promise<void>)=>{setBusy(true);setMsg('');try{await fn()}catch(e:any){setMsg(e.message)}finally{setBusy(false)}};
+ const send=()=>run(async()=>{await api('POST','/api/auth/otp/request',{email});setStep('otp');setMsg('If this address is approved, a code is available in your inbox. In this local demo, use the development mailbox below.');setMail(null)});
+ return <div className="auth-app"><span className="brand">hostelmate<span>.</span></span><h1>{step==='password'?'Create your app password':mode==='signin'?'Welcome back.':'Your hostel, connected.'}</h1><p className="mute small">{step==='password'?'Your email is verified. Finish your account setup.':'Use the email approved in your college roster.'}</p>
+ {!resumeEmail&&<div className="auth-tabs">{['signin','signup'].map(m=><button key={m} className={mode===m?'primary':''} onClick={()=>{setMode(m);setStep('email');setMsg('');setPw('');setCode('')}}>{m==='signin'?'Sign in':'Sign up'}</button>)}</div>}
+ <form onSubmit={e=>{e.preventDefault();if(mode==='signin')void run(async()=>{await api('POST','/api/auth/login',{email,password:pw});sessionStorage.removeItem(CHECKPOINT);setPw('');onDone()});else if(step==='email')void send();else if(step==='otp')void run(async()=>{await api('POST','/api/auth/otp/verify',{email,code});setCode('');setStep('password')});else void run(async()=>{await api('POST','/api/auth/password',{password:pw});setPw('');sessionStorage.removeItem(CHECKPOINT);onDone()});}}>
+ {(step!=='password'||mode==='signin')&&<label htmlFor="auth-email">College email<input id="auth-email" type="email" autoComplete="username" value={email} disabled={mode==='signup'&&step==='otp'} onChange={e=>setEmail(e.target.value)} required/></label>}
+ {(mode==='signin'||step==='password')&&<label htmlFor="auth-password">{mode==='signin'?'App password':'New app password'}<input id="auth-password" type="password" value={pw} autoComplete={mode==='signin'?'current-password':'new-password'} minLength={mode==='signin'?1:10} maxLength={200} onChange={e=>setPw(e.target.value)} required/></label>}
+ {mode==='signup'&&step==='otp'&&<label htmlFor="auth-code">Six-digit code<input id="auth-code" value={code} inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} onChange={e=>setCode(e.target.value.replace(/\D/g,''))} required/></label>}
+ <button className="primary block" disabled={busy}>{busy?'Please wait…':mode==='signin'?'Sign in':step==='email'?'Send verification code':step==='otp'?'Verify email':'Create account'}</button>
+ </form>{mode==='signup'&&step==='otp'&&<div className="row"><button className="text-button" disabled={busy} onClick={send}>Resend code</button><button className="text-button" onClick={()=>{setStep('email');setCode('');setMail(null)}}>Change email</button></div>}
+ {mode==='signin'&&<button className="text-button" onClick={()=>{setMode('signup');setStep('email');setPw('')}}>First time or forgot password? Verify this email</button>}
+ {step==='password'&&<p className="small mute" style={{marginTop:12}}>At least 10 characters. Create a separate app password; keep your college and Google passwords private.</p>}
+ {msg&&<p className="status-banner" role="status">{msg}</p>}
+ {dev&&<details className="banner"><summary>Local demo · development mailbox</summary><p className="small mute">Nothing is sent to real Gmail inboxes. Fictional demo emails and codes stay on this computer.</p><button className="block" disabled={!email} onClick={()=>api<any[]>('GET',`/api/dev/mailbox?email=${encodeURIComponent(email)}`).then(setMail).catch(e=>setMsg(e.message))}>Show demo messages</button>{mail?.map((m,i)=><p className="mail-body" key={i}><b>{m.subject}</b><br/>{m.body}</p>)}{mail?.length===0&&<p className="small">No messages for this email.</p>}</details>}
+ </div>
+}
