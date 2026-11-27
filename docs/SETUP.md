@@ -9,6 +9,10 @@
 Use your own GitHub login and accept the owner's collaborator invitation before cloning the private repo.
 Do not share the owner's GitHub token or a cloud account password.
 
+OTP email is currently a private local demo mailbox. Production intentionally returns 503 for OTP requests
+until a real mail delivery adapter is implemented; do not expose the demo mailbox to work around this.
+OTP limits/retention and the remaining security steps are documented in [security progress](SECURITY-PROGRESS.md).
+
 ## Fresh clone
 
 ```sh

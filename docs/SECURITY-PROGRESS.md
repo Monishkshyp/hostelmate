@@ -30,13 +30,59 @@ References:
 - https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html
 - https://nodejs.org/docs/latest-v24.x/api/crypto.html#cryptoargon2algorithm-parameters-callback
 
+## 2. OTP verification — implemented on security/otp-hardening
+
+Six-digit codes use cryptographic randomness and purpose/email-bound HMACs. Code lifetime remains ten
+minutes. Issuance, resends and verification serialize on a per-email database row, across server processes.
+At most five guesses are counted atomically. Success consumes the challenge and creates the account/session
+in the same transaction; failures commit attempt counts. Resends invalidate older challenges and avoid
+reissuing any still-unexpired code value. Expiry checks use database wall-clock time after lock waits.
+
+Persistent, atomic fixed-window quotas apply to both approved and unknown email addresses:
+
+| Endpoint | Per normalized email / 10 minutes | Per source IP / 10 minutes |
+| --- | --- | --- |
+| Request/resend | 5 | 60 |
+| Verify | 30 | 200 |
+
+Keys are purpose-separated HMACs, without raw email/IP in the counter table. A resend, another application
+instance or a restart cannot reset quotas. Unknown addresses receive the same request response body and
+status, without account/challenge creation. These are fixed windows, not sliding windows; boundary bursts
+are possible. Response timing is not constant, particularly with an eventual external delivery adapter.
+The existing login/gate limiters remain separate and in memory. Shared-NAT capacity and proxy trust still
+need deployment-specific review; untrusted forwarding headers currently cannot select a new source IP.
+
+The plaintext development verification message is deleted on resend, successful use or attempt exhaustion.
+Expired messages are removed on startup, mailbox reads and every minute while the server runs. Expired
+OTP hashes and quota rows are purged after one day plus the sweep interval. Backups retain their original
+contents until backup retention removes them; deletion from the live database does not erase old backups.
+
+Production has no development mailbox route and refuses OTP issuance with the development mailer (503).
+There is still **no real email provider** in the server entry point. The explicit adapter interface is tested
+with a fictional in-memory transport; this does not establish real delivery. Before enabling recovery on a
+host, implement a durable mail queue/provider with bounded retries and sanitized logs. An external send
+cannot be undone by a database rollback, so the mock/DB-outbox rollback test is not a delivery guarantee.
+Do not enable the development mailbox on a public host. Use a stable, protected APP_SECRET: changing it
+invalidates HMAC credentials and counter keys, so ordinary restarts must preserve it.
+
+Validation on 28 November 2026:
+- Twelve focused OTP tests cover concurrency, replay, malformed/expired codes, resends, quotas, disk restart,
+  account/IP throttling, retention, transaction rollback and production mailer rejection.
+- Full suite: 44 tests passed locally; TypeScript/build, repository hygiene and HTTP/SSE/restart smoke passed.
+- CI also runs this OTP suite against isolated PostgreSQL 17 schemas and a pooled multi-connection adapter,
+  including an extra lock-wait expiry regression. Its result is recorded with the PR.
+
+References:
+- https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html
+- https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html
+- https://www.postgresql.org/docs/17/functions-datetime.html#FUNCTIONS-DATETIME-CURRENT
+
 ## Remaining, one step at a time
 
-2. OTP/recovery: atomic attempts/consumption, persistent throttling and real transport/retention.
 3. Sessions and guard handover: role-specific expiry, real inactivity, revocation and controlled takeover.
 4. Authorization and gate credentials: complete endpoint scope audit, administration MFA, gate-key rotation.
 5. Production, proxy/database and browser controls: trusted forwarding, CSRF/CSP, TLS and least privilege.
 6. Recovery, monitoring and the complete explicit abuse-test suite; independent review before official data.
 
-Outpass UI work and public deployment remain paused. This change does not claim to complete the checklist,
-fix OTP concurrency, make rate limits persistent, or establish production readiness.
+Real email integration remains a deployment blocker. Outpass UI work and public deployment remain paused.
+These changes do not complete the checklist or establish production readiness.

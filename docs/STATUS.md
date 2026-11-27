@@ -50,7 +50,7 @@ send queue and announcement correction workflow are still pending.
 
 ## Verified
 
-- 32 automated tests pass: the original auth/gate tests plus deadlines, snooze, scope, leave/declarations,
+- 44 automated tests pass: the original auth/gate tests plus password/OTP hardening, deadlines, snooze, scope, leave/declarations,
   holiday rules, notices, parcel and mess deduplication, new enrolment, delayed upload, replay protection,
   stopped-database backup restoration, single-process locking and abrupt-process-exit persistence.
 - API and React TypeScript checks pass; Vite production bundle builds.
@@ -85,7 +85,7 @@ send queue and announcement correction workflow are still pending.
 
 The old student-generated enrolment-code endpoints remain for compatibility with the inherited test slice;
 they are not exposed by the current UI. Remove them after the new workflow replaces all old callers.
-The API rate limiter and live event bus are single-process. This is a local demonstration, not a tested
+The login/gate rate limiters and live event bus are single-process; OTP quotas are database-backed. This is a local demonstration, not a tested
 1,000–2,000-user production deployment. No AWS resources were created.
 
 ## Touch capture regression — corrected 27 November
@@ -102,3 +102,12 @@ Pointer-event reference: https://www.w3.org/TR/pointerevents3/#implicit-pointer-
 Seven new password tests pass, including migration and reset/login races. The accepted-main suite has 32
 passing tests; build and real HTTP/restart smoke pass. See [security progress](SECURITY-PROGRESS.md).
 This branch starts from accepted main and excludes the paused, unmerged outpass work.
+
+## OTP hardening — 28 November 2026
+
+Twelve OTP tests pass locally: single use under concurrent requests, five-attempt enforcement, resend
+invalidation, persistent account/IP quotas across restart, wall-clock expiry, retention and rollback.
+The complete suite has 44 passing tests; build, repository hygiene and real HTTP/restart smoke pass.
+CI includes a separate pooled PostgreSQL run and lock-wait regression; see the PR for its result.
+Production refuses the development mailer; a real delivery adapter/queue is still required before hosting.
+This step is stacked on the unmerged password PR. Sessions/guard handover are next and are not changed here.

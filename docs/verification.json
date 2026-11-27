@@ -2,9 +2,9 @@
   "date": "2026-11-28",
   "automated": {
     "command": "node scripts/project.mjs test",
-    "passed": 32,
+    "passed": 44,
     "failed": 0,
-    "scope": "API integration, frontend gesture regressions, local persistence, closed-database backup restoration, single-owner locking and abrupt-process exit",
+    "scope": "API integration, frontend gesture regressions, local persistence, closed-database backup restoration, single-owner locking and abrupt-process exit; password and OTP concurrency, throttling, expiry, retention and rollback",
     "hosted_postgresql": "Not tested"
   },
   "build": "API TypeScript, web TypeScript and Vite production bundle passed",
@@ -54,5 +54,11 @@
     "tests": 7,
     "interoperability": "Independent argon2-cffi verification in both directions",
     "hosted_performance": "Not measured"
+  },
+  "otp_hardening": {
+    "status": "Passed locally",
+    "tests": 12,
+    "postgresql_ci": "Pooled PostgreSQL 17 suite and extra lock-wait expiry regression configured; result recorded in PR",
+    "real_email_delivery": "Not implemented; production refuses the development mailer"
   }
 }

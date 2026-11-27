@@ -57,8 +57,9 @@ test('unapproved email gets no code, no account, no dashboard', async () => {
 test('wrong OTP is limited, passwords are stored hashed, roles come from the server', async () => {
   const c = new Client();
   await c.post('/api/auth/otp/request', { email: KARTIK });
-  for (let i = 0; i < 5; i++) assert.equal((await c.post('/api/auth/otp/verify', { email: KARTIK, code: '000000' })).status, 400);
   const real = await mailCode(KARTIK, /code is (\d{6})/);
+  const wrong=real==='000000'?'000001':'000000';
+  for (let i = 0; i < 5; i++) assert.equal((await c.post('/api/auth/otp/verify', { email: KARTIK, code: wrong })).status, 400);
   assert.equal((await c.post('/api/auth/otp/verify', { email: KARTIK, code: real })).status, 400);  // attempts exhausted
 });
 

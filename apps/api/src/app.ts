@@ -2,9 +2,11 @@ import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest }
 import cookie from '@fastify/cookie';
 import fastifyStatic from '@fastify/static';
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import path from 'node:path';
 import type { Config } from './config.ts';
 import type { Db, Q } from './db.ts';
+import { consumeOtpQuota, lockOtpSubject, clearDemoOtp, cleanupOtpState } from './otpSecurity.ts';
 import { devOutbox, type EmailProvider } from './email.ts';
 import { bus, publish, type LiveEvent } from './bus.ts';
 import { clock, dayAt, at, validDay, dailyRoster, processDaily, createNotice } from './daily.ts';
@@ -19,11 +21,23 @@ declare module 'fastify' { interface FastifyRequest { auth?: Auth } }
 
 const IST = 'Asia/Kolkata';
 const err = (reply: FastifyReply, status: number, code: string, message: string) => reply.code(status).send({ error: code, message });
+const cryptoSafeEqual=(a:string,b:string)=>/^[a-f0-9]{64}$/.test(a) && crypto.timingSafeEqual(Buffer.from(a,'hex'),Buffer.from(b,'hex'));
 const normEmail = (s: unknown) => String(s ?? '').trim().toLowerCase();
 
 export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOutbox): Promise<FastifyInstance> {
+  const emailAvailable=cfg.env!=='production'||email!==devOutbox;
+  const transport:EmailProvider=emailAvailable?email:{async send(){throw new Error('A production email provider is required.');}};
   const app = Fastify({ forceCloseConnections: 'idle', logger: cfg.env === 'test' ? false : { level: 'info', redact: ['req.headers.cookie', 'req.headers["x-kiosk-key"]'] } });
   await app.register(cookie);
+  await cleanupOtpState(db,cfg.otpTtlMs);
+  if(cfg.env!=='test'){
+    let cleaning:Promise<void>|null=null;
+    const retention=setInterval(()=>{
+      if(!cleaning)cleaning=cleanupOtpState(db,cfg.otpTtlMs).catch(e=>app.log.error(e,'OTP cleanup failed')).finally(()=>{cleaning=null;});
+    },60_000);
+    retention.unref();
+    app.addHook('onClose',async()=>{clearInterval(retention);if(cleaning)await cleaning;});
+  }
   // Tolerate empty bodies on JSON POSTs (treated as {}); malformed JSON still returns 400.
   app.addContentTypeParser('application/json', { parseAs: 'string' }, (_req, body, done) => {
     try { done(null, body ? JSON.parse(body as string) : {}); } catch { const e: any = new Error('Invalid JSON'); e.statusCode = 400; done(e, undefined); }
@@ -31,7 +45,6 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
 
   const H = (purpose: string, v: string) => hmac(cfg.secret, purpose, v);
   // Per-account limits are strict; per-IP limits are loose because a whole hostel/college shares one public IP.
-  const otpReqLimit = new Limiter(5, 10 * 60_000), otpReqIp = new Limiter(60, 10 * 60_000);
   const loginLimit = new Limiter(8, 10 * 60_000), loginIp = new Limiter(100, 10 * 60_000);
   const redeemLimit = new Limiter(6, 5 * 60_000);
   const pinLimit = new Limiter(6, 60_000);
@@ -129,52 +142,72 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
     // DEVELOPMENT ONLY: stands in for the student's inbox until a real email provider is configured.
     app.get('/api/dev/mailbox', async (req) => {
       const e = normEmail((req.query as any).email);
+      await db.query("DELETE FROM dev_outbox WHERE subject='Your verification code' AND created_at<=now()-($1||' milliseconds')::interval",[String(cfg.otpTtlMs)]);
       return (await db.query('SELECT to_email, subject, body, created_at FROM dev_outbox WHERE to_email=$1 ORDER BY id DESC LIMIT 10', [e])).rows;
     });
   }
 
   // ---------- registration / sign-in ----------
   app.post('/api/auth/otp/request', async (req, reply) => {
-    const e = normEmail((req.body as any)?.email);
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) return err(reply, 400, 'bad_email', 'Enter a valid email address.');
-    if (otpReqLimit.blocked(e) || otpReqIp.blocked(req.ip)) return err(reply, 429, 'rate_limited', 'Too many requests. Try again later.');
-    otpReqLimit.fail(e); otpReqIp.fail(req.ip);
-    const ok = (await db.query('SELECT 1 FROM approved_accounts WHERE email=$1', [e])).rows.length > 0;
-    if (ok) {
-      const code = numericCode(6);
-      await db.tx(async (q) => {
-        await q.query('UPDATE email_otps SET consumed_at=now() WHERE email=$1 AND consumed_at IS NULL', [e]);
-        await q.query(`INSERT INTO email_otps(email, code_hash, expires_at) VALUES ($1,$2, now() + ($3 || ' milliseconds')::interval)`, [e, H('otp:' + e, code), String(cfg.otpTtlMs)]);
-        await email.send(q, e, 'Your verification code', `Your hostel app verification code is ${code}. It expires in ${cfg.otpTtlMs / 60000} minutes.`);
-      });
-    }
-    // Identical response whether or not the address is approved (no enumeration).
-    return { ok: true, message: 'If this address is approved, a verification code has been sent.' };
+    const raw=(req.body as any)?.email;
+    const e=typeof raw==='string'?normEmail(raw):'';
+    if(e.length>254 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e))return err(reply,400,'bad_email','Enter a valid email address.');
+    if(!emailAvailable)return err(reply,503,'email_unavailable','Email verification is not available yet.');
+    const allowed=await db.tx(async q=>{
+      // Always take quota locks in IP then subject order; no raw address/IP is stored in quota keys.
+      const ip=await consumeOtpQuota(q,H('otp-request-ip',req.ip),60,600_000);
+      if(!ip)return false;
+      if(!await consumeOtpQuota(q,H('otp-request-email',e),5,600_000))return false;
+      const approved=(await q.query('SELECT 1 FROM approved_accounts WHERE email=$1',[e])).rows.length>0;
+      if(!approved)return true;
+      await lockOtpSubject(q,H('otp-subject',e));
+      await q.query('UPDATE email_otps SET consumed_at=now() WHERE email=$1 AND consumed_at IS NULL',[e]);
+      await clearDemoOtp(q,e);
+      // Do not reissue a still-unexpired value: a resend must reject the earlier code even on a random collision.
+      const previous=(await q.query('SELECT code_hash FROM email_otps WHERE email=$1 AND expires_at>clock_timestamp()',[e])).rows;
+      let code:string;do{code=numericCode(6);}while(previous.some(r=>r.code_hash===H('otp:'+e,code)));
+      await q.query(`INSERT INTO email_otps(email,code_hash,expires_at) VALUES($1,$2,clock_timestamp()+($3||' milliseconds')::interval)`,[e,H('otp:'+e,code),String(cfg.otpTtlMs)]);
+      await transport.send(q,e,'Your verification code',`Your hostel app verification code is ${code}. It expires in ${cfg.otpTtlMs/60000} minutes.`);
+      return true;
+    });
+    if(!allowed)return err(reply,429,'rate_limited','Too many requests. Try again later.');
+    return {ok:true,message:'If this address is approved, a verification code has been sent.'};
   });
 
   app.post('/api/auth/otp/verify', async (req, reply) => {
-    const e = normEmail((req.body as any)?.email); const code = String((req.body as any)?.code ?? '').trim();
-    const bad = () => err(reply, 400, 'invalid_code', 'That code is not valid or has expired. Request a new one.');
-    const row = (await db.query(`SELECT id, code_hash, attempts FROM email_otps WHERE email=$1 AND consumed_at IS NULL AND expires_at > now() ORDER BY created_at DESC LIMIT 1`, [e])).rows[0];
-    if (!row || row.attempts >= 5) return bad();
-    if (row.code_hash !== H('otp:' + e, code)) {
-      await db.query('UPDATE email_otps SET attempts = attempts + 1 WHERE id=$1', [row.id]);
-      return bad();
-    }
-    const accountId = await db.tx(async (q) => {
-      const used = await q.query('UPDATE email_otps SET consumed_at=now() WHERE id=$1 AND consumed_at IS NULL RETURNING id', [row.id]);
-      if (!used.rows.length) return null;
-      // Idempotent account creation from the server-side allow-list (retry-safe; never duplicates).
-      await q.query(`INSERT INTO accounts(email, role, student_id, hostel_id, email_verified_at)
-                     SELECT email, role, student_id, hostel_id, now() FROM approved_accounts WHERE email=$1 ON CONFLICT (email) DO NOTHING`, [e]);
-      const a = (await q.query('SELECT id, status FROM accounts WHERE email=$1', [e])).rows[0];
-      if (!a || a.status !== 'active') return null;
-      await audit(q, { accountId: a.id }, 'auth.email_verified');
-      return a.id as string;
+    const raw=(req.body as any)?.email,e=typeof raw==='string'?normEmail(raw):'';
+    const value=(req.body as any)?.code,code=typeof value==='string'?value.trim():'';
+    const bad=()=>err(reply,400,'invalid_code','That code is not valid or has expired. Request a new one.');
+    if(e.length>254 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e))return bad();
+    if(!emailAvailable)return err(reply,503,'email_unavailable','Email verification is not available yet.');
+    const outcome=await db.tx(async q=>{
+      if(!await consumeOtpQuota(q,H('otp-verify-ip',req.ip),200,600_000))return 'limited';
+      if(!await consumeOtpQuota(q,H('otp-verify-email',e),30,600_000))return 'limited';
+      // Unknown emails consume the same quotas but never create unbounded subject-lock rows.
+      if(!(await q.query('SELECT 1 FROM approved_accounts WHERE email=$1',[e])).rows.length)return 'invalid';
+      await lockOtpSubject(q,H('otp-subject',e));
+      const row=(await q.query(`SELECT id,code_hash,attempts FROM email_otps WHERE email=$1 AND consumed_at IS NULL AND expires_at>clock_timestamp() ORDER BY created_at DESC,id DESC LIMIT 1 FOR UPDATE`,[e])).rows[0];
+      if(!row || row.attempts>=5)return 'invalid';
+      const used=(await q.query('UPDATE email_otps SET attempts=attempts+1 WHERE id=$1 AND consumed_at IS NULL AND attempts<5 AND expires_at>clock_timestamp() RETURNING attempts',[row.id])).rows[0];
+      if(!used)return 'invalid';
+      const expected=H('otp:'+e,code);
+      if(!/^\d{6}$/.test(code)||!cryptoSafeEqual(row.code_hash,expected)){
+        if(used.attempts>=5){await q.query('UPDATE email_otps SET consumed_at=now() WHERE id=$1',[row.id]);await clearDemoOtp(q,e);}
+        return 'invalid';
+      }
+      await q.query('UPDATE email_otps SET consumed_at=now() WHERE id=$1',[row.id]);
+      await clearDemoOtp(q,e);
+      await q.query(`INSERT INTO accounts(email,role,student_id,hostel_id,email_verified_at)
+        SELECT email,role,student_id,hostel_id,now() FROM approved_accounts WHERE email=$1 ON CONFLICT(email) DO NOTHING`,[e]);
+      const account=(await q.query('SELECT id,status FROM accounts WHERE email=$1 FOR UPDATE',[e])).rows[0];
+      if(!account || account.status!=='active')return 'invalid';
+      await audit(q,{accountId:account.id},'auth.email_verified');
+      await startSession(reply,account.id,req.headers['user-agent'],true,q);
+      return 'verified';
     });
-    if (!accountId) return bad();
-    await startSession(reply, accountId, req.headers['user-agent'], true);
-    return { ok: true };
+    if(outcome==='limited')return err(reply,429,'rate_limited','Too many requests. Try again later.');
+    if(outcome!=='verified')return bad();
+    return {ok:true};
   });
 
   app.post('/api/auth/password', { preHandler: need() }, async (req, reply) => {
@@ -364,7 +397,7 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
         if (!clash.rows.length) break;
       }
       await q.query(`INSERT INTO gate_pins(student_id, pin_hmac, status, enrolment_session_id) VALUES ($1,$2,'pending',$3)`, [es.student_id, H('pin', pin), id]);
-      await email.send(q, es.email, 'Your hostel gate PIN',
+      await transport.send(q, es.email, 'Your hostel gate PIN',
         `Hi ${es.name}, your gate PIN is ${pin}. Enter it once at the ${kioskId} gate to finish setup. Do not share it. This setup expires in ${cfg.enrolmentSessionTtlMs / 60000} minutes.`);
       await audit(q, { accountId: a.accountId, sessionId: a.sessionId, hostelId: a.hostelId, studentId: es.student_id }, 'enrolment.authorised', { kioskId });
       return true;
@@ -561,7 +594,7 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
       const es=(await q.query(`INSERT INTO enrolment_sessions(student_id,hostel_id,kiosk_id,status,authorised_at,expires_at) VALUES($1,$2,$3,'authorised',now(),now()+interval '30 minutes') RETURNING id`,[row.student_id,k.hostel_id,k.id])).rows[0];
       for(let n=0;n<30;n++){issuedPin=gatePin();if(!(await q.query(`SELECT 1 FROM gate_pins WHERE pin_hmac=$1 AND status<>'revoked'`,[H('pin',issuedPin)])).rows.length)break;}
       const pin=(await q.query(`INSERT INTO gate_pins(student_id,pin_hmac,status,enrolment_session_id) VALUES($1,$2,'pending',$3) RETURNING id`,[row.student_id,H('pin',issuedPin),es.id])).rows[0];
-      await email.send(q,row.email,'Your hostel gate PIN',`Hi ${row.name}, your gate PIN is ${issuedPin}. Activate it now at the gate. Do not share it.`);
+      await transport.send(q,row.email,'Your hostel gate PIN',`Hi ${row.name}, your gate PIN is ${issuedPin}. Activate it now at the gate. Do not share it.`);
       await audit(q,{studentId:row.student_id,hostelId:k.hostel_id},'enrolment.code_entered_at_gate',{kioskId:k.id});
       return pin.id;
     });
