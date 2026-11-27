@@ -1,5 +1,7 @@
 # Hostel Mate
 
+[Private repository](https://github.com/Monishkshyp/hostelmate) · [Open work](https://github.com/Monishkshyp/hostelmate/issues) · [CI checks](https://github.com/Monishkshyp/hostelmate/actions)
+
 A college-hostel web app for students, security, mess staff and administration. It replaces daily gate
 register entries with a verified digital record and keeps hostel updates in one place.
 

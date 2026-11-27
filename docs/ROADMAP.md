@@ -2,7 +2,17 @@
 
 The target is a convincing working demo before **16 December 2026**. Keep the accepted mobile layout and
 finger-swipe behaviour as the baseline. [STATUS](STATUS.md) records working functionality; this file defines
-future scope. Use repository Issues for ownership and PR links, with one person leading each issue.
+future scope. Use [repository Issues](https://github.com/Monishkshyp/hostelmate/issues) for ownership and PR links,
+with one person leading each issue. The initial backlog is unassigned:
+
+| Issue | Work |
+| --- | --- |
+| [#1](https://github.com/Monishkshyp/hostelmate/issues/1) | Outpass departure and return |
+| [#2](https://github.com/Monishkshyp/hostelmate/issues/2) | Complaints and guard service contacts |
+| [#3](https://github.com/Monishkshyp/hostelmate/issues/3) | Real notifications and durable mess sending |
+| [#4](https://github.com/Monishkshyp/hostelmate/issues/4) | Roster updates, transfers and graduation |
+| [#5](https://github.com/Monishkshyp/hostelmate/issues/5) | Hosted deployment, recovery and validation |
+| [#6](https://github.com/Monishkshyp/hostelmate/issues/6) | Gate hardware and offline identification |
 
 ## Next: outpass workflow
 

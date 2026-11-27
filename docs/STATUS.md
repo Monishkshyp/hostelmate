@@ -66,7 +66,12 @@ send queue and announcement correction workflow are still pending.
 
 - Contributor setup verified from a source-only checkout with standard Node 24: clean locked install, repository
   check, all tests, production build, HTTP/restart smoke, seed and demo account creation.
-- Repository now includes setup/architecture/contribution guides, issue and PR templates, and a pinned CI workflow.
+- Repository includes setup/architecture/contribution guides, issue and PR templates, and a pinned CI workflow.
+- Private source remote: https://github.com/Monishkshyp/hostelmate. First GitHub-hosted Ubuntu CI run passed
+  locked installation, repository hygiene, 25 tests, TypeScript/build and HTTP/restart smoke.
+  Evidence: https://github.com/Monishkshyp/hostelmate/actions/runs/46040893586
+- Six unassigned issues capture the remaining feature/deployment/hardware work. No collaborator invitation
+  has been sent; the owner will choose whom to invite. Branch protection is not configured.
 
 ## Remaining
 
@@ -76,7 +81,7 @@ send queue and announcement correction workflow are still pending.
 4. Real email, Google sign-in, OS push notifications, durable mess queue and announcement corrections.
 5. Real fingerprint/card hardware; PIN remains a shareable demo substitute.
 6. Hosted PostgreSQL verification, AWS hosting, HTTPS, external backups, load tests and full security review.
-7. Private GitHub remote and off-device source backup. A local Git checkpoint is not a remote backup.
+7. Encrypted off-device runtime-database backups. The private GitHub remote backs up source only.
 
 The old student-generated enrolment-code endpoints remain for compatibility with the inherited test slice;
 they are not exposed by the current UI. Remove them after the new workflow replaces all old callers.

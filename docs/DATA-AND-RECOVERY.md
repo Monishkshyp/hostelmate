@@ -7,7 +7,8 @@ these records; the account is not recreated because the hostel or year changes. 
 
 ## Current locations
 
-- Source, docs, SQL and fictional seed: this project; tracked by local Git.
+- Source, docs, SQL and fictional seed: this project; tracked by Git and pushed to the private
+  https://github.com/Monishkshyp/hostelmate repository.
 - Persistent local database: `.local/pgdata` (embedded PGlite), owned by one process at a time.
 - Server HMAC secret: `.local/dev-secret`; kiosk pairing keys: `.local/kiosk-keys.json`.
   Back up the secret with the database or the HMAC-backed credentials cannot be verified after restore.
@@ -18,8 +19,9 @@ these records; the account is not recreated because the hostel or year changes. 
 - Original approved interactive previews: `design/previews`; their mock state is not application database data.
 - Private local data archives: `../outputs/private-backups`. Source archives: `../outputs`.
 
-These copies are on the same Mac, so they do not protect against losing the Mac. Private GitHub source backup
-and an encrypted off-device database backup remain necessary before real use. Nothing has been uploaded.
+Local archives are on the same Mac, so they do not protect against losing it. The private GitHub remote
+provides an off-device source copy. Runtime databases, secrets, pairing keys and private backups have not
+been uploaded; an encrypted off-device database backup and restore drill remain necessary before real use.
 
 ## Local database backup
 

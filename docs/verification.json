@@ -25,7 +25,7 @@
   ],
   "physical_device": "Project owner confirmed corrected React swipes on iPhone; broader Android/device review pending",
   "security": "Scoped controls tested; not a complete independent security audit",
-  "deployment": "Local only; no AWS resources or GitHub remote created",
+  "deployment": "App remains local; private GitHub source remote connected; no AWS resources created",
   "http_smoke": {
     "command": "node scripts/http-smoke.mjs",
     "status": "Passed",
@@ -42,5 +42,11 @@
     "scope": "Source-only checkout, locked npm ci, repository hygiene, 25 tests, production build, HTTP/SSE/restart smoke, demo seed and demo account creation",
     "status": "Passed"
   },
-  "github_ci": "Workflow configured; first hosted run pending"
+  "github_ci": {
+    "status": "Passed",
+    "commit": "af69fd6b031917c1872309b2a5b49112550fdcec",
+    "url": "https://github.com/Monishkshyp/hostelmate/actions/runs/46040893586",
+    "runner": "GitHub-hosted Ubuntu, Node 24",
+    "scope": "Locked install, repository hygiene, 25 tests, TypeScript and production bundle, HTTP/SSE/restart smoke"
+  }
 }
