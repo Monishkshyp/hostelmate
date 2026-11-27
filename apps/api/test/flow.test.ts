@@ -1,3 +1,4 @@
+import {authorizeFixtureAdmin} from './helpers/admin.ts';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import type { FastifyInstance } from 'fastify';
@@ -40,7 +41,7 @@ async function register(email: string) {
   const code = await mailCode(email, /code is (\d{6})/);
   assert.equal((await c.post('/api/auth/otp/verify', { email, code })).status, 200);
   assert.equal((await c.post('/api/auth/password', { password: PW })).status, 200);
-  return c;
+  await authorizeFixtureAdmin(db,'test-secret',c.cookie);return c;
 }
 const kiosk = (id: string) => ({ 'x-kiosk-key': kioskKeys[id] });
 const cid = () => 'evt_' + Math.random().toString(36).slice(2, 12);
@@ -204,7 +205,7 @@ test('expired enrolment codes fail; admin sees the overview; admin can revoke a 
   const ov = (await admin.get('/api/admin/overview')).body;
   assert.equal(ov.accounts.length, 17); assert.equal(ov.students.length, 12); assert.equal(ov.kiosks.length, 2);
   const m = ov.students.find((s: any) => s.name === 'Alex Morgan');
-  assert.equal((await admin.post(`/api/admin/students/${m.id}/revoke-pin`)).body.revoked >= 1, true);
+  assert.equal((await admin.post(`/api/admin/students/${m.id}/revoke-pin`,{reason:'Fixture revocation'})).body.revoked >= 1, true);
   const row = (await db.query('SELECT password_hash FROM accounts WHERE email=$1', [MONISH])).rows[0];
   assert.ok(row.password_hash.startsWith('$argon2id$') && !row.password_hash.includes(PW));
 });

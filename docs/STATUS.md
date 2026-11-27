@@ -50,7 +50,7 @@ send queue and announcement correction workflow are still pending.
 
 ## Verified
 
-- 64 automated tests pass: the original auth/gate tests plus password/OTP/session hardening, deadlines, snooze, scope, leave/declarations,
+- 81 automated tests pass: the original auth/gate tests plus password/OTP/session/authorization hardening, deadlines, snooze, scope, leave/declarations,
   holiday rules, notices, parcel and mess deduplication, new enrolment, delayed upload, replay protection,
   stopped-database backup restoration, single-process locking and abrupt-process-exit persistence.
 - API and React TypeScript checks pass; Vite production bundle builds.
@@ -126,3 +126,17 @@ hygiene and HTTP/restart smoke pass. Disposable browser checks verified admin se
 sign-in and guard token rotation/reload; no new physical iPhone compatibility result is claimed. CI also
 runs pooled PostgreSQL regressions. See SECURITY-PROGRESS.md for exact limits and remaining shared-password
 limitations. This PR is stacked on OTP PR #9; none of these security PRs has been merged or deployed here.
+
+## Authorization, MFA and gate credentials — 28 November 2026
+
+Administrator password login is restricted until authenticator verification. Initial setup requires fresh
+password/email proof, with encrypted factor storage and ten single-use recovery codes. Factor replacement
+requires existing-factor/recovery proof. Admin Hostels controls rotate/revoke gate keys; normal responses
+and audit records never contain a private key. Gate grants carry the credential epoch and fail after rotation.
+All current routes are inventoried and role-tested. Signed-in writes recheck authorization in their transaction;
+gate actions recheck current key, PIN and assignment after locks. Removed allowlist/checked-out records lose access.
+
+Seventeen new tests pass; full suite 81, build, hygiene and HTTP/restart smoke pass. Disposable browser checks
+verified the MFA challenge/unlock and new controls. The PostgreSQL CI suite includes these cases. See
+AUTHORIZATION.md and SECURITY-PROGRESS.md for the exact scope, upgrade/queued-record implications and
+remaining limits. This step is stacked on session PR #10; public hosting and outpass work remain paused.

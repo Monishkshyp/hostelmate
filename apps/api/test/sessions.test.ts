@@ -1,3 +1,4 @@
+import {authorizeFixtureAdmin} from './helpers/admin.ts';
 import {test,type TestContext} from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
@@ -35,7 +36,7 @@ async function fixture(t:TestContext){
  await db.query('INSERT INTO accounts(email,role,student_id,hostel_id,email_verified_at,password_hash) SELECT email,role,student_id,hostel_id,now(),$1 FROM approved_accounts',[await hashPassword(PW)]);
  const app=await buildApp(cfg,db),apps=[app];
  t.after(async()=>{for(const a of apps)await a.close();await db.close();if(admin){try{await admin.exec(`DROP SCHEMA ${schema} CASCADE`);}finally{await admin.close();}}});
- const login=async(email=STUDENT,target=app)=>{const c=new Client(target);assert.equal((await c.post('/api/auth/login',{email,password:PW})).statusCode,200);return c;};
+ const login=async(email=STUDENT,target=app)=>{const c=new Client(target);assert.equal((await c.post('/api/auth/login',{email,password:PW})).statusCode,200);await authorizeFixtureAdmin(db,SECRET,c.cookie);return c;};
  const second=async(hooked:Db=db)=>{const a=await buildApp(cfg,hooked);apps.push(a);return a;};
  const accountId=async(email:string)=>(await db.query('SELECT id FROM accounts WHERE email=$1',[email])).rows[0].id as string;
  const session=async(c:Client)=>(await db.query('SELECT * FROM sessions WHERE token_hash=$1',[hmac(SECRET,'session',c.cookie.slice(4))])).rows[0];
@@ -98,7 +99,7 @@ test('Start duty retries on the current phone preserve the token, deadline and a
 
 test('a stale standby sign-in cannot take duty and an expired duty session is not shown as active',async t=>{
  const {db,login,session}=await fixture(t);const a=await login(GUARD);await a.post('/api/security/start-duty');const b=await login(GUARD),row=await session(b);
- await db.query("UPDATE sessions SET created_at=clock_timestamp()-interval '16 minutes' WHERE id=$1",[row.id]);
+ await db.query("UPDATE sessions SET created_at=clock_timestamp()-interval '16 minutes',password_verified_at=clock_timestamp()-interval '16 minutes',mfa_verified_at=clock_timestamp()-interval '16 minutes' WHERE id=$1",[row.id]);
  assert.equal((await b.post('/api/security/start-duty')).json().error,'fresh_auth_required');assert.equal((await a.get('/api/me')).json().duty.onDutyHere,true);
  await db.query("UPDATE sessions SET last_seen_at=clock_timestamp()-interval '3 hours' WHERE id=$1",[(await session(a)).id]);
  assert.equal((await b.get('/api/me')).json().duty.someoneOnDuty,false);
@@ -139,7 +140,7 @@ test('administrator revocation is scoped, audited, and unavailable to other role
 
 test('administrative and self sign-out-everywhere require recent authentication',async t=>{
  const {db,login,session,accountId}=await fixture(t);const admin=await login(ADMIN),target=await login(STUDENT);
- await db.query("UPDATE sessions SET created_at=clock_timestamp()-interval '16 minutes' WHERE id=$1",[(await session(admin)).id]);
+ await db.query("UPDATE sessions SET created_at=clock_timestamp()-interval '16 minutes',password_verified_at=clock_timestamp()-interval '16 minutes',mfa_verified_at=clock_timestamp()-interval '16 minutes' WHERE id=$1",[(await session(admin)).id]);
  assert.equal((await admin.post(`/api/admin/accounts/${await accountId(STUDENT)}/revoke-sessions`,{reason:'Lost phone'})).json().error,'fresh_auth_required');
  assert.equal((await admin.post('/api/auth/logout-all')).json().error,'fresh_auth_required');assert.equal((await target.get('/api/me')).statusCode,200);
  const fresh=await login(ADMIN),another=await login(ADMIN);assert.equal((await fresh.post('/api/auth/logout-all')).statusCode,200);assert.equal((await another.get('/api/me')).statusCode,401);
