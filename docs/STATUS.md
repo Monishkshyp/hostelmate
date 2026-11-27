@@ -50,7 +50,7 @@ send queue and announcement correction workflow are still pending.
 
 ## Verified
 
-- 23 automated tests pass: the original auth/gate tests plus deadlines, snooze, scope, leave/declarations,
+- 25 automated tests pass: the original auth/gate tests plus deadlines, snooze, scope, leave/declarations,
   holiday rules, notices, parcel and mess deduplication, new enrolment, delayed upload, replay protection,
   stopped-database backup restoration, single-process locking and abrupt-process-exit persistence.
 - API and React TypeScript checks pass; Vite production bundle builds.
@@ -78,3 +78,12 @@ The old student-generated enrolment-code endpoints remain for compatibility with
 they are not exposed by the current UI. Remove them after the new workflow replaces all old callers.
 The API rate limiter and live event bus are single-process. This is a local demonstration, not a tested
 1,000–2,000-user production deployment. No AWS resources were created.
+
+## Touch capture regression — corrected 27 November
+
+The iPhone recording showed swipes stalling while tab taps worked. The parent handler incorrectly cancelled
+on a bubbling `lostpointercapture` from the touched child when capture transferred to the parent. The fix
+ignores descendant capture-loss events and cancels only when the gesture's actual owner loses capture.
+This applies to the page surface and dock. Regression tests replay that touch-specific capture transfer.
+Desktop browser drag checks still pass; this change has not been physically verified on the user's iPhone.
+Pointer-event reference: https://www.w3.org/TR/pointerevents3/#implicit-pointer-capture

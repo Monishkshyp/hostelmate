@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {pageTarget,dockTarget,boundedPosition} from '../../web/src/components/gesture.ts';
+import {pageTarget,dockTarget,boundedPosition,captureLossCancels} from '../../web/src/components/gesture.ts';
 
 test('paused page drags settle by distance and return when short',()=>{
  assert.equal(pageTarget(1,-70,390,0,4),1);
@@ -24,4 +24,21 @@ test('dock dragging selects the neighbour after 35 percent without requiring exa
  assert.equal(dockTarget(2,1.55,4),1);
  assert.equal(dockTarget(0,2.8,4),3);
  assert.equal(dockTarget(3,5,4),3);
+});
+
+test('implicit touch capture transferred from a card to the pager must not cancel the swipe',()=>{
+ const pager={},card={};let activeId:number|undefined=41;
+ // iOS touch: pointerdown on card -> implicit capture -> horizontal lock -> pager takes capture.
+ // The card emits lostpointercapture and bubbles to the pager. Previously this cleared activeId.
+ if(captureLossCancels(card,pager,41,activeId,true))activeId=undefined;
+ assert.equal(activeId,41,'child capture loss must leave the current touch active');
+ assert.equal(pageTarget(0,-150,390,0,4),1,'the same held touch can finish on the next page');
+});
+test('dock icon capture transfers do not cancel, but losing the actual owner does',()=>{
+ const dock={},icon={};
+ assert.equal(captureLossCancels(icon,dock,8,8,true),false);
+ assert.equal(captureLossCancels(dock,dock,8,8,true),false);
+ assert.equal(captureLossCancels(dock,dock,8,8,false),true);
+ assert.equal(captureLossCancels(dock,dock,9,8,false),false);
+ assert.equal(captureLossCancels(dock,dock,8,undefined,false),false);
 });

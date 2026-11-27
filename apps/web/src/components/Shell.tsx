@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type PointerEvent as ReactPointerEvent } from 'react';
-import { boundedPosition, dockTarget, pageTarget } from './gesture';
+import { boundedPosition, captureLossCancels, dockTarget, pageTarget } from './gesture';
 
 const paths:Record<string,ReactNode>={
  home:<><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M9 21v-8h6v8"/></>,
@@ -169,6 +169,10 @@ export function Shell({children,renderPage,tab,tabs,onTab,profile,onProfile,titl
    chooseTab(target);
   }
  };
+ const captureLost=(e:ReactPointerEvent<HTMLElement>)=>{
+  // Ignore a child's implicit touch capture being transferred to this owner.
+  if(captureLossCancels(e.target,e.currentTarget,e.pointerId,gesture.current?.id,e.currentTarget.hasPointerCapture(e.pointerId)))end(e,true);
+ };
  const scroll=(name:string,el:HTMLElement)=>{
   const y=el.scrollTop,previous=scrolls.current.get(name)??0;scrolls.current.set(name,y);
   if(name!==tab||detail||gesture.current?.axis==='x')return;
@@ -178,7 +182,7 @@ export function Shell({children,renderPage,tab,tabs,onTab,profile,onProfile,titl
  return <div className="app-shell">
   <header className="brand-header"><span className="brand">hostelmate<span>.</span></span><button className="avatar" onClick={onProfile} aria-label={`Open ${title.toLowerCase()} profile`}>{profile}</button></header>
   <div className="shell-body" ref={body}
-   onPointerDown={e=>start(e,detail?'detail':'pages')} onPointerMove={move} onPointerUp={e=>end(e)} onPointerCancel={e=>end(e,true)} onLostPointerCapture={e=>end(e,true)}
+   onPointerDown={e=>start(e,detail?'detail':'pages')} onPointerMove={move} onPointerUp={e=>end(e)} onPointerCancel={e=>end(e,true)} onLostPointerCapture={captureLost}
    onKeyDownCapture={()=>{suppressClick.current=false;}} onClickCapture={e=>{if(suppressClick.current){e.preventDefault();e.stopPropagation();suppressClick.current=false;}}}>
    <div className="pager-viewport" ref={viewport} aria-label={`${title} pages`}>
     <div className="pager-track" ref={track} onTransitionEnd={e=>{if(e.target===track.current&&settlingElement.current===track.current&&e.propertyName==='transform')finish();}}>
@@ -187,7 +191,7 @@ export function Shell({children,renderPage,tab,tabs,onTab,profile,onProfile,titl
    </div>
    <div className="dock-space" aria-hidden={!!detail} inert={!!detail}>
     <nav ref={nav} className={`dock ${compact?'compact':''}`} aria-label={`${title} navigation`}
-     onPointerDown={e=>{e.stopPropagation();start(e,'dock')}} onPointerMove={e=>{e.stopPropagation();move(e)}} onPointerUp={e=>{e.stopPropagation();end(e)}} onPointerCancel={e=>{e.stopPropagation();end(e,true)}} onLostPointerCapture={e=>{e.stopPropagation();end(e,true)}}>
+     onPointerDown={e=>{e.stopPropagation();start(e,'dock')}} onPointerMove={e=>{e.stopPropagation();move(e)}} onPointerUp={e=>{e.stopPropagation();end(e)}} onPointerCancel={e=>{e.stopPropagation();end(e,true)}} onLostPointerCapture={e=>{e.stopPropagation();captureLost(e)}}>
      <span className="dock-selection" aria-hidden="true" style={{width:`calc((100% - 12px) / ${tabs.length})`}}/>
      {tabs.map((name,i)=><button key={name} className={`dock-button ${tab===name?'on':''}`} aria-current={tab===name?'page':undefined} onClick={()=>chooseTab(i)}><Icon name={name}/><span>{name[0].toUpperCase()+name.slice(1)}</span>{name==='inbox'&&unread>0&&<i className="unread-dot"/>}</button>)}
     </nav>

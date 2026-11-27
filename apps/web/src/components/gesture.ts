@@ -16,3 +16,9 @@ export function boundedPosition(x:number,width:number,count:number){
  if(x<minimum)return minimum+(x-minimum)*.22/(1+(minimum-x)/width);
  return x;
 }
+
+/** Touch starts implicitly captured by the touched child. Transferring it to the swipe owner
+ * emits a bubbling lostpointercapture from that child; that is not a cancelled swipe. */
+export function captureLossCancels(target:unknown,owner:unknown,pointerId:number,activePointerId:number|undefined,ownerStillCaptures:boolean){
+ return activePointerId!==undefined&&pointerId===activePointerId&&target===owner&&!ownerStillCaptures;
+}

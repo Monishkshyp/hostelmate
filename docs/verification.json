@@ -2,7 +2,7 @@
   "date": "2026-11-27",
   "automated": {
     "command": "node scripts/project.mjs test",
-    "passed": 23,
+    "passed": 25,
     "failed": 0,
     "scope": "API integration, local persistence, closed-database backup restoration, single-owner locking and abrupt-process exit",
     "hosted_postgresql": "Not tested"
@@ -30,5 +30,10 @@
     "command": "node scripts/http-smoke.mjs",
     "status": "Passed",
     "scope": "Disposable on-disk database, actual HTTP/SSE, guard-issued setup, gate events, deduplication, session/data persistence after graceful restart"
+  },
+  "touch_capture_fix": {
+    "cause": "Child lostpointercapture bubbled during implicit-to-parent touch capture transfer and cancelled the gesture",
+    "regression": "Child transfer stays active; genuine owner capture loss cancels; unrelated pointer ignored",
+    "physical_iPhone": "Not verified after this fix"
   }
 }
