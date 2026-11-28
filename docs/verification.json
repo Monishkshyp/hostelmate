@@ -89,11 +89,19 @@
     }
   },
   "recovery_monitoring": {
-    "status": "Local checks passed; real PostgreSQL backup/TLS CI pending",
+    "status": "Passed locally and CI",
     "tests_added": 6,
     "scope": "Encrypted backup/restore and corruption/path defenses; password/MFA/history recovery; fixed-label monitoring; browser CSRF retries",
     "off_device_backup": "Not configured",
     "external_alert_delivery": "Not configured",
-    "independent_review": "Pending"
+    "independent_review": "Pending",
+    "ci": {
+      "url": "https://github.com/Monishkshyp/hostelmate/actions/runs/46128021647",
+      "tests": 93,
+      "postgresql_tests": 63,
+      "scope": "Real PostgreSQL 17 dump/restore, restricted role, trusted/untrusted test-certificate TLS handshake"
+    },
+    "browser": "Disposable in-app browser: password login, MFA recovery-code proof, reload and security Settings panel; no console errors observed",
+    "cli": "Disposable key generation, encrypted local backup and exclusive restore passed"
   }
 }

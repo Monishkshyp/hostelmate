@@ -38,6 +38,7 @@ test('production rejects HTTP, unexpected Host and untrusted forwarded HTTPS; tr
  const get=(remoteAddress:string,host='hostel.example.com')=>app.inject({url:'/api/auth/csrf',remoteAddress,headers:{host,'x-forwarded-proto':'https'}});
  assert.equal((await get('192.0.2.1')).statusCode,426);assert.equal((await get('10.10.0.2','evil.example.com')).statusCode,403);
  const r=await get('10.10.0.2');assert.equal(r.statusCode,200);assert.match(String(r.headers['set-cookie']),/__Host-csrf=.*; Path=\/;.*HttpOnly; Secure; SameSite=Strict/);assert.equal(r.headers['strict-transport-security'],'max-age=31536000');
+ const logout=await app.inject({method:'POST',url:'/api/auth/logout',remoteAddress:'10.10.0.2',headers:{host:'hostel.example.com','x-forwarded-proto':'https',cookie:String(r.headers['set-cookie']).split(';')[0],'x-csrf-token':r.json().token},payload:{}});assert.equal(logout.statusCode,200);assert.match(String(logout.headers['set-cookie']),/__Host-sid=.*; Path=\/;.*HttpOnly; Secure; SameSite=Lax/);
  assert.equal((await app.inject('/api/health')).statusCode,200);
  for(const over of [{secret:'short'},{publicOrigin:'http://example.com'},{publicOrigin:'https://example.com/path'},{databaseUrl:undefined},{trustedProxies:['0.0.0.0/0']}])assert.throws(()=>loadConfig({...prod,databaseUrl:'postgres://example.com/test',...over}));
  const options=poolOptions({env:'production',databaseUrl:'postgres://example.com/test'});assert.equal((options.ssl as any).rejectUnauthorized,true);

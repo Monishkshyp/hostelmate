@@ -26,6 +26,7 @@ test('encrypted local restore preserves identities, immutable events, password a
  await db.query('INSERT INTO admin_mfa(account_id,secret_cipher,version) VALUES($1,$2,1)',[admin,encryptMfa(MASTER,admin,secret)]);
  await db.query("INSERT INTO gate_events(client_event_id,kiosk_id,hostel_id,student_id,action,occurred_at) VALUES('restore_fixture_1','anna-gate-1','anna',$1,'IN_HOSTEL',clock_timestamp())",[student]);
  await assert.rejects(backupLocal(source,archive,key));await db.close();
+ await assert.rejects(backupLocal(source,path.join(source,'nested.hmbak'),key));
  const receipt=await backupLocal(source,archive,key);assert.equal(receipt.kind,'pglite');assert.ok(receipt.bytes>1000);assert.doesNotMatch((await fs.readFile(archive)).toString('latin1'),/alex@example|recovery-test-only|argon2id/);
  await restoreLocal(archive,target,key);await assert.rejects(restoreLocal(archive,target,key));
  assert.equal(await fs.readFile(path.join(target,'dev-secret'),'utf8'),MASTER);assert.deepEqual(JSON.parse(await fs.readFile(path.join(target,'kiosk-keys.json'),'utf8')),kioskKeys);
@@ -35,6 +36,7 @@ test('encrypted local restore preserves identities, immutable events, password a
 });
 test('wrong keys and header/ciphertext/tag corruption fail before restore callbacks or destination creation',async t=>{
  const dir=await temp(t),file=path.join(dir,'backup.hmbak'),key=crypto.randomBytes(32);await encryptBackup(Readable.from(['private fixture']),file,key,'pglite');const original=await fs.readFile(file);
+ const empty=path.join(dir,'empty.hmbak');await encryptBackup(Readable.from([]),empty,key,'postgres');assert.equal(await withVerifiedBackup(empty,key,async f=>(await fs.readFile(f)).length),0);
  let callbacks=0;await assert.rejects(withVerifiedBackup(file,crypto.randomBytes(32),async()=>{callbacks++;}));
  for(const offset of [0,20,original.length-20,original.length-1]){const damaged=Buffer.from(original);damaged[offset]^=1;const changed=path.join(dir,'changed-'+offset);await fs.writeFile(changed,damaged);await assert.rejects(withVerifiedBackup(changed,key,async()=>{callbacks++;}));}
  assert.equal(callbacks,0);const output=path.join(dir,'existing');await fs.writeFile(output,'preserve');await assert.rejects(encryptBackup(Readable.from(['second']),output,key,'pglite'));assert.equal(await fs.readFile(output,'utf8'),'preserve');

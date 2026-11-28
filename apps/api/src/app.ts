@@ -385,7 +385,7 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
         await audit(q,{accountId:row.account_id,sessionId:row.id},'auth.logged_out');
       });
     }
-    reply.clearCookie(sessionCookie(cfg),{path:'/'});publish({type:'session'});return {ok:true};
+    reply.clearCookie(sessionCookie(cfg),{path:'/',secure:cfg.env==='production',httpOnly:true,sameSite:'lax'});publish({type:'session'});return {ok:true};
   });
   app.post('/api/auth/logout-all',{preHandler:need()},async(req,reply)=>{
     await db.tx(async q=>{
@@ -396,7 +396,7 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
       await q.query('DELETE FROM duty_assignments WHERE account_id=$1',[a.accountId]);
       await audit(q,a,'auth.logged_out_everywhere');
     });
-    reply.clearCookie(sessionCookie(cfg),{path:'/'});publish({type:'session'});return {ok:true};
+    reply.clearCookie(sessionCookie(cfg),{path:'/',secure:cfg.env==='production',httpOnly:true,sameSite:'lax'});publish({type:'session'});return {ok:true};
   });
 
   app.get('/api/me', { preHandler: needAuth() }, async (req) => {
@@ -734,7 +734,7 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
       return {revoked:rows.length};
     });
     if(!result)return err(reply,404,'not_found','Account not found.');
-    if(id===req.auth!.accountId)reply.clearCookie(sessionCookie(cfg),{path:'/'});
+    if(id===req.auth!.accountId)reply.clearCookie(sessionCookie(cfg),{path:'/',secure:cfg.env==='production',httpOnly:true,sameSite:'lax'});
     publish({type:'session'});return result;
   });
   app.get('/api/admin/security',{preHandler:need('admin')},async()=>securitySummary(db));

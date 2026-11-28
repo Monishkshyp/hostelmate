@@ -7,15 +7,15 @@ export function installMonitoring(app:FastifyInstance,db:Db){
   const event=status>=500?'server_error':status===429?(route.startsWith('/api/gate/')?'gate_throttled':'auth_throttled'):
    status===401&&route==='/api/auth/login'?'login_failed':status===401&&route.startsWith('/api/auth/mfa/')?'mfa_failed':status===403?'access_denied':null;
   if(!event)return;
-  const work=db.query(`INSERT INTO security_counters(bucket,event,hits) VALUES(date_trunc('hour',clock_timestamp()),$1,1)
+  const work=db.query(`INSERT INTO security_counters(bucket,event,hits) VALUES(date_trunc('hour',clock_timestamp(),'UTC'),$1,1)
    ON CONFLICT(bucket,event) DO UPDATE SET hits=security_counters.hits+1`,[event]).catch(()=>app.log.error('Security counter write failed'));
   pending.add(work);try{await work;}finally{pending.delete(work);}
  });
  app.addHook('onClose',async()=>{await Promise.allSettled([...pending]);});
 }
 export async function securitySummary(q:Q){
- const counts=(await q.query(`SELECT event,sum(hits)::text total,coalesce(sum(hits) FILTER(WHERE bucket>=date_trunc('hour',clock_timestamp())),0)::text recent FROM security_counters
-   WHERE bucket>=date_trunc('hour',clock_timestamp())-interval '23 hours' GROUP BY event ORDER BY event`)).rows;
+ const counts=(await q.query(`SELECT event,sum(hits)::text total,coalesce(sum(hits) FILTER(WHERE bucket>=date_trunc('hour',clock_timestamp(),'UTC')),0)::text recent FROM security_counters
+   WHERE bucket>=date_trunc('hour',clock_timestamp(),'UTC')-interval '23 hours' GROUP BY event ORDER BY event`)).rows;
  const mail=(await q.query(`SELECT count(*) FILTER(WHERE status='failed')::int failed,count(*) FILTER(WHERE status IN ('pending','sending'))::int queued,
    count(*) FILTER(WHERE status IN ('pending','sending') AND created_at<clock_timestamp()-interval '5 minutes')::int delayed FROM email_outbox`)).rows[0];
  const totals=Object.fromEntries(counts.map(c=>[c.event,{last24Hours:Number(c.total),currentHour:Number(c.recent)}]));

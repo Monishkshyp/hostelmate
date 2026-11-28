@@ -294,8 +294,10 @@ an independent security sign-off.
 Local validation: 93 tests, TypeScript/Vite build, repository hygiene and real HTTP/SSE/restart smoke.
 New drills recover stable student IDs, immutable events, usable passwords and administrator MFA; they
 reject wrong keys/corruption, failed sources, unsafe archives and overwrite attempts. Browser API tests
-check signed-proof refresh and refusal to blindly retry network/500 failures. CI additionally exercises
-real PostgreSQL dump/restore and certificate trust; results are recorded against the PR commit.
+check signed-proof refresh and refusal to blindly retry network/500 failures. CI run 46128021647 also passed 93 tests plus 63 PostgreSQL checks, including a real custom-format
+dump/restore and a trusted/untrusted-certificate handshake. A disposable browser verified password login,
+MFA recovery-code entry, session reload and the Settings security panel with no console errors observed.
+No physical-device, real mail or hosted deployment result is claimed; final commit checks are linked in PR #13.
 
 ## Before release
 

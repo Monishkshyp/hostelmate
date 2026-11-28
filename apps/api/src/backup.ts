@@ -48,7 +48,8 @@ export async function withVerifiedBackup<T>(input:string,key:Buffer,fn:(file:str
   if(meta.version!==1||!['pglite','postgres'].includes(meta.kind)||!Number.isFinite(Date.parse(meta.createdAt))||!/^[-_A-Za-z0-9]{16}$/.test(meta.nonce))throw new Error('Invalid backup metadata');
   const d=crypto.createDecipheriv('aes-256-gcm',key,Buffer.from(meta.nonce,'base64url'));d.setAAD(header!);
   const tag=Buffer.alloc(16),f=await fsp.open(input,'r');try{await f.read(tag,0,16,size!-16);}finally{await f.close();}d.setAuthTag(tag);
-  await pipeline(fs.createReadStream(input,{start:header!.length,end:size!-17}),d,fs.createWriteStream(clear,{flags:'wx',mode:0o600}));
+  const ciphertext=size!-16===header!.length?Readable.from([]):fs.createReadStream(input,{start:header!.length,end:size!-17});
+  await pipeline(ciphertext,d,fs.createWriteStream(clear,{flags:'wx',mode:0o600}));
   return await fn(clear,meta);
  }finally{await fsp.rm(dir,{recursive:true,force:true});}
 }

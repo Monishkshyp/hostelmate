@@ -123,7 +123,11 @@ Do not label an alert service active until that real delivery test passes.
    administrator account, revoke its sessions and outstanding OTPs/increment its epoch, remove only that
    account's factor/recovery rows, and append an attributed audit record in one transaction. Verify affected
    row counts and require fresh password/email plus new MFA enrolment before reopening administration.
-   The running runtime role cannot perform this owner procedure. No reset was executed or pre-approved.
+   This is an operator procedure, with no web reset endpoint. The runtime role still needs to mutate
+   authentication rows for normal flows; compromise of that database login can alter application
+   authorization state and must be treated as a critical incident. Restricted SQL grants protect
+   schema/server access and history, not every consequence of arbitrary database writes. No reset was
+   executed or pre-approved.
 5. APP_SECRET compromise/rotation is a separate maintenance migration: it binds password-independent
    HMACs, sessions, gate PINs/keys, OTPs and encrypted factors/mail. Do not replace it casually. Preserve
    the old key privately long enough for an independently reviewed re-encryption/re-enrolment and revocation
