@@ -11,9 +11,12 @@ def check(data,expect_pass):
   r=subprocess.run([a.guard,'validate','--rules',str(root/'security.guard'),'--data',f.name,'--output-format','json'],capture_output=True,text=True)
   if (r.returncode==0)!=expect_pass: raise RuntimeError('Infrastructure security-policy regression')
 check(base,True)
-for key,value in [('PubliclyAccessible',True),('StorageEncrypted',False),('ManageMasterUserPassword',False),('BackupRetentionPeriod',0),('DeletionProtection',False)]:
+for key,value in [('PubliclyAccessible',True),('StorageEncrypted',False),('ManageMasterUserPassword',False),('BackupRetentionPeriod',0),('DeletionProtection',False),('BackupRetentionPeriod',2),('MultiAZ',True)]:
  d=copy.deepcopy(base);d['Resources']['Database']['Properties'][key]=value;check(d,False)
 d=copy.deepcopy(base);d['Metadata']['StagingOnly']=False;check(d,False)
 d=copy.deepcopy(base);d['Resources']['Host']['Properties']['MetadataOptions']['HttpTokens']='optional';check(d,False)
 d=copy.deepcopy(base);d['Resources']['HostIngress']['Properties'].pop('SourceSecurityGroupId');d['Resources']['HostIngress']['Properties']['CidrIp']='0.0.0.0/0';check(d,False)
-print('Schema validation and 8 negative infrastructure security probes passed.')
+edge=json.loads((root/'edge.json').read_text());check(edge,True)
+d=copy.deepcopy(edge);d['Resources']['NoCache']['Properties']['CachePolicyConfig']['MaxTTL']=3600;check(d,False)
+d=copy.deepcopy(edge);d['Resources']['Distribution']['Properties']['DistributionConfig']['DefaultCacheBehavior']['ViewerProtocolPolicy']='allow-all';check(d,False)
+print('Schema validation and 12 negative infrastructure security probes passed.')

@@ -134,7 +134,9 @@
               "HEAD",
               "OPTIONS"
             ],
-            "CachePolicyId": "413f160d-9e36-49cf-bd0b-7b76deec6c2c",
+            "CachePolicyId": {
+              "Ref": "NoCache"
+            },
             "OriginRequestPolicyId": {
               "Ref": "ForwardPolicy"
             },
@@ -154,6 +156,38 @@
             "Value": "staging"
           }
         ]
+      }
+    },
+    "NoCache": {
+      "Type": "AWS::CloudFront::CachePolicy",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Make the zero-cache behavior explicit without relying on a managed policy ID.",
+          "must": "All TTLs are zero; never cache session or credential responses."
+        }
+      },
+      "Properties": {
+        "CachePolicyConfig": {
+          "Name": {
+            "Fn::Sub": "${AWS::StackName}-no-cache"
+          },
+          "DefaultTTL": 0,
+          "MinTTL": 0,
+          "MaxTTL": 0,
+          "ParametersInCacheKeyAndForwardedToOrigin": {
+            "EnableAcceptEncodingGzip": false,
+            "EnableAcceptEncodingBrotli": false,
+            "CookiesConfig": {
+              "CookieBehavior": "none"
+            },
+            "HeadersConfig": {
+              "HeaderBehavior": "none"
+            },
+            "QueryStringsConfig": {
+              "QueryStringBehavior": "none"
+            }
+          }
+        }
       }
     }
   },

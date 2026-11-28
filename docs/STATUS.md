@@ -195,3 +195,10 @@ the Free-plan foundation change set and provisioning is in progress. No live app
 
 See [the staging runbook](../infra/aws/staging/README.md) for reuse of retained resources and explicit
 cleanup order. Exact operational IDs are collected outside Git by the read-only inventory tool.
+
+Free-plan follow-up: AWS accepted one-day backups and explicitly rejected two days, confirming this
+project's maximum. The live RDS operator checks pass: TLS 1.3, wrong CA/hostname refusal, restricted
+runtime startup and DDL denial. All ten numbered migration files through 011 are applied. The app host
+is healthy with Node 24.22.3, unprivileged API, private Nginx and CloudWatch agent active. The first edge
+attempt rejected a managed cache-policy identifier; the retry defines its own zero-TTL policy. Schema
+checks and twelve negative infrastructure probes pass. Public-edge smoke is still pending here.

@@ -9,7 +9,7 @@ def aws(*args,where=region):
  return json.loads(r.stdout or '{}')
 account=aws('sts','get-caller-identity')['Account']
 result={'capturedAtUtc':datetime.datetime.now(datetime.timezone.utc).isoformat(),'region':region,'stacks':{},'retainedResources':[]}
-for name in ['hostelmate-staging-foundation','hostelmate-staging-free','hostelmate-staging-origin','hostelmate-staging-edge']:
+for name in ['hostelmate-staging-foundation','hostelmate-staging-free','hostelmate-staging-origin','hostelmate-staging-edge','hostelmate-staging-edge-v2']:
  s=aws('cloudformation','describe-stacks','--stack-name',name)
  if s.get('unavailable'):continue
  stack=s['Stacks'][0];resources=aws('cloudformation','list-stack-resources','--stack-name',name).get('StackResourceSummaries',[])

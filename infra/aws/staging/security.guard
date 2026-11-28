@@ -5,7 +5,8 @@ rule private_encrypted_database when %dbs !empty {
   %dbs.Properties.PubliclyAccessible == false
   %dbs.Properties.StorageEncrypted == true
   %dbs.Properties.ManageMasterUserPassword == true
-  %dbs.Properties.BackupRetentionPeriod >= 1
+  %dbs.Properties.BackupRetentionPeriod == 1
+  %dbs.Properties.MultiAZ == false
   Metadata.StagingOnly == true
   %dbs.Properties.DeletionProtection == true
   %dbs.DeletionPolicy == 'Retain'
@@ -42,4 +43,17 @@ rule generated_retained_secrets when %secrets !empty {
 let balancers = Resources.*[ Type == 'AWS::ElasticLoadBalancingV2::LoadBalancer' ]
 rule private_origin when %balancers !empty {
   %balancers.Properties.Scheme == 'internal'
+}
+
+let cache_policies = Resources.*[ Type == 'AWS::CloudFront::CachePolicy' ]
+rule zero_cache_lifetimes when %cache_policies !empty {
+  %cache_policies.Properties.CachePolicyConfig.MinTTL == 0
+  %cache_policies.Properties.CachePolicyConfig.DefaultTTL == 0
+  %cache_policies.Properties.CachePolicyConfig.MaxTTL == 0
+}
+let distributions = Resources.*[ Type == 'AWS::CloudFront::Distribution' ]
+rule https_private_edge when %distributions !empty {
+  %distributions.Properties.DistributionConfig.DefaultCacheBehavior.ViewerProtocolPolicy == 'https-only'
+  %distributions.Properties.DistributionConfig.DefaultCacheBehavior.Compress == false
+  %distributions.Properties.DistributionConfig.Origins.*.VpcOriginConfig exists
 }

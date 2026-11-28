@@ -18,7 +18,7 @@ See [the cost proposal](../../../docs/AWS-STAGING-PLAN.md) and
 - `origin.json`: CloudFront's private VPC origin; wait for deployment before creating the edge stack.
 - `edge.json`: AWS-provided HTTPS URL, no caching, complete session/CSRF forwarding, ingress restricted
   to the AWS-managed CloudFront VPC-origin security group.
-- `security.guard` and `check-infra.py`: staging invariants plus eight negative probes. The one-day
+- `security.guard` and `check-infra.py`: staging invariants plus twelve negative probes. The one-day
   exception requires explicit `Metadata.StagingOnly`; public DB, no backups, unencrypted storage,
   optional IMDSv2 and public host ingress are refused. The AWS managed rules registry is a useful
   additional reference: <https://github.com/aws-cloudformation/aws-guard-rules-registry>.
@@ -62,7 +62,7 @@ Normal staging usage also counts toward these small thresholds. No automatic bud
 5. Package the exact committed release; retain its SHA-256 manifest outside Git. Upload only that artifact
    and the separate host configuration to the private bucket. Install dependencies as an unprivileged user,
    verify the artifact hash and use root-owned source after installation.
-6. Create the private origin, discover its AWS-managed SG in this VPC, then create the edge stack. Supply
+6. Create the private origin, discover its AWS-managed SG in this VPC, then create the edge stack (`hostelmate-staging-edge-v2` is the active retry). Supply
    only ARNs/IDs to the templates; CloudFront resolves its origin credential via a secret dynamic reference.
 7. Use `AWS-StartPortForwardingSessionToRemoteHost` to tunnel to RDS from loopback, verify its real TLS
    hostname/CA, apply all migrations through 011 with the operator role and seed fictional fixtures only.
@@ -78,7 +78,7 @@ Normal staging usage also counts toward these small thresholds. No automatic bud
 Use the generated inventory to identify the exact resources. Verify the environment and that the database
 contains fictional data before deleting anything. Main/source and the laptop demo are unrelated to cleanup.
 
-1. Disable the staging CloudFront distribution and wait until deployed. Delete the edge stack, then the
+1. Disable the staging CloudFront distribution and wait until deployed. Delete the active edge-v2 stack, then the
    origin stack. Wait for CloudFront's service ENIs to be released. Do not manually modify AWS-managed SGs.
 2. For the staging RDS instance, disable deletion protection, then delete it. For disposable fictional data,
    explicitly choose whether to skip the final snapshot and delete retained automated backups. Snapshots
@@ -89,7 +89,8 @@ contains fictional data before deleting anything. Main/source and the laptop dem
 4. Explicitly delete the three retained application/runtime/origin secrets when no longer needed; check
    the separately managed RDS owner secret. Empty **all S3 object versions and delete markers** before
    deleting the retained release bucket. Delete the retained app log group after any needed evidence export.
-5. Delete the old `ROLLBACK_COMPLETE` stack record after reviewing its retained-resource list. Deleting a
+5. Delete the old `hostelmate-staging-foundation` and first `hostelmate-staging-edge`
+   `ROLLBACK_COMPLETE` stack records after reviewing their retained-resource lists. Deleting a
    stack record alone does not delete resources it previously retained. The first failed DB identifier may
    appear there even though RDS confirms no such database exists.
 6. Keep the budget alerts until the final inventory/cost review is clean; optionally delete the budget later.
