@@ -202,3 +202,13 @@ runtime startup and DDL denial. All ten numbered migration files through 011 are
 is healthy with Node 24.22.3, unprivileged API, private Nginx and CloudWatch agent active. The first edge
 attempt rejected a managed cache-policy identifier; the retry defines its own zero-TTL policy. Schema
 checks and twelve negative infrastructure probes pass. Public-edge smoke is still pending here.
+
+## AWS Free-plan staging is online — 29 November 2026
+
+Public URL: https://dsl442alyrkha.cloudfront.net. Account remains FREE/ACTIVE; no upgrade or main merge.
+Fictional records only. RDS accepts one-day automatic backups and rejects two days; this is a staging-only
+recovery exception. US$1/US$5 gross-usage email budget alerts are configured and API-readback verified.
+The public security/stream smoke and live DB TLS/runtime-role checks pass. SES accepted the test OTP
+and the worker cleared its encrypted payload; inbox receipt and live password-change notice remain unverified.
+See [full evidence and limits](AWS-STAGING-RESULTS.md) and [cleanup runbook](../infra/aws/staging/README.md).
+Exact operational resource IDs and random demo credentials are saved outside Git in protected files.

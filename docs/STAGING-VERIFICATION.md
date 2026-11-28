@@ -1,5 +1,9 @@
 # Staging verification plan
 
+The 29 November 2026 Free-plan deployment is online. See [recorded results](AWS-STAGING-RESULTS.md)
+for the checks actually passed and remaining production/rollout limits. This checklist remains the
+acceptance standard; an unchecked item is not implied complete by the public URL.
+
 Deploy from the reviewed security stack plus the staging-readiness follow-up branch. Main remains
 unchanged until the owner approves the ordered security merges. Use fictional records and a distinct
 staging database, host secret and email setup; never copy the laptop's runtime database or pairing keys.
