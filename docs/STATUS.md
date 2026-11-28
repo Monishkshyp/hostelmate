@@ -50,10 +50,16 @@ send queue and announcement correction workflow are still pending.
 
 ## Verified
 
-- 104 automated tests pass on the complete security branch: the original auth/gate tests plus password/OTP/session/authorization hardening, deadlines, snooze, scope, leave/declarations,
+- 108 automated tests pass on the complete security branch: the original auth/gate tests plus password/OTP/session/authorization hardening, deadlines, snooze, scope, leave/declarations,
   holiday rules, notices, parcel and mess deduplication, new enrolment, delayed upload, replay protection,
   stopped-database backup restoration, single-process locking and abrupt-process-exit persistence.
 - API and React TypeScript checks pass; Vite production bundle builds.
+- Guard Services includes an on-duty-only Unlock gate form with optional room/roll and server error
+  feedback. Rendering/action tests cover duty disabling and CSRF-protected requests; real API tests cover
+  two-room isolation, guard scope and audited unlocking. The new control has not been tested on a physical phone.
+- SES-configured password recovery is tested through real OTP/reset endpoints and the encrypted queue
+  with external delivery mocked. CI also exercises the owner-applied 011 upgrade and restricted runtime
+  role. These fixtures do not establish live SES inbox delivery or production database TLS.
 - Separate real HTTP smoke test passes: current guard-issued enrolment, gate actions, live SSE, retry
   deduplication and authenticated sessions/data retained across graceful server restart, using disposable data.
 - Browser: OTP signup, password checkpoint after reload, student and security screens, guard-issued setup,

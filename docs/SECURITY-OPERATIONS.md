@@ -30,6 +30,11 @@ out of the phone they normally use. The cookie is invalidated by any password ch
 sign-out-everywhere. A user on a new device during an attack must wait for the lock to expire (at most one
 hour) or use the email-code reset path. Successful logins do not clear failure history. A burst of
 simultaneous guesses admitted before the first failure is recorded is bounded by the password-work queue.
+The remembered cookie is bearer proof of a previous successful password sign-in, not MFA or hardware
+attestation. Its value is account/credential-epoch bound, rather than unique to each device; a copied
+value remains usable until the epoch changes. The browser retains it for 90 days; there is no separate
+server-side age check. The IP admission quota and password-work capacity limit still apply to trusted
+browsers, including users sharing a college NAT. Do not promise uninterrupted access during an attack.
 
 OTP requests are capped at 5 per email per 10 minutes and 10 per email per rolling day, in addition to
 source-IP quotas. Verification is capped at 5 attempts per issued code, 30 attempts per email per 10-minute
@@ -49,6 +54,10 @@ on-duty guard of the same hostel can clear a gate's lockouts (and optionally one
 low-secrecy knowledge, so this is a second knowledge factor, NOT multi-factor authentication: it does not
 stop a friend who knows your PIN and room from marking you in. A possession factor (QR/NFC) or hardware is
 required for that. Provide an in-person staff fallback and monitor gate alerts.
+In the guard app, open Services → Unlock gate, select the gate, and optionally enter the exact room or
+roll number used at the gate. Only the current duty phone can submit. Leaving it blank clears gate-wide
+limits (including the daily ceiling); entering it also clears that identifier's lock. Room and roll
+aliases are separate counters, rather than a single student-wide lock.
 
 SSE closes at shutdown and is capped at three streams per session, six per account and 1,000 per process.
 Its event bus is in process: run one application instance until cross-instance pub/sub (for example,
@@ -56,6 +65,21 @@ PostgreSQL LISTEN/NOTIFY) is implemented and tested. Do not scale the web servic
 expecting live updates to cross instances. Migration 011 (applied by the owner/migration role, like all
 migrations) allows the encrypted `notice` outbox kind used for the password-changed email; deploy it before
 the application version that sends that email.
+
+## Deployment requirements and known limits
+
+- Set `APP_ENV=production` explicitly on the host, and `TRUSTED_PROXIES` to the actual ALB subnet CIDRs.
+- Apply migration `011_notification_mail.sql` using the owner/migration role before starting this app
+  version. Keep the restricted runtime role for application traffic; never grant it migration rights.
+- Run one API instance and Node >=24.7 (the repository currently supports Node 24).
+- PIN plus room/roll is two knowledge factors, not MFA. Physical-device UI behavior has not been retested
+  for the new unlock control.
+- OTP daily caps can delay one person's email-code sign-in, including recovery during an attack.
+- Real ALB/CloudFront forwarding, SES delivery/inbox receipt, and production database TLS remain untested.
+  Local proxy tests, mocked queue delivery, and CI's disposable PostgreSQL TLS handshake cover only those
+  fixtures; they do not verify the production host or sending account.
+- Mess announcement limits, an approved-leave date cap, breached-password checking, HSTS/CSP tightening,
+  and a Dockerfile pinned to Node 24 remain follow-ups after the 16 December demo.
 
 ## Separate the credentials
 

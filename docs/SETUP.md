@@ -3,14 +3,15 @@
 ## Requirements
 
 - Git.
-- Node.js **24** with npm. The repository includes `.nvmrc` and `.node-version` for version managers.
+- Node.js **24.7 or later within Node 24** with npm. The repository includes `.nvmrc` and `.node-version` for version managers.
 - macOS or Linux for the optional Python server/backup helpers. Python is not needed for the main Node workflow.
 
 Use your own GitHub login and accept the owner's collaborator invitation before cloning the private repo.
 Do not share the owner's GitHub token or a cloud account password.
 
-OTP email is currently a private local demo mailbox. Production intentionally returns 503 for OTP requests
-until a real mail delivery adapter is implemented; do not expose the demo mailbox to work around this.
+OTP email is currently a private local demo mailbox. The SES adapter and encrypted queue are implemented;
+real delivery is not configured/verified by local tests. Production returns 503 without a production mail
+adapter; do not expose the demo mailbox to work around this.
 OTP limits/retention and the remaining security steps are documented in [security progress](SECURITY-PROGRESS.md).
 
 Administration now requires authenticator setup after initial email/password verification. In an
@@ -83,7 +84,9 @@ behaviour; record iPhone/Android checks separately in the PR.
 
 Run the API on a host reachable from the phone and connect both devices to the same Wi-Fi. On macOS/Linux,
 the optional detached helper is `python3 scripts/local-server.py start --lan`; stop it with the same command
-using `stop`. For an ordinary foreground server, the default API listener accepts LAN connections.
+using `stop`. For an ordinary foreground server, explicitly set `HOST=0.0.0.0` in development to accept
+LAN connections; the default listener is loopback only. Use a seeded password account on the phone;
+the development mailbox remains accessible only from the computer itself.
 
 Open `http://YOUR_COMPUTER_WIFI_IP:3000` on the phone. `localhost` on the phone means the phone itself.
 The address can change when Wi-Fi changes. The computer must stay awake. Plain LAN HTTP does not support
@@ -105,6 +108,9 @@ the app into development mode; use `APP_ENV=development` only on a private local
 Production must set `TRUSTED_PROXIES` to the exact reverse-proxy addresses or bounded CIDRs that connect to
 the app (for example, the private ALB subnet CIDRs). Fastify trusts forwarded client-IP and HTTPS headers
 only from those networks. Do not use `0.0.0.0/0` or trust client-supplied forwarding headers directly.
+IPv4 ranges wider than /16 and IPv6 ranges wider than /48 are rejected. Explicitly set
+`APP_ENV=production`, run one API instance on Node >=24.7, and apply migration 011 with the owner role
+before starting the new app. See [security operations](SECURITY-OPERATIONS.md#deployment-requirements-and-known-limits).
 
 ## Troubleshooting
 

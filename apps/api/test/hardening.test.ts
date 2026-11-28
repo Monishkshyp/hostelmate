@@ -11,6 +11,7 @@ import {hashPassword,hmac,passwordWork,AuthBusyError} from '../src/crypto.ts';
 import {queuedMail,deliverNext} from '../src/mailQueue.ts';
 import {securitySummary} from '../src/monitoring.ts';
 import http from 'node:http';
+import {exerciseSesReset} from './helpers/sesReset.ts';
 
 const MASTER='hardening-only-fictional-secret-32-bytes',PW='Fictional hardening password';
 const cfg=loadConfig({env:'test',secret:MASTER,dataDir:'/tmp/hardening-unused',devMailboxEnabled:true});
@@ -199,11 +200,16 @@ if(process.env.TEST_POSTGRES_URL)test('PostgreSQL runtime role passes startup ch
  const lines=fs.readFileSync(new URL('../../../database/runtime-grants.sql',import.meta.url),'utf8').split('\n').filter(s=>s&&!s.startsWith('--')&&!s.startsWith('\\'));
  for(const line of lines){const statement=line.replaceAll(":'runtime_role'",`'${role}'`);if(statement.endsWith(' \\gexec')){const result=await owner.query(statement.slice(0,-7));await owner.exec(result.rows[0].format);}else await owner.exec(statement);}
  url.username=role;url.password='fictional-ci-runtime-password';runtime=await openDb({databaseUrl:url.href,dataDir:cfg.dataDir});
+ // Recreate the pre-011 constraint in this disposable database to exercise an upgrade after grants exist.
+ await owner.exec("ALTER TABLE email_outbox DROP CONSTRAINT email_outbox_credential_kind_check; ALTER TABLE email_outbox ADD CONSTRAINT email_outbox_credential_kind_check CHECK(credential_kind IN ('otp','pin')); DELETE FROM schema_migrations WHERE name='011_notification_mail.sql'");
+ await assert.rejects(checkProductionDb(runtime),/pending migrations/);
+ assert.deepEqual(await migrate(owner),['011_notification_mail.sql']);
  await checkProductionDb(runtime);await assert.rejects(checkProductionDb(owner));
  for(const sql of ['CREATE TABLE malicious(id int)','DELETE FROM gate_events','UPDATE audit_log SET action=\'forged\'','TRUNCATE audit_log',"INSERT INTO dev_outbox(to_email,subject,body) VALUES('x@example.com','x','x')"]){await assert.rejects(runtime.exec(sql));}
- const app=await browserApp(cfg,runtime,queuedMail(cfg));t.after(()=>app.close());
- assert.equal((await app.inject({method:'POST',url:'/api/auth/otp/request',payload:{email:'alex@example.com'}})).statusCode,200);
- assert.equal((await runtime.query('SELECT count(*)::int n FROM email_outbox')).rows[0].n,1);
+ assert.ok((await owner.query("SELECT 1 FROM schema_migrations WHERE name='011_notification_mail.sql'")).rows.length,'owner applied migration 011');
+ await assert.rejects(runtime.exec("ALTER TABLE email_outbox DROP CONSTRAINT email_outbox_credential_kind_check"),'runtime cannot apply migration DDL');
+ const prod=loadConfig({...cfg,env:'production',emailProvider:'ses',emailFrom:'security@example.com',publicOrigin:'https://localhost',trustedProxies:['127.0.0.1','::1'],databaseUrl:url.href});
+ await exerciseSesReset(runtime,prod);
 });
 
 if(process.env.TEST_POSTGRES_URL&&process.env.TEST_PG_CA)test('PostgreSQL TLS verifies the configured CA and rejects an untrusted certificate',async()=>{
