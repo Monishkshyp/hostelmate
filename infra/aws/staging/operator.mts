@@ -37,7 +37,7 @@ async function main(){
   for(const raw of fs.readFileSync(new URL('../../../database/runtime-grants.sql',import.meta.url),'utf8').split('\n')){
    const line=raw.trim();if(!line||line.startsWith('--')||line.startsWith('\\'))continue;
    if(line.endsWith('\\gexec')){
-    const sql=line.slice(0,-6).trim().replaceAll(":'runtime_role'",'$1');
+    const sql=line.slice(0,-6).trim().replaceAll(":'runtime_role'",'$1::text');
     const formatted=(await client.query(sql,sql.includes('$1')?['hostelmate_runtime']:[])).rows[0].format;
     await client.query(formatted);
    }else await client.query(line);

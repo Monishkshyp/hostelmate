@@ -2,8 +2,8 @@
 
 This deployment is **staging only**, contains fictional student/hostel records, and must not upgrade the
 AWS account. The owner explicitly approved reducing the proposed seven-day RDS backup window to the
-longest automatic retention accepted by the Free plan. The current retry requests one day; verify the
-actual maximum in AWS and record the result before calling it confirmed. Zero disables backups and is
+longest automatic retention accepted by the Free plan. AWS accepted one day and explicitly rejected two days with `FreeTierRestrictionError` on 29 November
+2026. One day is therefore the confirmed maximum for this project while it stays on the Free plan. Zero disables backups and is
 not an acceptable silent fallback. Production must have a separately approved recovery policy.
 
 Regional resources use ap-southeast-2. Budgets uses its global us-east-1 endpoint. No main merges.

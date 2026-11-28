@@ -28,6 +28,16 @@ for s in result['stacks'].values():
   if r['ResourceType']=='AWS::RDS::DBInstance' and r.get('PhysicalResourceId'):
    data=aws('rds','describe-db-instances','--db-instance-identifier',r['PhysicalResourceId'])
    for db in data.get('DBInstances',[]):result['databases'].append({k:db[k] for k in ['DBInstanceIdentifier','DBInstanceArn','DBInstanceStatus','BackupRetentionPeriod','DeletionProtection','PubliclyAccessible','StorageEncrypted','MasterUserSecret','Endpoint'] if k in db})
+vpcs={r.get('PhysicalResourceId') for st in result['stacks'].values() for r in st['resources'] if r['ResourceType']=='AWS::EC2::VPC' and r.get('PhysicalResourceId') and r['ResourceStatus']!='DELETE_COMPLETE'}
+result['networkInterfaces']=[];result['vpcSecurityGroups']=[]
+for vpc in vpcs:
+ data=aws('ec2','describe-network-interfaces','--filters','Name=vpc-id,Values='+vpc)
+ result['networkInterfaces'].extend({k:eni[k] for k in ['NetworkInterfaceId','Description','RequesterManaged','InterfaceType','PrivateIpAddress','Association','Groups'] if k in eni} for eni in data.get('NetworkInterfaces',[]))
+ data=aws('ec2','describe-security-groups','--filters','Name=vpc-id,Values='+vpc)
+ result['vpcSecurityGroups'].extend({k:g[k] for k in ['GroupId','GroupName','Description','VpcId'] if k in g} for g in data.get('SecurityGroups',[]))
+result['databaseSnapshots']=[]
+for db in result['databases']:
+ result['databaseSnapshots'].extend({k:snap[k] for k in ['DBSnapshotIdentifier','DBSnapshotArn','SnapshotType','Status'] if k in snap} for snap in aws('rds','describe-db-snapshots','--db-instance-identifier',db['DBInstanceIdentifier']).get('DBSnapshots',[]))
 result['budget']=aws('budgets','describe-budget','--account-id',account,'--budget-name','HostelMate-Staging-Monthly-Gross-Usage',where='us-east-1')
 result['budgetNotifications']=aws('budgets','describe-notifications-for-budget','--account-id',account,'--budget-name','HostelMate-Staging-Monthly-Gross-Usage',where='us-east-1')
 out=pathlib.Path(a.output).resolve();repo=pathlib.Path(__file__).resolve().parents[3]

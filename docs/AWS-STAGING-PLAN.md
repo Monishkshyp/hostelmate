@@ -68,7 +68,7 @@ Security requirements for the eventual implementation:
 - Keep EC2 CPU credit mode standard to avoid surplus credit charges. Disable unapproved RDS storage
   autoscaling. Require a fresh estimate before resizing either instance or storage.
 - For this Free-plan staging environment only, use the longest automatic backup retention AWS accepts
-  (initial retry: one day; verify the live setting and the next higher value), with encryption and deletion protection. Retain stateful resources
+  (confirmed: one day; AWS explicitly rejected two days), with encryption and deletion protection. Retain stateful resources
   on stack replacement/deletion; require an explicit cleanup decision for retained billable resources.
 
 ## Cost estimate

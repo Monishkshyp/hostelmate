@@ -42,6 +42,7 @@ error_log /var/log/nginx/error.log crit;
 pid /run/nginx.pid;
 events { worker_connections 1024; }
 http {
+  map_hash_bucket_size 128;
   access_log off;
   server_tokens off;
   client_max_body_size 16k;
