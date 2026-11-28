@@ -633,6 +633,7 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
       const k = (await q.query('SELECT id FROM kiosks WHERE id=$1 AND hostel_id=$2 FOR UPDATE', [id, a.hostelId])).rows[0];
       if (!k) throw new SessionFault(404, 'not_found', 'Gate not found in this hostel.');
       await q.query('DELETE FROM auth_failure_limits WHERE key_hash=$1', [H('pin-kiosk', id)]);
+      await q.query('DELETE FROM auth_rate_limits WHERE key_hash=$1', [H('pin-daily-failures', id)]);
       if (identifier) await q.query('DELETE FROM auth_failure_limits WHERE key_hash=$1', [H('pin-ident', `${id}:${identifier}`)]);
       await audit(q, a, 'gate.lockout_cleared', { kioskId: id, scope: identifier ? 'kiosk_and_identifier' : 'kiosk' });
     });
@@ -677,9 +678,15 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
     // Two budgets, always taken in this order: one per kiosk (bounds blind guessing at the whole gate) and one per
     // (kiosk, room/roll) so typos by one student cannot lock everyone else out. Both block even a correct PIN.
     const kioskBudget=await progressiveFailureBudget(q,H('pin-kiosk',k.id),60,86_400_000,300_000,60*60_000);
+    // Keep a hard daily ceiling as well as temporary locks. The kiosk row lock above serializes
+    // this check/increment across instances; a timeout or a correct PIN cannot reset the daily count.
+    const dailyKey=H('pin-daily-failures',k.id);
+    const daily=(await q.query(`SELECT greatest(1,ceil(extract(epoch FROM expires_at-clock_timestamp())))::int retry
+      FROM auth_rate_limits WHERE key_hash=$1 AND hits>=60 AND expires_at>clock_timestamp()`,[dailyKey])).rows[0];
+    if(daily)return {blocked:true,retry:Number(daily.retry)};
     const identKey=H('pin-ident',`${k.id}:${identifier}`),identBudget=identifier?await progressiveFailureBudget(q,identKey,5,86_400_000,60_000,30*60_000):null;
     if(kioskBudget.blocked||identBudget?.blocked)return {blocked:true,retry:Math.max(kioskBudget.retryAfterSeconds,identBudget?.retryAfterSeconds??0,1)};
-    const invalid=async()=>{await kioskBudget.fail();if(identBudget)await identBudget.fail();return {invalid:true};};
+    const invalid=async()=>{await kioskBudget.fail();if(identBudget)await identBudget.fail();await consumeOtpQuota(q,dailyKey,60,86_400_000);return {invalid:true};};
     if(!/^\d{6}$/.test(pin)||!identifier)return invalid();
     const p = (await q.query(`SELECT gp.id, gp.status, gp.student_id, gp.enrolment_session_id, st.name, st.roll_no, st.status sstatus, sa.hostel_id, sa.room
       FROM gate_pins gp JOIN students st ON st.id=gp.student_id JOIN student_assignments sa ON sa.student_id=st.id AND sa.effective_to IS NULL

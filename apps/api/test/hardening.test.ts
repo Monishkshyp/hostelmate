@@ -152,6 +152,10 @@ test('a kiosk-wide failure budget stops blind guessing across rooms; the on-duty
  // 60 wrong entries spread over different rooms spend the gate-wide budget; then even a correct PIN waits.
  for(let i=0;i<60;i++)assert.equal((await identify('999999','room-'+i)).statusCode,401);
  assert.equal((await identify('482901')).statusCode,429);
+ // Expiry of the temporary lock must not reopen guessing beyond the daily ceiling.
+ await db.query('UPDATE auth_failure_limits SET locked_until=NULL');
+ assert.equal((await identify('482901')).statusCode,429,'the hard daily ceiling survives temporary lock expiry');
+ assert.equal((await identify('999999','another-room')).statusCode,429);
  assert.equal((await identify('482901','102','ktm-gate-1')).statusCode,401,'another gate keeps its own budget');
  // Only the on-duty guard can clear it, and only for gates in their own hostel.
  assert.equal((await call('/api/security/gates/anna-gate-1/unlock')).json().error,'not_on_duty');

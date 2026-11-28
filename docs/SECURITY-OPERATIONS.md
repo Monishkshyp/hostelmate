@@ -40,8 +40,9 @@ the administrator's OTP-failure alert threshold; there is no external pager conf
 
 Gate identification requires the six-digit PIN plus the student's current room or roll number. Failures are
 counted twice: per (gate, room/roll) with a progressive lock after five consecutive wrong entries (one minute
-doubling to 30 minutes, reset by a correct identification), and per gate with a 60-failure rolling-day budget
-followed by progressive locks (five minutes doubling to one hour). A locked identifier or gate refuses even a
+doubling to 30 minutes, reset by a correct identification), and per gate with a hard 60-failure daily ceiling
+measured from the first failure. Temporary kiosk locks also escalate from five minutes to one hour;
+expiry of a temporary lock does not clear the daily ceiling. A locked identifier or gate refuses even a
 correct PIN, which is what bounds guessing; typos by one student therefore do not take the gate offline. The
 on-duty guard of the same hostel can clear a gate's lockouts (and optionally one room/roll) with
 `POST /api/security/gates/:id/unlock`; it is audited as `gate.lockout_cleared`. Room and roll numbers are
