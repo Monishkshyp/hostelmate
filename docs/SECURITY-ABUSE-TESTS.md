@@ -15,7 +15,7 @@ the tested case at that commit; it is not a claim that the app cannot be hacked.
 | Bypass or replace admin factor with email; replay TOTP/recovery code | authorization.test.ts real enrolment, RFC vectors, replay, counters and recovery use |
 | Forge gate key/grant, rotate key/PIN mid-request, upload duplicate identification | authorization.test.ts + flow.test.ts; key epoch/live PIN/scope checked in transaction |
 | Reset PIN brute-force budget with a known valid PIN/restart/another app | hardening.test.ts persistent failure counter; successes do not reset it |
-| Forge Origin/forwarded IP/HTTPS, steal/inject a CSRF cookie or reuse pre-login proof | hardening.test.ts raw HTTP boundary; apiSecurity.test.ts refresh-once/no unsafe write retry |
+| Forge Origin/forwarded IP/HTTPS, steal/inject a CSRF cookie or reuse pre-login proof | hardening.test.ts raw HTTP boundary; apiSecurity.test.ts refresh-once/no unsafe write retry and stalled-response-body timeout |
 | Oversized/malformed body; expose SQL/password/provider details in errors | hardening.test.ts sanitized 400/413/500; fixed log serializers and encrypted queue |
 | Inject executable content in UI or frame the app | CSP script/object/frame restrictions tested in hardening.test.ts; React text rendering/no raw HTML sink in current source. Independent browser payload review remains required |
 | Lose provider response/crash during mail delivery; resend/consume old code | hardening.test.ts encrypted payload, bounded retry, stale credential drop and lease recovery; provider acceptance can still duplicate mail after a crash |
