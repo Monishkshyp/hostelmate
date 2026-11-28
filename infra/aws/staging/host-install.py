@@ -27,7 +27,7 @@ def main():
     env={
         'APP_ENV':'production','NODE_ENV':'production','HOST':'127.0.0.1','PORT':'3000',
         'APP_SECRET':app_secret,'DATABASE_URL':urllib.parse.urlunsplit(('postgresql','hostelmate_runtime:'+urllib.parse.quote(db_password,safe='')+'@'+cfg['dbHost']+':5432','/hostelmate','','')),
-        'DB_CA_FILE':'/etc/hostelmate/rds-ca.pem','PUBLIC_ORIGIN':cfg['publicOrigin'],
+        'DB_CA_FILE':'/opt/hostelmate/rds-ca.pem','PUBLIC_ORIGIN':cfg['publicOrigin'],
         'TRUSTED_PROXIES':'127.0.0.1/32,10.42.10.0/24,10.42.11.0/24',
         'EMAIL_PROVIDER':'ses','EMAIL_FROM':cfg['senderEmail'],'AWS_REGION':region,
         'DEV_MAILBOX_ENABLED':'false','DATA_DIR':'/var/lib/hostelmate'
