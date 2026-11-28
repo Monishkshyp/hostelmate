@@ -1,0 +1,31 @@
+# Client-IP attribution check (staging, temporary)
+
+**Why:** every per-IP quota (300 logins, 60 OTP requests, 200 OTP verifications per 10 minutes, MFA) keys on
+Fastify's `req.ip`. Behind CloudFront → internal ALB → Nginx the app trusts loopback plus the two ALB subnets.
+If CloudFront's private-origin hop is *not* inside those subnets, `req.ip` is that hop and every visitor shares
+one quota. If a forged `X-Forwarded-For` could win, quotas can be dodged. Neither has been measured live.
+
+The probe is `GET /api/_ip-probe`. It exists **only** when `STAGING_IP_PROBE_KEY` (32–128 random letters/digits)
+is set, requires that key in an `X-Probe-Key` header, returns only `{"ip": "<req.ip>"}` with `no-store`, and
+answers 404 for anything else. Automated tests cover this against simulated proxy chains.
+
+## Steps (operator; do not paste real addresses or the key into Git or chat)
+
+1. Build and deploy this branch to staging as a normal release. Do not run during a live demonstration.
+2. Generate a key locally: `python3 -c "import secrets,string;print(''.join(secrets.choice(string.ascii_letters+string.digits) for _ in range(48)))"`
+   Keep it in a protected file. Add `STAGING_IP_PROBE_KEY=<key>` to `/etc/hostelmate/app.env` over SSM
+   (mode 0600, never on a command line that is logged), then `systemctl restart hostelmate`.
+3. **Network A** (e.g. home Wi-Fi): `curl -sS https://checkip.amazonaws.com`, then
+   `curl -sS -H "X-Probe-Key: $KEY" https://dsl442alyrkha.cloudfront.net/api/_ip-probe` and again with
+   `-H "X-Forwarded-For: 198.51.100.77"` added.
+4. **Network B** (e.g. phone on mobile data): repeat step 3.
+5. **Pass only if:** each `ip` equals that network's `checkip` address; the forged `198.51.100.77` never appears;
+   A and B give different values. Record only PASS/FAIL.
+6. **Remove immediately:** delete the `STAGING_IP_PROBE_KEY` line, restart the service, confirm the endpoint now
+   returns 404, and discard the key.
+
+## If it fails
+- `ip` is a `10.x` address on both networks: the CloudFront hop is outside `TRUSTED_PROXIES`. Find the hop's
+  subnet (it is the address that appears) and review adding exactly that range, or use a CloudFront-supplied
+  viewer-address header with explicit trust rules. Re-run this check after any change.
+- Forged value appears: stop and review the proxy chain before the demo.

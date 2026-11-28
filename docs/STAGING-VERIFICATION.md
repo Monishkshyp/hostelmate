@@ -22,9 +22,12 @@ staging database, host secret and email setup; never copy the laptop's runtime d
 - The owner selected an AWS-provided URL and detailed AWS explanations. Review the concrete
   [AWS staging proposal](AWS-STAGING-PLAN.md), costs and TLS limitation before paid provisioning.
 - The original seven-day RDS request failed and rolled back. The owner approved a Free-plan-only retry
-  with fictional data and shorter staging backup retention; provisioning is now in progress. A monthly
-  gross-usage budget has verified US$1/US$5 thresholds and the approved email recipient. The public app
-  is not yet verified. See [the deployment runbook](../infra/aws/staging/README.md).
+  with fictional data and one-day staging backup retention (the maximum AWS accepted; two days was refused).
+  A monthly gross-usage budget has verified US$1/US$5 thresholds and the approved email recipient.
+- Provisioning is complete and the public app is online. See [recorded results](AWS-STAGING-RESULTS.md)
+  for the checks that passed and the [deployment runbook](../infra/aws/staging/README.md).
+- **Client-IP attribution through CloudFront, ALB and Nginx has NOT been tested.** Per-IP quotas depend on it.
+  Use [CLIENT-IP-CHECK.md](CLIENT-IP-CHECK.md) before relying on shared-IP limits.
 
 ## Deployment contract
 
