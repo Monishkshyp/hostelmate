@@ -4,16 +4,20 @@ Deploy from the reviewed security stack plus the staging-readiness follow-up bra
 unchanged until the owner approves the ordered security merges. Use fictional records and a distinct
 staging database, host secret and email setup; never copy the laptop's runtime database or pairing keys.
 
-## Inputs and access to resolve first
+## Access and preparation — 29 November 2026
 
-- Reauthenticate the existing AWS connection. On 29 November 2026 the connected AWS links required
-  reauthentication and the local `hostelmate` CLI profile was expired. No AWS inventory or provisioning
-  was possible in that session.
-- Confirm the existing project resources, region and services available. The configured profile region
-  is ap-southeast-2; do not move resources or switch hosting providers without agreement.
-- Inspect existing DNS/certificates, compute, PostgreSQL, sender identities and spending settings before
-  selecting or creating anything. Record the concrete staging topology and recurring cost before any
-  paid provisioning decision.
+- The existing `hostelmate` CLI login now passes STS identity verification in ap-southeast-2.
+  The separate AWS connector still needs reauthentication; CLI access is the working deployment path.
+- Regional EC2, ALB, RDS and CloudFormation inventory checks found no active resources in those
+  checked categories. App Runner access is denied by the project's service policy; do not switch
+  plans or attempt to bypass it.
+- The project reports an active Free plan with US$100 credits, expiring 27 May 2027. Credits are
+  not a spending cap or proof that every proposed charge is covered.
+- The owner's chosen SES email identity is verified. The address stays outside Git. SES remains
+  in sandbox mode: recipients must be verified; live application OTP/notice delivery is still untested.
+- The owner selected an AWS-provided URL and detailed AWS explanations. Review the concrete
+  [AWS staging proposal](AWS-STAGING-PLAN.md), costs and TLS limitation before paid provisioning.
+- No EC2, ALB, RDS or CloudFront staging resources have been created. No public app URL exists yet.
 
 ## Deployment contract
 

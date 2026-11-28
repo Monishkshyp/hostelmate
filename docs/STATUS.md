@@ -94,7 +94,7 @@ send queue and announcement correction workflow are still pending.
 The old student-generated enrolment-code endpoints remain for compatibility with the inherited test slice;
 they are not exposed by the current UI. Remove them after the new workflow replaces all old callers.
 Authentication, OTP and gate failure budgets are persisted in the database and shared across API processes. Live event delivery remains in-process and therefore supports one API instance only. This is a local demonstration, not a tested
-1,000–2,000-user production deployment. No AWS resources were created.
+1,000–2,000-user production deployment. The subsequent AWS preparation status is recorded below.
 
 ## Touch capture regression — corrected 27 November
 
@@ -165,3 +165,14 @@ Settings panel. The operations runbook and explicit abuse matrix record independ
 No off-device backup, external alert receiver or independent sign-off is claimed. The running demo is
 untouched; all security stages are review branches. Stage 5 CI passed 87 tests plus 56 PostgreSQL checks
 on a fresh-runner retry after an initial native V8 crash. See SECURITY-OPERATIONS.md for recovery commands.
+
+## AWS staging preparation — 29 November 2026
+
+The CLI login is verified and the owner's SES email identity is verified in ap-southeast-2. SES is still
+in sandbox mode; no actual application OTP/notice inbox delivery has been demonstrated. Real contacts
+remain outside source control. The AWS connector login is separate and has not been repaired by the CLI login.
+
+The [costed staging proposal](AWS-STAGING-PLAN.md) describes an AWS-provided CloudFront URL, one API host,
+a private ALB and a separate private RDS PostgreSQL database. Paid provisioning, infrastructure validation
+and live deployment tests remain pending. Main is unchanged. Staging-readiness PR #18's existing Node pin
+and browser-verification commit passed CI; these documentation updates require only the repository check.
