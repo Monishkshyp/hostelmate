@@ -4,6 +4,47 @@ These controls are implemented in the security branches. They have not been merg
 running demo or deployed. Only fictional records were used in drills. A local success is not evidence
 of an off-device backup, delivered alert, real email or independent review.
 
+## Production listener and trusted proxy
+
+`APP_ENV` defaults to `production`; local demo mode requires explicit `APP_ENV=development`. The app binds
+to loopback by default in development. `DEV_MAILBOX_ENABLED=true` is a separate local-only opt-in, and the
+mailbox and its CSRF capability are available only to requests whose direct socket peer is loopback. Do
+not put a publicly reachable reverse proxy in front of the development mailbox.
+
+Production requires `TRUSTED_PROXIES` at startup. Set it to the direct peer address or bounded CIDRs of
+the reverse proxies/load balancers that connect to the app. For an ALB, use only the private subnet CIDRs
+that can reach the target service, plus any explicitly required internal proxy hop. Keep target ingress
+restricted to those sources. Fastify uses trusted `X-Forwarded-For` and `X-Forwarded-Proto` headers to
+derive the client IP and HTTPS scheme; forwarding headers from untrusted peers are ignored. Never set a
+catch-all trusted range. The production smoke test exercises a configured proxy hop and verifies both
+the forwarded client IP and HTTPS cookie behavior.
+
+The local login-failure controls use a 10-failure per-(email, IP) rolling day window with progressive
+15-second-to-30-minute locks, plus a 30-failure per-email rolling day control with progressive
+30-second-to-one-hour locks. A correct password is verified before these bad-password locks are applied,
+so an attacker cannot lock out a legitimate sign-in merely by submitting wrong passwords. Bad-password
+responses from one source also have a 500-per-10-minute source-IP budget. Successful logins do not clear
+failure history.
+
+OTP requests are capped at 5 per email per 10 minutes and 10 per email per rolling day, in addition to
+source-IP quotas. Verification is capped at 5 attempts per issued code, 30 attempts per email per 10-minute
+window, and 30 per rolling day. Ten consecutive incorrect codes start a progressive lock from one minute
+to 30 minutes; successful verification clears the consecutive-failure state. Password reset sends a
+notification through the configured email provider. Repeated invalid OTP checks are aggregated and trigger
+the administrator's OTP-failure alert threshold; there is no external pager configured.
+
+Gate identification now requires both the six-digit PIN and matching current room or roll number. A kiosk
+gets a progressive lock after six failed identifications (starting at one minute and growing to one hour),
+plus a 60-failed-identification rolling daily cap. A correct PIN/context can be used after a temporary
+lock expires; the daily counter counts failures only. The local test demonstrates the daily limit and
+valid-scan path. This identity check uses knowledge factors, not a hardware/biometric factor. Provide an
+in-person staff fallback and monitor gate alerts; do not rely on a PIN alone for a production gate.
+
+SSE closes at shutdown and is capped at three concurrent streams per session. Its event bus is in process:
+run one application instance until cross-instance pub/sub (for example, PostgreSQL LISTEN/NOTIFY) is
+implemented and tested. Do not scale the web service horizontally while expecting live updates to cross
+instances.
+
 ## Separate the credentials
 
 | Credential | Storage and purpose |

@@ -26,13 +26,18 @@ Migration 007 invalidates older unversioned gate grants; resolve unsynced demo r
 git clone https://github.com/Monishkshyp/hostelmate.git
 cd hostelmate
 npm ci
+export APP_ENV=development
+export DEV_MAILBOX_ENABLED=true
 npm run db:seed
 npm run db:demo-accounts
 npm run build
 npm start
 ```
 
-Open http://localhost:3000. The seed creates a local PGlite database, two hostels and 17 fictional approved
+Open http://localhost:3000. An unset `APP_ENV` defaults to production; explicitly set it to `development`
+for a local walkthrough. Development binds to `127.0.0.1` by default. The demo mailbox has a separate
+opt-in flag and only answers loopback requests; never expose it through a LAN listener or public proxy.
+The seed creates a local PGlite database, two hostels and 17 fictional approved
 identities. `db:demo-accounts` creates missing accounts with the demo password; omit it to try signup/OTP.
 Use `alex@example.com` / `Demo hostel mate 2026!` for the student screen. Other roles are in [DEMO](DEMO.md).
 
@@ -56,7 +61,8 @@ npm run dev:api
 npm run dev:web
 ```
 
-Open http://localhost:5173. Vite proxies `/api` to port 3000. Run either the normal API server or the watch
+Open http://localhost:5173. Vite proxies `/api` to port 3000. `npm run dev:api` explicitly starts the local
+development mode with the demo mailbox enabled. Run either the normal API server or the watch
 server, not both against the same `.local` database. Stop the foreground server with Ctrl+C.
 
 ## Checks
@@ -93,7 +99,12 @@ node --env-file=.env scripts/project.mjs start
 ```
 
 Leave `DATABASE_URL` unset for PGlite. `DATABASE_URL` selects real PostgreSQL, which still needs a verified
-hosting/access/backup setup before official use. Keep every real value outside Git.
+hosting/access/backup setup before official use. Keep every real value outside Git. `NODE_ENV` does not opt
+the app into development mode; use `APP_ENV=development` only on a private local machine.
+
+Production must set `TRUSTED_PROXIES` to the exact reverse-proxy addresses or bounded CIDRs that connect to
+the app (for example, the private ALB subnet CIDRs). Fastify trusts forwarded client-IP and HTTPS headers
+only from those networks. Do not use `0.0.0.0/0` or trust client-supplied forwarding headers directly.
 
 ## Troubleshooting
 

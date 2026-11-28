@@ -9,13 +9,19 @@ the tested case at that commit; it is not a claim that the app cannot be hacked.
 | --- | --- |
 | Malicious/oversized password, malformed stored work factor, legacy hash downgrade | passwords.test.ts; bounded native Argon2/scrypt work in hardening.test.ts |
 | Guess/replay/resend OTP; concurrent verification; resend or restart to reset guesses | otp.test.ts; PG lock-wait/concurrency variants |
+| Reissue OTPs repeatedly, spray requests to mailbox, or exhaust guesses across new OTPs | otp.test.ts daily request/verification caps, 5 guesses/code, 10-consecutive progressive lock and aggregate alert |
+| Lock a shared guard/admin account using only bad passwords | hardening.test.ts per-email/IP plus per-email progressive limits; valid credentials succeed even while the failure pair is locked |
 | Steal/revive old guard session during takeover, revoked login/OTP races | sessions.test.ts; old phone reads/writes denied; PG expiry after locks |
 | Type /admin, choose role at signup, forge account/hostel fields | authorization.test.ts complete route-role inventory; mandatory MFA |
 | Change object ID or use SQL-like ID to read/write another student/hostel | authorization.test.ts IDOR/assignment/allowlist cases; parameters rather than user SQL fragments |
 | Bypass or replace admin factor with email; replay TOTP/recovery code | authorization.test.ts real enrolment, RFC vectors, replay, counters and recovery use |
 | Forge gate key/grant, rotate key/PIN mid-request, upload duplicate identification | authorization.test.ts + flow.test.ts; key epoch/live PIN/scope checked in transaction |
 | Reset PIN brute-force budget with a known valid PIN/restart/another app | hardening.test.ts persistent failure counter; successes do not reset it |
+| Guess a PIN all day or use a known PIN without matching student context | hardening.test.ts escalating kiosk lock and 60-failure rolling daily cap; flow.test.ts requires matching room or roll number |
 | Forge Origin/forwarded IP/HTTPS, steal/inject a CSRF cookie or reuse pre-login proof | hardening.test.ts raw HTTP boundary; apiSecurity.test.ts refresh-once/no unsafe write retry and stalled-response-body timeout |
+| Omit trusted ALB proxy configuration or trust a spoofed client address | config validation requires bounded production `TRUSTED_PROXIES`; hardening.test.ts real proxy-hop forwarded-IP/HTTPS smoke |
+| Hold an SSE connection past the socket timeout or open unlimited streams | sessions.test.ts holds streams beyond 15 seconds, checks response headers and three-stream session cap |
+| Run multiple API instances and assume a publish reaches every connected client | Not supported: the in-process event bus is single-instance only; deployment documentation requires one API instance until shared pub/sub is implemented |
 | Oversized/malformed body; expose SQL/password/provider details in errors | hardening.test.ts sanitized 400/413/500; fixed log serializers and encrypted queue |
 | Inject executable content in UI or frame the app | CSP script/object/frame restrictions tested in hardening.test.ts; React text rendering/no raw HTML sink in current source. Independent browser payload review remains required |
 | Lose provider response/crash during mail delivery; resend/consume old code | hardening.test.ts encrypted payload, bounded retry, stale credential drop and lease recovery; provider acceptance can still duplicate mail after a crash |

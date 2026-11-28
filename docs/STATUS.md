@@ -50,7 +50,7 @@ send queue and announcement correction workflow are still pending.
 
 ## Verified
 
-- 93 automated tests pass on the complete security branch: the original auth/gate tests plus password/OTP/session/authorization hardening, deadlines, snooze, scope, leave/declarations,
+- 99 automated tests pass on the complete security branch: the original auth/gate tests plus password/OTP/session/authorization hardening, deadlines, snooze, scope, leave/declarations,
   holiday rules, notices, parcel and mess deduplication, new enrolment, delayed upload, replay protection,
   stopped-database backup restoration, single-process locking and abrupt-process-exit persistence.
 - API and React TypeScript checks pass; Vite production bundle builds.
@@ -85,7 +85,7 @@ send queue and announcement correction workflow are still pending.
 
 The old student-generated enrolment-code endpoints remain for compatibility with the inherited test slice;
 they are not exposed by the current UI. Remove them after the new workflow replaces all old callers.
-The login/gate rate limiters and live event bus are single-process; OTP quotas are database-backed. This is a local demonstration, not a tested
+Authentication, OTP and gate failure budgets are persisted in the database and shared across API processes. Live event delivery remains in-process and therefore supports one API instance only. This is a local demonstration, not a tested
 1,000–2,000-user production deployment. No AWS resources were created.
 
 ## Touch capture regression — corrected 27 November

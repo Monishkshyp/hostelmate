@@ -5,9 +5,9 @@ import fs from 'node:fs';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import type { Config } from './config.ts';
-import {installMonitoring,securitySummary} from './monitoring.ts';
-import {failureBudget} from './rateSecurity.ts';
-import {installHttpSecurity,sessionCookie} from './httpSecurity.ts';
+import {installMonitoring,recordSecurityEvent,securitySummary} from './monitoring.ts';
+import {progressiveFailureBudget} from './rateSecurity.ts';
+import {installHttpSecurity,directLoopbackRequest,sessionCookie} from './httpSecurity.ts';
 import {AuthBusyError} from './crypto.ts';
 import type { Db, Q } from './db.ts';
 import {encryptMfa,decryptMfa,newMfaSecret,totp,verifyTotp,newRecoveryCodes,normalizeRecovery} from './mfa.ts';
@@ -177,9 +177,10 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
     try{await db.query('SELECT 1');if(!emailAvailable)return reply.code(503).send({ok:false});return {ok:true};}
     catch{return reply.code(503).send({ok:false});}
   });
-  if (cfg.env !== 'production') {
+  if ((cfg.env === 'development' || cfg.env === 'test') && cfg.devMailboxEnabled) {
     // DEVELOPMENT ONLY: stands in for the student's inbox until a real email provider is configured.
-    app.get('/api/dev/mailbox', async (req) => {
+    app.get('/api/dev/mailbox', async (req,reply) => {
+      if(!directLoopbackRequest(req))return reply.code(404).send({error:'not_found'});
       const e = normEmail((req.query as any).email);
       await db.query("DELETE FROM dev_outbox WHERE subject='Your verification code' AND created_at<=now()-($1||' milliseconds')::interval",[String(cfg.otpTtlMs)]);
       return (await db.query('SELECT to_email, subject, body, created_at FROM dev_outbox WHERE to_email=$1 ORDER BY id DESC LIMIT 10', [e])).rows;
@@ -197,6 +198,7 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
       const ip=await consumeOtpQuota(q,H('otp-request-ip',req.ip),60,600_000);
       if(!ip)return false;
       if(!await consumeOtpQuota(q,H('otp-request-email',e),5,600_000))return false;
+      if(!await consumeOtpQuota(q,H('otp-request-daily-email',e),10,86_400_000))return false;
       const approved=(await q.query('SELECT 1 FROM approved_accounts WHERE email=$1',[e])).rows.length>0;
       if(!approved)return true;
       await lockOtpSubject(q,H('otp-subject',e));
@@ -223,9 +225,12 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
     const outcome=await db.tx(async q=>{
       if(!await consumeOtpQuota(q,H('otp-verify-ip',req.ip),200,600_000))return 'limited';
       if(!await consumeOtpQuota(q,H('otp-verify-email',e),30,600_000))return 'limited';
+      if(!await consumeOtpQuota(q,H('otp-verify-daily-email',e),30,86_400_000))return 'limited';
       // Unknown emails consume the same quotas but never create unbounded subject-lock rows.
       if(!(await q.query('SELECT 1 FROM approved_accounts WHERE email=$1',[e])).rows.length)return 'invalid';
       await lockOtpSubject(q,H('otp-subject',e));
+      const consecutive=await progressiveFailureBudget(q,H('otp-consecutive',e),10,86_400_000,60_000,30*60_000);
+      if(consecutive.blocked)return 'limited';
       const row=(await q.query(`SELECT id,code_hash,attempts,session_epoch FROM email_otps WHERE email=$1 AND consumed_at IS NULL AND expires_at>clock_timestamp() ORDER BY created_at DESC,id DESC LIMIT 1 FOR UPDATE`,[e])).rows[0];
       if(!row || row.attempts>=5)return 'invalid';
       const used=(await q.query('UPDATE email_otps SET attempts=attempts+1 WHERE id=$1 AND consumed_at IS NULL AND attempts<5 AND expires_at>clock_timestamp() RETURNING attempts',[row.id])).rows[0];
@@ -233,10 +238,12 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
       const expected=H('otp:'+e,code);
       if(!/^\d{6}$/.test(code)||!cryptoSafeEqual(row.code_hash,expected)){
         if(used.attempts>=5){await q.query('UPDATE email_otps SET consumed_at=now() WHERE id=$1',[row.id]);await clearDemoOtp(q,e);}
+        await consecutive.fail();
         return 'invalid';
       }
       await q.query('UPDATE email_otps SET consumed_at=now() WHERE id=$1',[row.id]);
       await clearDemoOtp(q,e);
+      await q.query('DELETE FROM auth_failure_limits WHERE key_hash=$1',[H('otp-consecutive',e)]);
       await q.query(`INSERT INTO accounts(email,role,student_id,hostel_id,email_verified_at)
         SELECT email,role,student_id,hostel_id,now() FROM approved_accounts WHERE email=$1 ON CONFLICT(email) DO NOTHING`,[e]);
       const account=(await q.query('SELECT id,status,session_epoch FROM accounts WHERE email=$1 FOR UPDATE',[e])).rows[0];
@@ -247,7 +254,7 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
       return 'verified';
     });
     if(outcome==='limited')return err(reply,429,'rate_limited','Too many requests. Try again later.');
-    if(outcome!=='verified')return bad();
+    if(outcome!=='verified'){if(outcome==='invalid')try{await recordSecurityEvent(db,'otp_failed');}catch{app.log.error('Security counter write failed');}return bad();}
     return {ok:true};
   });
 
@@ -265,6 +272,7 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
       await q.query('UPDATE sessions SET password_reset_ok_until=NULL,password_verified_at=clock_timestamp() WHERE id=$1',[a.sessionId]);
       await q.query('UPDATE sessions SET revoked_at=clock_timestamp() WHERE account_id=$1 AND id<>$2 AND revoked_at IS NULL',[a.accountId,a.sessionId]);
       await q.query('DELETE FROM duty_assignments WHERE account_id=$1 AND session_id<>$2',[a.accountId,a.sessionId]);
+      if(current.hasPassword)await transport.send(q,a.email,'Your password was changed','Your Hostel Mate password was changed. If you did not make this change, contact your college administrator immediately.');
       const token=await rotateSession(q,current);
       await audit(q,a,'auth.password_set');return {token,until:current.absoluteUntil};
     });
@@ -276,13 +284,21 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
   app.post('/api/auth/login', async (req, reply) => {
     const e = normEmail((req.body as any)?.email); const pw = (req.body as any)?.password;
     const generic = () => err(reply, 401, 'invalid_credentials', 'Email or password is incorrect.');
-    const allowed=await db.tx(async q=>await consumeOtpQuota(q,H('login-ip',req.ip),500,600_000)&&await consumeOtpQuota(q,H('login-email',e.slice(0,254)),20,600_000));
-    if(!allowed)return err(reply.header('Retry-After','600'),429,'rate_limited','Too many attempts. Try again later.');
-    if(typeof pw!=='string'||!pw.length||pw.length>PASSWORD_MAX_LENGTH)return generic();
     const acc = (await db.query(`SELECT id, password_hash, status, session_epoch FROM accounts WHERE email=$1`, [e])).rows[0];
-    const ok = await verifyPassword(pw, acc?.password_hash ?? null);
-    if (!ok || acc.status !== 'active') return generic();
-    const upgraded=passwordNeedsUpgrade(acc.password_hash) ? await hashPassword(pw):null;
+    const password=typeof pw==='string'?pw:'';
+    const ok = !!password&&password.length<=PASSWORD_MAX_LENGTH&&await verifyPassword(password, acc?.password_hash ?? null) && acc?.status==='active';
+    if (!ok) {
+      const email=e.slice(0,254),allowed=await db.tx(async q=>{
+        if(!await consumeOtpQuota(q,H('login-ip',req.ip),500,600_000))return {allowed:false,retry:600};
+        const pair=await progressiveFailureBudget(q,H('login-pair',`${email.length}:${email}${req.ip}`),10,86_400_000,15_000,30*60_000);
+        const global=await progressiveFailureBudget(q,H('login-email-global',email),30,86_400_000,30_000,60*60_000);
+        if(pair.blocked||global.blocked)return {allowed:false,retry:Math.max(pair.retryAfterSeconds,global.retryAfterSeconds)};
+        await pair.fail();await global.fail();return {allowed:true,retry:0};
+      });
+      if(!allowed.allowed)return err(reply.header('Retry-After',String(allowed.retry)),429,'rate_limited','Too many attempts. Try again later.');
+      return generic();
+    }
+    const upgraded=passwordNeedsUpgrade(acc.password_hash) ? await hashPassword(password):null;
     const started=await db.tx(async q=>{
       const current=(await q.query('SELECT password_hash,status,session_epoch FROM accounts WHERE id=$1 FOR UPDATE',[acc.id])).rows[0];
       // Never mint a session from a password superseded by a concurrent reset or account disable.
@@ -628,16 +644,16 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
 
   app.post('/api/gate/identify', async (req, reply) => {
     const k = await kioskFrom(req); if (!k) return err(reply, 401, 'kiosk_unpaired', 'This browser is not paired as a gate.');
-    const pin = String((req.body as any)?.pin ?? '');
+    const pin = String((req.body as any)?.pin ?? ''),identifier=String((req.body as any)?.identifier??'').trim().slice(0,80).toLocaleLowerCase('en-US');
     await expireStale(db);
     const result=await gateTx(req,k,async q=>{
-    const budget=await failureBudget(q,H('pin-limit',k.id),6,60_000);
-    if(budget.blocked)return {blocked:true};
-    const invalid=async()=>{await budget.fail();return {invalid:true};};
-    if(!/^\d{6}$/.test(pin))return invalid();
-    const p = (await q.query(`SELECT gp.id, gp.status, gp.student_id, gp.enrolment_session_id, st.name, st.status sstatus, sa.hostel_id, sa.room
+    const budget=await progressiveFailureBudget(q,H('pin-lock',k.id),6,86_400_000,60_000,60*60_000);
+    if(budget.blocked)return {blocked:true,retry:budget.retryAfterSeconds};
+    const invalid=async()=>{await budget.fail();const daily=await consumeOtpQuota(q,H('pin-daily-failures',k.id),60,86_400_000);return daily?{invalid:true}:{dailyBlocked:true};};
+    if(!/^\d{6}$/.test(pin)||!identifier)return invalid();
+    const p = (await q.query(`SELECT gp.id, gp.status, gp.student_id, gp.enrolment_session_id, st.name, st.roll_no, st.status sstatus, sa.hostel_id, sa.room
       FROM gate_pins gp JOIN students st ON st.id=gp.student_id JOIN student_assignments sa ON sa.student_id=st.id AND sa.effective_to IS NULL
-      WHERE gp.pin_hmac=$1 AND gp.status IN ('pending','active')`, [H('pin', pin)])).rows[0];
+      WHERE gp.pin_hmac=$1 AND gp.status IN ('pending','active') AND (lower(trim(sa.room))=$2 OR lower(trim(st.roll_no))=$2)`, [H('pin', pin),identifier])).rows[0];
     // Same response for unknown, wrong-gate, departed and not-yet-authorised PINs.
     if (!p || p.sstatus !== 'active' || p.hostel_id !== k.hostel_id) return invalid();
     if(!(await q.query("SELECT 1 FROM accounts a JOIN approved_accounts aa ON aa.email=a.email AND aa.student_id=a.student_id WHERE a.student_id=$1 AND a.role='student' AND a.status='active' AND aa.role='student'",[p.student_id])).rows.length)return invalid();
@@ -651,7 +667,8 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
     return { mode: 'action', student: { name: p.name, room: p.room, hostel: k.hostel_name }, presence: pr.presence,
              ticket: signTicket({ m: 'action', s: p.student_id, k: k.id, kv:k.key_epoch, pin: p.id, jti:randomToken(), iat:Date.now(), exp }) };
     });
-    if('blocked' in result)return err(reply.header('Retry-After','60'),429,'locked','Too many wrong PINs. Wait a minute.');
+    if('blocked' in result)return err(reply.header('Retry-After',String(result.retry)),429,'locked','Too many wrong PINs. Wait before trying again.');
+    if('dailyBlocked' in result)return err(reply.header('Retry-After','86400'),429,'daily_limit','This gate has reached its daily failed-identification limit. Contact the guard.');
     if('invalid' in result)return notRecognised(reply);
     return result;
   });
@@ -930,13 +947,21 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
 
   // Close hijacked SSE replies before shutdown so clients reconnect to the restarted server.
   const closeStreams=new Set<()=>void>();
+  const streamCounts=new Map<string,number>(),streamLimitPerSession=3;
   app.addHook('preClose',async()=>{for(const close of closeStreams)close();});
 
   // ---------- live updates (Server-Sent Events) ----------
   app.get('/api/stream', { preHandler: need() }, (req, reply) => {
     const a = req.auth!;
+    const active=streamCounts.get(a.sessionId)??0;
+    if(active>=streamLimitPerSession)return err(reply.header('Retry-After','30'),429,'stream_limit','Too many live update connections for this session.');
+    streamCounts.set(a.sessionId,active+1);
     reply.hijack();
-    reply.raw.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
+    req.raw.socket?.setTimeout(0);
+    reply.raw.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-store, no-transform', Connection: 'keep-alive', 'X-Accel-Buffering': 'no',
+      'X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Referrer-Policy':'same-origin',
+      'Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+      'Permissions-Policy':'camera=(), microphone=(), geolocation=(), payment=(), usb=()',...(cfg.env==='production'?{'Strict-Transport-Security':'max-age=31536000'}:{}) });
     reply.raw.write('retry: 3000\n\n');
     let closed=false;
     const recheck=async()=>{
@@ -954,7 +979,7 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
     };
     bus.on('live', on);
     const ping = setInterval(() => {void recheck().then(valid=>{if(valid)reply.raw.write(': ping\n\n');});},25_000);
-    const cleanup=()=>{closed=true;clearInterval(ping);bus.off('live',on);closeStreams.delete(close);};
+    const cleanup=()=>{if(closed)return;closed=true;clearInterval(ping);bus.off('live',on);closeStreams.delete(close);const left=(streamCounts.get(a.sessionId)??1)-1;if(left<=0)streamCounts.delete(a.sessionId);else streamCounts.set(a.sessionId,left);};
     const close=()=>{cleanup();reply.raw.end();};
     closeStreams.add(close);req.raw.on('close',cleanup);
   });

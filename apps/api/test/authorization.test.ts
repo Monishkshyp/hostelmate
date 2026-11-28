@@ -146,8 +146,8 @@ test('notification read/snooze IDs cannot select another student or hostel audie
 });
 test('removing an allowlist entry or disabling a student invalidates existing app and gate access',async t=>{
  const {db,login,activePin,gate}=await fixture(t),c=await login();const pin=await activePin();
- await db.query('DELETE FROM approved_accounts WHERE email=$1',[STUDENT]);assert.equal((await c.get('/api/me')).statusCode,401);assert.equal((await c.post('/api/gate/identify',{pin},gate)).statusCode,401);assert.equal((await c.post('/api/auth/login',{email:STUDENT,password:PW})).statusCode,401);
- await db.query('INSERT INTO approved_accounts(email,role,student_id) SELECT email,role,student_id FROM accounts WHERE email=$1',[STUDENT]);assert.equal((await c.get('/api/me')).statusCode,200);await db.query("UPDATE students SET status='checked_out' WHERE email=$1",[STUDENT]);assert.equal((await c.get('/api/me')).statusCode,401);assert.equal((await c.post('/api/gate/identify',{pin},gate)).statusCode,401);
+ await db.query('DELETE FROM approved_accounts WHERE email=$1',[STUDENT]);assert.equal((await c.get('/api/me')).statusCode,401);assert.equal((await c.post('/api/gate/identify',{pin, identifier:'102'},gate)).statusCode,401);assert.equal((await c.post('/api/auth/login',{email:STUDENT,password:PW})).statusCode,401);
+ await db.query('INSERT INTO approved_accounts(email,role,student_id) SELECT email,role,student_id FROM accounts WHERE email=$1',[STUDENT]);assert.equal((await c.get('/api/me')).statusCode,200);await db.query("UPDATE students SET status='checked_out' WHERE email=$1",[STUDENT]);assert.equal((await c.get('/api/me')).statusCode,401);assert.equal((await c.post('/api/gate/identify',{pin, identifier:'102'},gate)).statusCode,401);
 });
 test('guard allocation changes and admin MFA revocation are rechecked after pre-handlers',async t=>{
  const {db,login,another,studentId}=await fixture(t),guard=await login(GUARD),admin=await login(ADMIN,true),id=await studentId();await guard.post('/api/security/start-duty');
@@ -159,25 +159,25 @@ test('guard allocation changes and admin MFA revocation are rechecked after pre-
 
 test('gate-key rotation/revocation reject old keys and grants; keys never appear in overview or audits',async t=>{
  const {db,login,activePin,gate}=await fixture(t),admin=await login(ADMIN,true),c=await login(),pin=await activePin();
- const oldTicket=(await c.post('/api/gate/identify',{pin},gate)).json().ticket;
+ const oldTicket=(await c.post('/api/gate/identify',{pin, identifier:'102'},gate)).json().ticket;
  const rotated=await admin.post('/api/admin/gates/anna-gate-1/credential',{action:'rotate',reason:'Replace gate device'});assert.equal(rotated.statusCode,200);const key=rotated.json().pairingKey,h={'x-kiosk-key':key};
  assert.equal((await c.get('/api/gate/status',gate)).statusCode,401);assert.equal((await c.get('/api/gate/status',h)).statusCode,200);
  assert.equal((await c.post('/api/gate/action',{ticket:oldTicket,action:'IN_HOSTEL',clientEventId:'old_epoch_event'},h)).statusCode,401);
- const identity=(await c.post('/api/gate/identify',{pin},h)).json();assert.equal((await c.post('/api/gate/action',{ticket:identity.ticket,action:'IN_HOSTEL',clientEventId:'new_epoch_event'},h)).statusCode,200);
+ const identity=(await c.post('/api/gate/identify',{pin, identifier:'102'},h)).json();assert.equal((await c.post('/api/gate/action',{ticket:identity.ticket,action:'IN_HOSTEL',clientEventId:'new_epoch_event'},h)).statusCode,200);
  assert.ok(!(await admin.get('/api/admin/overview')).body.includes(key));assert.ok(!JSON.stringify((await db.query('SELECT details FROM audit_log')).rows).includes(key));assert.notEqual((await db.query("SELECT key_hash FROM kiosks WHERE id='anna-gate-1'")).rows[0].key_hash,key);
  assert.equal((await admin.post('/api/admin/gates/anna-gate-1/credential',{action:'revoke',reason:'Lost gate device'})).json().pairingKey,null);assert.equal((await c.get('/api/gate/status',h)).statusCode,401);
 });
 test('a gate event waiting behind key rotation or PIN revocation cannot commit',async t=>{
- const {db,login,another,activePin,gate,studentId}=await fixture(t),admin=await login(ADMIN,true),c=await login(),pin=await activePin(),id=await studentId();const ticket=(await c.post('/api/gate/identify',{pin},gate)).json().ticket;
+ const {db,login,another,activePin,gate,studentId}=await fixture(t),admin=await login(ADMIN,true),c=await login(),pin=await activePin(),id=await studentId();const ticket=(await c.post('/api/gate/identify',{pin, identifier:'102'},gate)).json().ticket;
  let armed=true;const hooked:Db={...db,tx:async fn=>{if(armed){armed=false;await admin.post(`/api/admin/students/${id}/revoke-pin`,{reason:'Lost gate PIN'});}return db.tx(fn);}};
  const delayed=new Client(await another(hooked));assert.equal((await delayed.post('/api/gate/action',{ticket,action:'IN_HOSTEL',clientEventId:'revoked_pin_event'},gate)).statusCode,401);assert.equal((await db.query('SELECT count(*)::int n FROM gate_events')).rows[0].n,0);
- await db.query("UPDATE gate_pins SET status='active' WHERE student_id=$1",[id]);const again=(await c.post('/api/gate/identify',{pin},gate)).json().ticket;
+ await db.query("UPDATE gate_pins SET status='active' WHERE student_id=$1",[id]);const again=(await c.post('/api/gate/identify',{pin, identifier:'102'},gate)).json().ticket;
  await db.query("UPDATE student_assignments SET hostel_id='ktm' WHERE student_id=$1 AND effective_to IS NULL",[id]);assert.equal((await c.post('/api/gate/action',{ticket:again,action:'IN_HOSTEL',clientEventId:'transferred_event'},gate)).statusCode,404);await db.query("UPDATE student_assignments SET hostel_id='anna' WHERE student_id=$1 AND effective_to IS NULL",[id]);
  let rotate=true;const changed:Db={...db,tx:async fn=>{if(rotate){rotate=false;await admin.post('/api/admin/gates/anna-gate-1/credential',{action:'rotate',reason:'Replace device'});}return db.tx(fn);}};
  const rotated=new Client(await another(changed));assert.equal((await rotated.post('/api/gate/action',{ticket:again,action:'IN_HOSTEL',clientEventId:'revoked_key_event'},gate)).statusCode,401);assert.equal((await db.query('SELECT count(*)::int n FROM gate_events')).rows[0].n,0);
 });
 test('tampered grants, cross-gate grants and concurrent grant replay cannot forge verification',async t=>{
- const {db,login,activePin,gate,otherGate}=await fixture(t),c=await login(),pin=await activePin(),ticket=(await c.post('/api/gate/identify',{pin},gate)).json().ticket;
+ const {db,login,activePin,gate,otherGate}=await fixture(t),c=await login(),pin=await activePin(),ticket=(await c.post('/api/gate/identify',{pin, identifier:'102'},gate)).json().ticket;
  assert.equal((await c.post('/api/gate/action',{ticket,action:'IN_HOSTEL',clientEventId:'cross_gate_event'},otherGate)).statusCode,401);
  assert.equal((await c.post('/api/gate/action',{ticket:ticket+'x',action:'IN_HOSTEL',clientEventId:'tampered_event'},gate)).statusCode,401);
  const results=await Promise.all(['same_grant_one','same_grant_two'].map(clientEventId=>c.post('/api/gate/action',{ticket,action:'IN_HOSTEL',clientEventId,queued:true},gate)));

@@ -66,14 +66,14 @@ test('guard-issued setup is hostel-bound and single-use; queued events deduplica
  assert.equal((await student.post(`/api/security/students/${alex}/setup-code`,{identityChecked:true})).status,403);assert.equal((await guard.post(`/api/security/students/${alex}/setup-code`,{identityChecked:false})).status,400);assert.equal((await other.post(`/api/security/students/${alex}/setup-code`,{identityChecked:true})).status,404);
  const issued=await guard.post(`/api/security/students/${alex}/setup-code`,{identityChecked:true});assert.equal(issued.status,200);assert.equal((await student.post('/api/gate/enrol',{code:issued.body.code},wrong)).status,400);
  const enrol=await student.post('/api/gate/enrol',{code:issued.body.code},gate);assert.equal(enrol.status,200);assert.equal((await student.post('/api/gate/enrol',{code:issued.body.code},gate)).status,400);assert.equal((await student.post('/api/gate/setup/complete',{ticket:enrol.body.ticket},gate)).status,200);
- const pin=(await db.query("SELECT body FROM dev_outbox WHERE to_email='alex@example.com' ORDER BY id DESC LIMIT 1")).rows[0].body.match(/PIN is (\d{6})/)[1];const identify=await student.post('/api/gate/identify',{pin},gate);assert.equal(identify.body.mode,'action');
+ const pin=(await db.query("SELECT body FROM dev_outbox WHERE to_email='alex@example.com' ORDER BY id DESC LIMIT 1")).rows[0].body.match(/PIN is (\d{6})/)[1];const identify=await student.post('/api/gate/identify',{pin, identifier:'102'},gate);assert.equal(identify.body.mode,'action');
  const body={ticket:identify.body.ticket,action:'OUT_COLLEGE',clientEventId:'offline_capture_001',occurredAt:new Date().toISOString(),queued:true};assert.equal((await student.post('/api/gate/action',body,gate)).status,200);assert.equal((await student.post('/api/gate/action',body,gate)).body.duplicate,true);assert.equal((await student.post('/api/gate/action',{...body,action:'IN_HOSTEL'},gate)).body.error,'event_conflict');assert.equal((await student.post('/api/gate/action',{...body,clientEventId:'future_event_001',occurredAt:new Date(Date.now()+3600_000).toISOString()},gate)).status,401);assert.equal((await new Client().post('/api/gate/action',body)).status,401);assert.equal((await student.post('/api/gate/action',{...body,clientEventId:'replayed_new_id_001'},gate)).body.error,'identification_used');
 });
 
 test('delayed upload keeps capture time and is accepted once after the short identification window',async()=>{
  const gate={'x-kiosk-key':keys['anna-gate-1']};
  const pin=(await db.query("SELECT body FROM dev_outbox WHERE to_email='alex@example.com' ORDER BY id DESC LIMIT 1")).rows[0].body.match(/PIN is (\d{6})/)[1];
- const identified=(await student.post('/api/gate/identify',{pin},gate)).body;
+ const identified=(await student.post('/api/gate/identify',{pin, identifier:'102'},gate)).body;
  // Simulate a server-signed identification minted ten minutes earlier, without a ten-minute test sleep.
  const payload=JSON.parse(Buffer.from(identified.ticket.split('.')[0],'base64url').toString());payload.iat=Date.now()-600_000;payload.exp=payload.iat+60_000;
  const encoded=Buffer.from(JSON.stringify(payload)).toString('base64url'),ticket=encoded+'.'+hmac('daily-test-secret','ticket',encoded);

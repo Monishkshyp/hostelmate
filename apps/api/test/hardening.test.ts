@@ -9,9 +9,11 @@ import {buildApp as browserApp} from './helpers/browser.ts';
 import {seedDemo} from '../src/seed.ts';
 import {hashPassword,hmac,passwordWork,AuthBusyError} from '../src/crypto.ts';
 import {queuedMail,deliverNext} from '../src/mailQueue.ts';
+import {securitySummary} from '../src/monitoring.ts';
+import http from 'node:http';
 
 const MASTER='hardening-only-fictional-secret-32-bytes',PW='Fictional hardening password';
-const cfg=loadConfig({env:'test',secret:MASTER,dataDir:'/tmp/hardening-unused'});
+const cfg=loadConfig({env:'test',secret:MASTER,dataDir:'/tmp/hardening-unused',devMailboxEnabled:true});
 async function fixture(t:any){const db=await openDb({memory:true,dataDir:cfg.dataDir});await migrate(db);const {kioskKeys}=await seedDemo(db,MASTER);t.after(()=>db.close());return {db,keys:kioskKeys};}
 async function proof(app:any,sid=''){
  const r=await app.inject({url:'/api/auth/csrf',headers:{cookie:sid}});assert.equal(r.statusCode,200);
@@ -32,6 +34,23 @@ test('CSRF requires a signed, expiring session-bound cookie/header pair and exac
  assert.equal((await app.inject({method:'POST',url:'/api/auth/logout',headers:await proof(app,sid)})).statusCode,200);
  const shell=await app.inject('/api/health');assert.deepEqual(shell.json(),{ok:true});assert.match(String(shell.headers['content-security-policy']),/script-src 'self'/);assert.equal(shell.headers['cache-control'],'no-store');
 });
+test('unset APP_ENV is production-safe; the development mailbox needs explicit dev mode, flag and direct loopback',async t=>{
+ const appEnv=process.env.APP_ENV,nodeEnv=process.env.NODE_ENV,secret=process.env.APP_SECRET;delete process.env.APP_ENV;delete process.env.NODE_ENV;delete process.env.APP_SECRET;
+ try{assert.throws(()=>loadConfig(),/APP_SECRET is required in production/);process.env.APP_ENV='test';assert.throws(()=>loadConfig(),/APP_SECRET is required in production/);}finally{if(appEnv!==undefined)process.env.APP_ENV=appEnv;else delete process.env.APP_ENV;if(nodeEnv!==undefined)process.env.NODE_ENV=nodeEnv;else delete process.env.NODE_ENV;if(secret!==undefined)process.env.APP_SECRET=secret;else delete process.env.APP_SECRET;}
+ const {db}=await fixture(t),base={...cfg,devMailboxEnabled:true};
+ const prod=await buildApp({...base,env:'production',publicOrigin:'https://localhost',trustedProxies:['127.0.0.1']},db);t.after(()=>prod.close());
+ assert.equal((await prod.inject({url:'/api/dev/mailbox?email=alex%40example.com',remoteAddress:'127.0.0.1',headers:{host:'localhost','x-forwarded-proto':'https'}})).statusCode,404);
+ const disabled=await buildApp({...base,env:'development',devMailboxEnabled:false},db);t.after(()=>disabled.close());
+ assert.equal((await disabled.inject({url:'/api/dev/mailbox?email=alex%40example.com'})).statusCode,404);
+ const enabled=await buildApp({...base,env:'development'},db);t.after(()=>enabled.close());
+ await db.query("INSERT INTO dev_outbox(to_email,subject,body) VALUES('alex@example.com','fixture','local only')");
+ assert.equal((await enabled.inject({url:'/api/dev/mailbox?email=alex%40example.com',remoteAddress:'192.0.2.4'})).statusCode,404);
+ assert.equal((await enabled.inject({url:'/api/dev/mailbox?email=alex%40example.com',remoteAddress:'127.0.0.1',headers:{'x-forwarded-for':'198.51.100.1'}})).statusCode,404);
+ assert.equal((await enabled.inject({url:'/api/dev/mailbox?email=alex%40example.com',remoteAddress:'127.0.0.1'})).json().length,1);
+ const csrf=await enabled.inject({url:'/api/auth/csrf',remoteAddress:'192.0.2.4'});assert.equal(csrf.json().developmentMailbox,false);
+ assert.equal((await enabled.inject({url:'/api/auth/csrf',remoteAddress:'127.0.0.1'})).json().developmentMailbox,true);
+ assert.equal((await enabled.inject({url:'/api/auth/csrf',remoteAddress:'127.0.0.1',headers:{'x-forwarded-for':'198.51.100.1'}})).json().developmentMailbox,false);
+});
 test('production rejects HTTP, unexpected Host and untrusted forwarded HTTPS; trusted proxy preserves secure cookies',async t=>{
  const {db}=await fixture(t),prod={...cfg,env:'production' as const,publicOrigin:'https://hostel.example.com',trustedProxies:['10.10.0.0/24']};
  const app=await buildApp(prod,db);t.after(()=>app.close());
@@ -41,9 +60,20 @@ test('production rejects HTTP, unexpected Host and untrusted forwarded HTTPS; tr
  const logout=await app.inject({method:'POST',url:'/api/auth/logout',remoteAddress:'10.10.0.2',headers:{host:'hostel.example.com','x-forwarded-proto':'https',cookie:String(r.headers['set-cookie']).split(';')[0],'x-csrf-token':r.json().token},payload:{}});assert.equal(logout.statusCode,200);assert.match(String(logout.headers['set-cookie']),/__Host-sid=.*; Path=\/;.*HttpOnly; Secure; SameSite=Lax/);
  assert.equal((await app.inject('/api/health')).statusCode,200);
  for(const over of [{secret:'short'},{publicOrigin:'http://example.com'},{publicOrigin:'https://example.com/path'},{databaseUrl:undefined},{trustedProxies:['0.0.0.0/0']}])assert.throws(()=>loadConfig({...prod,databaseUrl:'postgres://example.com/test',...over}));
+ assert.throws(()=>loadConfig({...prod,databaseUrl:'postgres://example.com/test',trustedProxies:[]}));
  const options=poolOptions({env:'production',databaseUrl:'postgres://example.com/test'});assert.equal((options.ssl as any).rejectUnauthorized,true);
  for(const query of ['sslmode=disable','sslmode=no-verify','sslrootcert=x','options=-csearch_path=evil'])assert.throws(()=>poolOptions({env:'production',databaseUrl:'postgres://example.com/test?'+query}));
   assert.throws(()=>poolOptions({env:'production',databaseUrl:'postgres://[invalid'}),(e:unknown)=>e instanceof Error&&!('input' in e));
+});
+test('production proxy-hop smoke honors forwarded HTTPS and client IP only from a configured proxy',async t=>{
+ const {db}=await fixture(t),prod={...cfg,env:'production' as const,publicOrigin:'https://hostel.example.com',trustedProxies:['127.0.0.1']};
+ const app=await buildApp(prod,db);app.get('/fixture-proxy-ip',async req=>({ip:req.ip,protocol:req.protocol}));t.after(()=>app.close());
+ await app.listen({port:0,host:'127.0.0.1'});const address=app.server.address();assert.ok(address&&typeof address!=='string');
+ const headers={host:'hostel.example.com','x-forwarded-for':'198.51.100.44','x-forwarded-proto':'https'},get=(path:string)=>new Promise<{status:number;headers:http.IncomingHttpHeaders;body:string}>((resolve,reject)=>{
+  const request=http.get({host:'127.0.0.1',port:address.port,path,headers},response=>{let body='';response.setEncoding('utf8');response.on('data',chunk=>body+=chunk);response.on('end',()=>resolve({status:response.statusCode??0,headers:response.headers,body}));});request.on('error',reject);
+ });
+ const observed=await get('/fixture-proxy-ip');assert.deepEqual(JSON.parse(observed.body),{ip:'198.51.100.44',protocol:'https'});
+ const csrf=await get('/api/auth/csrf');assert.equal(csrf.status,200);assert.match(String(csrf.headers['set-cookie']),/__Host-csrf=.*Secure/);assert.equal(csrf.headers['strict-transport-security'],'max-age=31536000');
 });
 test('oversized/malformed bodies and unexpected SQL failures expose no internals',async t=>{
  const {db}=await fixture(t),app=await buildApp(cfg,db);t.after(()=>app.close());app.get('/fixture-failure',async()=>{throw new Error('SELECT private_password FROM accounts; secret-123');});const headers=await proof(app);
@@ -53,15 +83,31 @@ test('oversized/malformed bodies and unexpected SQL failures expose no internals
 });
 test('login budgets survive another app instance and PIN success cannot erase failures',async t=>{
  const {db,keys}=await fixture(t),a=await browserApp(cfg,db),b=await browserApp(cfg,db);t.after(()=>a.close());t.after(()=>b.close());
- for(let i=0;i<20;i++)assert.equal((await (i%2?a:b).inject({method:'POST',url:'/api/auth/login',payload:{email:'unknown@example.com',password:PW}})).statusCode,401);
- assert.equal((await b.inject({method:'POST',url:'/api/auth/login',payload:{email:'unknown@example.com',password:PW},headers:{'x-forwarded-for':'1.2.3.4'}})).statusCode,429);
+ for(let i=0;i<10;i++)assert.equal((await (i%2?a:b).inject({method:'POST',url:'/api/auth/login',payload:{email:'unknown@example.com',password:PW}})).statusCode,401);
+ assert.equal((await b.inject({method:'POST',url:'/api/auth/login',payload:{email:'unknown@example.com',password:PW}})).statusCode,429);
+ assert.equal((await b.inject({method:'POST',url:'/api/auth/login',payload:{email:'unknown@example.com',password:PW},remoteAddress:'192.0.2.4'})).statusCode,401);
  const st=(await db.query("SELECT id FROM students WHERE email='alex@example.com'")).rows[0];
  await db.query('INSERT INTO accounts(email,role,student_id,hostel_id,email_verified_at,password_hash) SELECT email,role,student_id,hostel_id,now(),$1 FROM approved_accounts WHERE email=$2',[await hashPassword(PW),'alex@example.com']);
+ for(let i=0;i<10;i++)assert.equal((await b.inject({method:'POST',url:'/api/auth/login',payload:{email:'alex@example.com',password:'wrong fictional password'}})).statusCode,401);
+ assert.equal((await b.inject({method:'POST',url:'/api/auth/login',payload:{email:'alex@example.com',password:'wrong fictional password'}})).statusCode,429);
+ assert.equal((await b.inject({method:'POST',url:'/api/auth/login',payload:{email:'alex@example.com',password:PW}})).statusCode,200,'valid credentials must remain usable while the pair is locked');
  await db.query("INSERT INTO gate_pins(student_id,pin_hmac,status) VALUES($1,$2,'active')",[st.id,hmac(MASTER,'pin','482901')]);
- const identify=(pin:string,app=a)=>app.inject({method:'POST',url:'/api/gate/identify',headers:{'x-kiosk-key':keys['anna-gate-1']},payload:{pin}});
+ const identify=(pin:string,app=a)=>app.inject({method:'POST',url:'/api/gate/identify',headers:{'x-kiosk-key':keys['anna-gate-1']},payload:{pin,identifier:'102'}});
  for(let i=0;i<5;i++){assert.equal((await identify('999999')).statusCode,401);assert.equal((await identify('482901',b)).statusCode,200);}
  assert.equal((await identify('bad',b)).statusCode,401);assert.equal((await identify('482901')).statusCode,429);
  await db.query("UPDATE auth_failure_limits SET expires_at=clock_timestamp()-interval '1 second'");assert.equal((await identify('482901',b)).statusCode,200);
+});
+test('gate PIN guessing escalates and caps daily failures without blocking a correct PIN',async t=>{
+ const {db,keys}=await fixture(t),app=await browserApp(cfg,db);t.after(()=>app.close());const st=(await db.query("SELECT id FROM students WHERE email='alex@example.com'")).rows[0];
+ await db.query('INSERT INTO accounts(email,role,student_id,hostel_id,email_verified_at,password_hash) SELECT email,role,student_id,hostel_id,now(),$1 FROM approved_accounts WHERE email=$2',[await hashPassword(PW),'alex@example.com']);
+ await db.query("INSERT INTO gate_pins(student_id,pin_hmac,status) VALUES($1,$2,'active')",[st.id,hmac(MASTER,'pin','482901')]);
+ const identify=(pin:string)=>app.inject({method:'POST',url:'/api/gate/identify',headers:{'x-kiosk-key':keys['anna-gate-1']},payload:{pin,identifier:'102'}}),lockKey=hmac(MASTER,'pin-lock','anna-gate-1');
+ for(let i=0;i<60;i++){assert.equal((await identify('999999')).statusCode,401);await db.query('UPDATE auth_failure_limits SET locked_until=NULL WHERE key_hash=$1',[lockKey]);}
+ assert.equal((await db.query('SELECT hits FROM auth_rate_limits WHERE key_hash=$1',[hmac(MASTER,'pin-daily-failures','anna-gate-1')])).rows[0].hits,60);
+ assert.equal((await identify('999999')).statusCode,429);
+ assert.ok((await securitySummary(db)).alerts.some(alert=>alert.code==='gate_throttled'),'gate throttling must raise an administrator alert');
+ await db.query('UPDATE auth_failure_limits SET locked_until=NULL WHERE key_hash=$1',[lockKey]);
+ const valid=await identify('482901');assert.equal(valid.statusCode,200,JSON.stringify(valid.json()));
 });
 test('password work has a bounded queue and recovers capacity after failure',async()=>{
  let release!:()=>void;const hold=new Promise<void>(r=>release=r);

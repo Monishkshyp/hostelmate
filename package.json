@@ -6,7 +6,7 @@
     "apps/*"
   ],
   "scripts": {
-    "dev:api": "npm run dev -w apps/api",
+    "dev:api": "node scripts/project.mjs dev:api",
     "dev:web": "npm run dev -w apps/web",
     "db:migrate": "node scripts/project.mjs migrate",
     "db:seed": "node scripts/project.mjs seed",

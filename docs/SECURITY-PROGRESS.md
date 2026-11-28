@@ -225,11 +225,17 @@ work has four active slots and sixteen queued slots, and database pools have con
 Unexpected errors return a generic 500/request ID. Log serializers omit raw URLs, query strings, headers,
 bodies, SQL errors and provider details. Known validation/session failures retain controlled messages.
 
-Login quotas are persistent: 20 attempts/email and 500/source-IP per ten minutes. Setup redemption has six
-attempts per five minutes/account or gate. PIN identification counts six failures/minute/gate under a
-transaction lock, with no reset on success. Valid scans do not consume that budget. These fixed windows
-can cause temporary denial after deliberate failures and need hosted/shared-NAT tuning. Quotas persist
-across restarts/processes; the password concurrency cap is per process, not a global cluster capacity limit.
+Login quotas are persistent: bad passwords count against a 10-failure per-email/IP rolling-day threshold
+and a 30-failure global per-email rolling-day threshold, each with progressive backoff, plus 500 failures
+per source IP per ten minutes. Correct credentials are verified before these failure locks, preserving a
+legitimate sign-in route during a targeted lockout. Gate PIN identification requires the current room or
+roll number in addition to the PIN, and has a progressive six-failure lock plus a 60-failure rolling-day
+kiosk cap. OTP requests and verification have per-email rolling-day caps and consecutive-failure backoff.
+These controls can still cause temporary denial after deliberate failures and need hosted/shared-NAT
+tuning. Quotas persist across restarts/processes; the password concurrency cap is per process, not a global
+cluster capacity limit. Follow-up review fixes and their regression tests are on
+`security/review-findings` based on `acc7792`; see [SECURITY-OPERATIONS](SECURITY-OPERATIONS.md) for current
+thresholds and [SECURITY-ABUSE-TESTS](SECURITY-ABUSE-TESTS.md) for abuse coverage.
 
 Production requires PostgreSQL, a random stable master secret of at least 32 bytes, certificate-verified
 TLS and no URL options that can override TLS settings. Startup checks migrations and rejects owner/admin
