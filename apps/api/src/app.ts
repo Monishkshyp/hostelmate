@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import type { Config } from './config.ts';
+import {installMonitoring,securitySummary} from './monitoring.ts';
 import {failureBudget} from './rateSecurity.ts';
 import {installHttpSecurity,sessionCookie} from './httpSecurity.ts';
 import {AuthBusyError} from './crypto.ts';
@@ -58,6 +59,7 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
 
   const H = (purpose: string, v: string) => hmac(cfg.secret, purpose, v);
   installHttpSecurity(app,cfg);
+  installMonitoring(app,db);
   app.addHook('preValidation',async(req,reply)=>{
     const id=(req.params as any)?.id;if(id===undefined)return;
     const gateRoute=req.routeOptions.url?.startsWith('/api/admin/gates/');
@@ -383,7 +385,7 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
         await audit(q,{accountId:row.account_id,sessionId:row.id},'auth.logged_out');
       });
     }
-    reply.clearCookie(sessionCookie(cfg),{path:'/'});publish({type:'session'});return {ok:true};
+    reply.clearCookie(sessionCookie(cfg),{path:'/',secure:cfg.env==='production',httpOnly:true,sameSite:'lax'});publish({type:'session'});return {ok:true};
   });
   app.post('/api/auth/logout-all',{preHandler:need()},async(req,reply)=>{
     await db.tx(async q=>{
@@ -394,7 +396,7 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
       await q.query('DELETE FROM duty_assignments WHERE account_id=$1',[a.accountId]);
       await audit(q,a,'auth.logged_out_everywhere');
     });
-    reply.clearCookie(sessionCookie(cfg),{path:'/'});publish({type:'session'});return {ok:true};
+    reply.clearCookie(sessionCookie(cfg),{path:'/',secure:cfg.env==='production',httpOnly:true,sameSite:'lax'});publish({type:'session'});return {ok:true};
   });
 
   app.get('/api/me', { preHandler: needAuth() }, async (req) => {
@@ -732,9 +734,10 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
       return {revoked:rows.length};
     });
     if(!result)return err(reply,404,'not_found','Account not found.');
-    if(id===req.auth!.accountId)reply.clearCookie(sessionCookie(cfg),{path:'/'});
+    if(id===req.auth!.accountId)reply.clearCookie(sessionCookie(cfg),{path:'/',secure:cfg.env==='production',httpOnly:true,sameSite:'lax'});
     publish({type:'session'});return result;
   });
+  app.get('/api/admin/security',{preHandler:need('admin')},async()=>securitySummary(db));
   app.get('/api/admin/overview', { preHandler: need('admin') }, async () => {
     await expireStale(db);
     const accounts = (await db.query(`SELECT a.id, aa.email, aa.role, aa.hostel_id, (a.id IS NOT NULL) registered, (a.password_hash IS NOT NULL) has_password FROM approved_accounts aa LEFT JOIN accounts a ON a.email=aa.email ORDER BY aa.role, aa.email`)).rows;

@@ -1,0 +1,13 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import {execFileSync} from 'node:child_process';
+const container=process.env.TEST_POSTGRES_CONTAINER,root=process.env.RUNNER_TEMP;
+if(process.env.GITHUB_ACTIONS!=='true'||!container||!/^[-_a-zA-Z0-9]+$/.test(container)||!root)throw new Error('Disposable CI service required');
+const dir=fs.mkdtempSync(path.join(root,'hostelmate-test-tls-')),cert=path.join(dir,'server.crt'),key=path.join(dir,'server.key');
+execFileSync('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-days','1','-keyout',key,'-out',cert,'-subj','/CN=localhost','-addext','subjectAltName=DNS:localhost,IP:127.0.0.1'],{stdio:'ignore'});
+fs.chmodSync(key,0o600);
+for(const name of ['server.crt','server.key'])execFileSync('docker',['cp',path.join(dir,name),container+':/tmp/hostelmate-'+name],{stdio:'ignore'});
+execFileSync('docker',['exec','-u','root',container,'chown','postgres:postgres','/tmp/hostelmate-server.key','/tmp/hostelmate-server.crt']);
+execFileSync('docker',['exec','-u','root',container,'chmod','600','/tmp/hostelmate-server.key']);
+for(const sql of ["ALTER SYSTEM SET ssl='on'","ALTER SYSTEM SET ssl_cert_file='/tmp/hostelmate-server.crt'","ALTER SYSTEM SET ssl_key_file='/tmp/hostelmate-server.key'",'SELECT pg_reload_conf()'])execFileSync('docker',['exec',container,'psql','-U','hostelmate_test','-d','hostelmate_test','-v','ON_ERROR_STOP=1','-c',sql],{stdio:'ignore'});
+fs.appendFileSync(process.env.GITHUB_ENV,'TEST_PG_CA='+cert+'\n');

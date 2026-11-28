@@ -49,7 +49,7 @@ Keys are purpose-separated HMACs, without raw email/IP in the counter table. A r
 instance or a restart cannot reset quotas. Unknown addresses receive the same request response body and
 status, without account/challenge creation. These are fixed windows, not sliding windows; boundary bursts
 are possible. Response timing is not constant, particularly with an eventual external delivery adapter.
-The existing login/gate limiters remain separate and in memory. Shared-NAT capacity and proxy trust still
+At this step login/gate limits were still in memory; step 5 replaces them. Shared-NAT capacity and proxy trust still
 need deployment-specific review; untrusted forwarding headers currently cannot select a new source IP.
 
 The plaintext development verification message is deleted on resend, successful use or attempt exhaustion.
@@ -58,7 +58,7 @@ OTP hashes and quota rows are purged after one day plus the sweep interval. Back
 contents until backup retention removes them; deletion from the live database does not erase old backups.
 
 Production has no development mailbox route and refuses OTP issuance with the development mailer (503).
-There is still **no real email provider** in the server entry point. The explicit adapter interface is tested
+At this step there was no real provider in the server entry point; step 5 adds the encrypted SES adapter. The explicit adapter interface is tested
 with a fictional in-memory transport; this does not establish real delivery. Before enabling recovery on a
 host, implement a durable mail queue/provider with bounded retries and sanitized logs. An external send
 cannot be undone by a database rollback, so the mock/DB-outbox rollback test is not a delivery guarantee.
@@ -254,7 +254,7 @@ verify them there. Production checks deliberately fail closed until configured.
 Validation: 87 local tests passed, TypeScript/Vite and real HTTP/SSE/restart smoke passed. Six new suites
 exercise CSRF/session binding, proxy forgery, secure cookies, malformed/oversized requests, sanitized
 failures, persistent login/gate budgets, bounded password work and encrypted mail retry/lease recovery.
-CI additionally exercises the real PostgreSQL runtime grants; its result is recorded with the PR.
+CI passed 87 tests and 56 PostgreSQL checks, including the real runtime grants (run 46126941872). The first attempt hit a native Node/V8 JIT crash; the fresh-runner retry passed without suppressing tests.
 
 References:
 - https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html
@@ -262,7 +262,47 @@ References:
 - https://node-postgres.com/features/ssl
 - https://docs.aws.amazon.com/AWSJavaScriptSDK/v3/latest/client/sesv2/command/SendEmailCommand/
 
-## Remaining
+## 6. Recovery, monitoring and explicit abuse coverage — implemented on security/recovery-monitoring
 
-6. Encrypted backup/restore, monitoring and the complete explicit abuse review. Independent review and
-actual deployment controls remain required before official data. Outpass work and hosting remain paused.
+Encrypted backups stream through AES-256-GCM with random nonces and authenticated headers. They use a
+separate owner-only 32-byte key and exclusive output publication; a failed source cannot publish a backup.
+Local PGlite backup holds the existing ownership lock, refuses running/uncertain ownership and includes
+only database/dev-secret/pairing-key files. Restore authenticates the entire archive before extraction,
+rejects links/traversal/absolute paths/duplicates and requires a new destination. Temporary cleartext has
+private permissions and is removed afterwards; operating-system disk encryption remains necessary.
+
+PostgreSQL uses consistent custom-format pg_dump snapshots and verified archive authentication before
+pg_restore. The operator CLI enforces verified TLS and an empty isolated destination, restoring in one
+transaction without clean/drop. Matching trusted PostgreSQL client tools are required. Database roles,
+APP_SECRET, host configuration and browser queues are separate recovery dependencies. Snapshot rollback
+can resurrect historical sessions/codes: isolate the restore, revoke/reconcile access and newer events
+before any cutover. The runbook documents these boundaries; no actual running-demo backup was touched.
+
+Six fixed security-event categories are aggregated by database hour, without identities/credentials or
+attacker-controlled labels, and retained seven days. Administrator Settings exposes an MFA-protected
+summary, coarse current-hour alerts and failed/delayed mail counts. No external receiver or off-device
+backup is configured, and the UI says so. Database outages can stop counters; external liveness/readiness,
+log, backup-freshness and delivery monitoring still need host setup. The production mailbox capability is
+explicit so the UI does not offer the local demo mailbox in production.
+
+SECURITY-ABUSE-TESTS.md maps explicit attacks to tests and calls out absent payment/upload/AI features.
+SECURITY-OPERATIONS.md covers encrypted backup commands, key custody, incident revocation, lost factors,
+owner-only break-glass with a second reviewer, restored-access reconciliation and the review/release gate.
+There is no new email-only MFA bypass and no owner-level reset was executed. This implementation is not
+an independent security sign-off.
+
+Local validation: 93 tests, TypeScript/Vite build, repository hygiene and real HTTP/SSE/restart smoke.
+New drills recover stable student IDs, immutable events, usable passwords and administrator MFA; they
+reject wrong keys/corruption, failed sources, unsafe archives and overwrite attempts. Browser API tests
+check signed-proof refresh and refusal to blindly retry network/500 failures. CI run 46128021647 also passed 93 tests plus 63 PostgreSQL checks, including a real custom-format
+dump/restore and a trusted/untrusted-certificate handshake. A disposable browser verified password login,
+MFA recovery-code entry, session reload and the Settings security panel with no console errors observed.
+No physical-device, real mail or hosted deployment result is claimed; final commit checks are linked in PR #13.
+
+## Before release
+
+Both remaining code stages are prepared for review, not deployed. Independent review, merge/integration,
+real HTTPS/proxy/CA/runtime-role validation, verified SES sending/receipt/bounces, off-device backup/restore,
+external alert delivery and representative capacity/device tests remain release gates. Hosting and outpass
+work remain paused; official records must wait for those gates. No claim of being impossible to hack or
+ready for 1,000–2,000 users is made.

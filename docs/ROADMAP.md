@@ -63,3 +63,7 @@ Complete security/load testing before claiming readiness for 1,000–2,000 daily
 4. Review one another's code. Merge after the relevant checks pass and update STATUS/Issues.
 
 This is a suggested workflow, not an assignment of your friend's responsibilities. Choose the split together.
+
+## Security series release gates
+
+Stages 1–6 are prepared in stacked review branches. SECURITY-ABUSE-TESTS.md and SECURITY-OPERATIONS.md track the remaining independent review, merge integration, hosted HTTPS/proxy/CA/role validation, SES receipt/bounces, off-device restore and external alerts. No production readiness or 2,000-user capacity is claimed.

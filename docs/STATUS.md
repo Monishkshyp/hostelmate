@@ -50,7 +50,7 @@ send queue and announcement correction workflow are still pending.
 
 ## Verified
 
-- 81 automated tests pass: the original auth/gate tests plus password/OTP/session/authorization hardening, deadlines, snooze, scope, leave/declarations,
+- 93 automated tests pass on the complete security branch: the original auth/gate tests plus password/OTP/session/authorization hardening, deadlines, snooze, scope, leave/declarations,
   holiday rules, notices, parcel and mess deduplication, new enrolment, delayed upload, replay protection,
   stopped-database backup restoration, single-process locking and abrupt-process-exit persistence.
 - API and React TypeScript checks pass; Vite production bundle builds.
@@ -148,3 +148,12 @@ PostgreSQL configuration, runtime-role/migration checks, persistent login/gate l
 sanitary server errors and an encrypted SES queue. 87 local tests, build and HTTP restart smoke pass.
 The branch is pending review/merge and has not changed the running app. No real sender or hosted TLS was
 configured; provider/IAM/host validation remain deployment requirements. See SECURITY-PROGRESS.md.
+
+## Recovery and monitoring branch — 28 November 2026
+
+Stage 6 adds authenticated encrypted local/PostgreSQL backups, exclusive restores into new destinations,
+restore drills that preserve password/MFA/history, aggregate security counters and an MFA-protected
+Settings panel. The operations runbook and explicit abuse matrix record independent/deployment checks.
+No off-device backup, external alert receiver or independent sign-off is claimed. The running demo is
+untouched; all security stages are review branches. Stage 5 CI passed 87 tests plus 56 PostgreSQL checks
+on a fresh-runner retry after an initial native V8 crash. See SECURITY-OPERATIONS.md for recovery commands.
