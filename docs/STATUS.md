@@ -176,3 +176,22 @@ The [costed staging proposal](AWS-STAGING-PLAN.md) describes an AWS-provided Clo
 a private ALB and a separate private RDS PostgreSQL database. Paid provisioning, infrastructure validation
 and live deployment tests remain pending. Main is unchanged. Staging-readiness PR #18's existing Node pin
 and browser-verification commit passed CI; these documentation updates require only the repository check.
+
+## Free-plan staging deployment — 29 November 2026 (in progress)
+
+The seven-day RDS creation request was rejected by the AWS Free plan and the first stack rolled back.
+The owner explicitly required staying on Free, fictional data only, and the longest automatic backup
+retention the plan permits. The retry requests one day; the live maximum still needs verification.
+Production backup policy is unchanged by this staging-only exception. No main merges are authorized.
+
+A monthly gross-usage budget named `HostelMate-Staging-Monthly-Gross-Usage` now has separate actual-cost
+email alerts above US$1 and US$5, excluding credits/refunds. API readback verified the thresholds and
+recipient, not inbox delivery. Alerts are delayed warnings, not spending stops.
+
+Infrastructure templates pass cfn-lint 1.61.0 and the project cfn-guard 3.4.0 policy. Eight negative probes
+reject public/unencrypted/unmanaged/no-backup/unprotected DB configurations, a non-staging marker,
+optional IMDSv2 and public app-host ingress. Build and operator TypeScript checks pass. AWS accepted
+the Free-plan foundation change set and provisioning is in progress. No live app test is claimed yet.
+
+See [the staging runbook](../infra/aws/staging/README.md) for reuse of retained resources and explicit
+cleanup order. Exact operational IDs are collected outside Git by the read-only inventory tool.

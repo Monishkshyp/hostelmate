@@ -1,7 +1,8 @@
 # AWS staging proposal — 29 November 2026
 
-Status: costed proposal, awaiting the owner's resource/cost decision. This is not an implemented or
-validated infrastructure template. Deploy the reviewed security stack on a staging branch; keep main
+Status: the owner approved staging, then explicitly required keeping the AWS Free plan after AWS
+refused seven-day backup retention. The Free-plan revision uses fictional test data only. Infrastructure
+implementation and live verification progress are recorded in the staging runbook. Deploy the reviewed security stack on a staging branch; keep main
 and the laptop demo unchanged. Use fictional records and a fresh database, never a copy of live data.
 
 ## Proposed resources and purpose
@@ -38,7 +39,8 @@ require verified TLS. Do not describe this proposal as TLS on every hop.
 CloudFront's default certificate forces the `TLSv1` security policy, even if a stricter value is supplied
 in a template. Current browsers can negotiate modern TLS, but old TLS clients are not excluded at the
 handshake. This is an AWS-provided-domain limitation, not something an app setting fixes. A custom
-domain/certificate and modern minimum policy are the preferred next step before official student data.
+domain/certificate and modern minimum policy are the preferred next step before official student data. Production backup retention must be reviewed separately and must not inherit
+the reduced Free-plan staging setting.
 Do not mark strict viewer TLS or an encrypted origin path verified without demonstrating them.
 
 Security requirements for the eventual implementation:
@@ -65,7 +67,8 @@ Security requirements for the eventual implementation:
   process arguments and browser bundles. Generate new staging values. Keep the real SES address private.
 - Keep EC2 CPU credit mode standard to avoid surplus credit charges. Disable unapproved RDS storage
   autoscaling. Require a fresh estimate before resizing either instance or storage.
-- Keep encrypted DB backups with seven-day retention and deletion protection. Retain stateful resources
+- For this Free-plan staging environment only, use the longest automatic backup retention AWS accepts
+  (initial retry: one day; verify the live setting and the next higher value), with encryption and deletion protection. Retain stateful resources
   on stack replacement/deletion; require an explicit cleanup decision for retained billable resources.
 
 ## Cost estimate
@@ -93,7 +96,9 @@ US$42–48 before tax; keeping resources after the demo continues billing. Reche
 
 The project currently reports US$100 promotional credits and an active Free plan. Eligible charges can
 consume these credits; no assumption is made that every charge is eligible. Do not silently upgrade the
-plan. Set cost alerts against gross usage before credits if supported, and verify the notifications.
+plan. A monthly gross-usage AWS Budget is configured with separate actual-cost email alerts above US$1 and
+US$5, excluding credits/refunds. Readback verified both thresholds and the approved recipient. This tracks
+credit consumption as well as uncovered usage; it is not evidence that an email reached the inbox.
 Alerts are not an automatic spending stop. Agree the review/cleanup date with the owner after deployment.
 
 Stopping EC2 alone does not stop ALB, RDS storage, secrets or retained-resource charges. Stopping RDS

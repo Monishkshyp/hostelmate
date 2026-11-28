@@ -36,3 +36,9 @@
   identifier. It clears the gate-wide daily ceiling and temporary lock; a supplied identifier also clears
   that identifier's lock. Every successful unlock is audited and requires an in-person identity check
   as the operating procedure. Server authorization remains authoritative if duty changes while the form is open.
+
+- 29 November 2026: Keep the AWS Free plan; do not upgrade it. The public staging environment contains
+  fictional test records only and uses the longest automatic RDS backup retention that this Free plan
+  accepts. This is an explicit staging-only exception to the proposed seven-day retention, not a
+  production security baseline. Track costs before credits with US$1/US$5 email alerts and keep a
+  complete resource inventory/cleanup runbook. No merges into main are authorized.

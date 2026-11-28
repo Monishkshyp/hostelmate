@@ -1,0 +1,45 @@
+# Staging invariants. The AWS managed registry is an additional reference:
+# https://github.com/aws-cloudformation/aws-guard-rules-registry
+let dbs = Resources.*[ Type == 'AWS::RDS::DBInstance' ]
+rule private_encrypted_database when %dbs !empty {
+  %dbs.Properties.PubliclyAccessible == false
+  %dbs.Properties.StorageEncrypted == true
+  %dbs.Properties.ManageMasterUserPassword == true
+  %dbs.Properties.BackupRetentionPeriod >= 1
+  Metadata.StagingOnly == true
+  %dbs.Properties.DeletionProtection == true
+  %dbs.DeletionPolicy == 'Retain'
+  %dbs.UpdateReplacePolicy == 'Retain'
+}
+let buckets = Resources.*[ Type == 'AWS::S3::Bucket' ]
+rule private_release_storage when %buckets !empty {
+  %buckets.Properties.PublicAccessBlockConfiguration.BlockPublicAcls == true
+  %buckets.Properties.PublicAccessBlockConfiguration.IgnorePublicAcls == true
+  %buckets.Properties.PublicAccessBlockConfiguration.BlockPublicPolicy == true
+  %buckets.Properties.PublicAccessBlockConfiguration.RestrictPublicBuckets == true
+  %buckets.Properties.BucketEncryption.ServerSideEncryptionConfiguration !empty
+  %buckets.Properties.VersioningConfiguration.Status == 'Enabled'
+  %buckets.DeletionPolicy == 'Retain'
+}
+let hosts = Resources.*[ Type == 'AWS::EC2::Instance' ]
+rule metadata_and_disk_security when %hosts !empty {
+  %hosts.Properties.MetadataOptions.HttpTokens == 'required'
+  %hosts.Properties.BlockDeviceMappings.*.Ebs.Encrypted == true
+  %hosts.Properties.CreditSpecification.CPUCredits == 'standard'
+}
+let ingress = Resources.*[ Type == 'AWS::EC2::SecurityGroupIngress' ]
+rule no_public_ingress when %ingress !empty {
+  %ingress.Properties.CidrIp not exists
+  %ingress.Properties.CidrIpv6 not exists
+  %ingress.Properties.SourceSecurityGroupId exists
+}
+let secrets = Resources.*[ Type == 'AWS::SecretsManager::Secret' ]
+rule generated_retained_secrets when %secrets !empty {
+  %secrets.Properties.GenerateSecretString exists
+  %secrets.Properties.SecretString not exists
+  %secrets.DeletionPolicy == 'Retain'
+}
+let balancers = Resources.*[ Type == 'AWS::ElasticLoadBalancingV2::LoadBalancer' ]
+rule private_origin when %balancers !empty {
+  %balancers.Properties.Scheme == 'internal'
+}
