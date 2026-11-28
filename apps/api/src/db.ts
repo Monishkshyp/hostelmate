@@ -17,9 +17,11 @@ export interface Db extends Q {
 }
 
 export function poolOptions(opts:{databaseUrl?:string;env?:string;databaseCaFile?:string}):pg.PoolConfig{
-  if(opts.env==='production'){
-    const u=new URL(opts.databaseUrl!);
-    if(!['postgres:','postgresql:'].includes(u.protocol)||[...u.searchParams.keys()].some(k=>k!=='application_name'))throw new Error('Production DATABASE_URL must not override TLS or connection settings');
+  if(opts.databaseUrl){
+    let u:URL;try{u=new URL(opts.databaseUrl);}catch{throw new Error('Invalid database connection configuration');}
+    // URL errors carry an `input` property that can expose credentials in startup/CLI diagnostics.
+    if(!['postgres:','postgresql:'].includes(u.protocol))throw new Error('Invalid database connection protocol');
+    if(opts.env==='production'&&[...u.searchParams.keys()].some(k=>k!=='application_name'))throw new Error('Production DATABASE_URL must not override TLS or connection settings');
   }
   return {connectionString:opts.databaseUrl,max:10,connectionTimeoutMillis:5000,statement_timeout:5000,lock_timeout:3000,idle_in_transaction_session_timeout:10000,
     ...(opts.env==='production'?{ssl:{rejectUnauthorized:true,...(opts.databaseCaFile?{ca:fs.readFileSync(opts.databaseCaFile,'utf8')}:{})}}:{})};

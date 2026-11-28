@@ -43,6 +43,7 @@ test('production rejects HTTP, unexpected Host and untrusted forwarded HTTPS; tr
  for(const over of [{secret:'short'},{publicOrigin:'http://example.com'},{publicOrigin:'https://example.com/path'},{databaseUrl:undefined},{trustedProxies:['0.0.0.0/0']}])assert.throws(()=>loadConfig({...prod,databaseUrl:'postgres://example.com/test',...over}));
  const options=poolOptions({env:'production',databaseUrl:'postgres://example.com/test'});assert.equal((options.ssl as any).rejectUnauthorized,true);
  for(const query of ['sslmode=disable','sslmode=no-verify','sslrootcert=x','options=-csearch_path=evil'])assert.throws(()=>poolOptions({env:'production',databaseUrl:'postgres://example.com/test?'+query}));
+  assert.throws(()=>poolOptions({env:'production',databaseUrl:'postgres://[invalid'}),(e:unknown)=>e instanceof Error&&!('input' in e));
 });
 test('oversized/malformed bodies and unexpected SQL failures expose no internals',async t=>{
  const {db}=await fixture(t),app=await buildApp(cfg,db);t.after(()=>app.close());app.get('/fixture-failure',async()=>{throw new Error('SELECT private_password FROM accounts; secret-123');});const headers=await proof(app);
