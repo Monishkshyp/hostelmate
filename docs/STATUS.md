@@ -104,3 +104,23 @@ ignores descendant capture-loss events and cancels only when the gesture's actua
 This applies to the page surface and dock. Regression tests replay that touch-specific capture transfer.
 Desktop browser drag checks pass, and the project owner subsequently confirmed the fix on the iPhone.
 Pointer-event reference: https://www.w3.org/TR/pointerevents3/#implicit-pointer-capture
+
+## Outpass form correction — 28 November 2026
+
+The fix/outpass-form branch fixes the reported phone form and silent-submit failures. Date/time inputs
+stay within the form width, with a single-column time layout on very narrow screens. Explicit field
+validation replaces invisible native constraint blocking; each invalid field has a message, and server
+errors are shown beside Create outpass. Native input events update the draft immediately, including
+Safari date/time edits, and keyboard viewport changes keep the focused control in its scroller.
+
+The server rejects new same-day requests after 7:30 PM, while preserving future-date booking and
+idempotent retries of an already-created pass. An unused pass becomes Expired when its departure window
+closes, rather than remaining Ready for gate until 9 PM. Verified departures can still return late;
+no return is blocked by the departure cutoff. No database migration is needed for this correction.
+
+Validation: 40 tests pass, TypeScript/Vite build, repository hygiene and real HTTP/SSE/restart smoke.
+Disposable in-app browser: the reported 11:35 PM input shows cutoff/field errors; a future pass creates
+and cancels with history retained. At 320px and 390px, measured form/field overflow is absent. Native
+calendar/time edits clear stale errors and their values survive reload. No console errors observed.
+These are browser viewport checks, not a new physical-iPhone keyboard/safe-area result. Security PRs and
+public hosting remain separate; this branch does not merge or deploy them.

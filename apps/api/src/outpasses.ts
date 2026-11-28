@@ -16,8 +16,10 @@ const phone = (v: unknown) => {
   return s;
 };
 const iso = (v: any) => v ? new Date(v).toISOString() : null;
+const departureCutoff = (out:Date) => at(dayAt(out),'19:30');
+const cutoffSql = "(((planned_out AT TIME ZONE 'Asia/Kolkata')::date + time '19:30') AT TIME ZONE 'Asia/Kolkata')";
 export function outpassDto(r: any, now: Date) {
-  const expired = r.status === 'created' && +new Date(r.planned_in) <= +now;
+  const expired = r.status === 'created' && (+new Date(r.planned_in) <= +now || +departureCutoff(new Date(r.planned_out)) < +now);
   return {
     id:r.id, studentId:r.student_id, studentName:r.student_name, roll:r.roll_no,
     hostelId:r.hostel_id, room:r.room, contactPhone:r.contact_phone,
@@ -32,13 +34,13 @@ export function outpassDto(r: any, now: Date) {
 export async function listOutpasses(q: Q, now: Date, scope: {studentId?: string; hostelId?: string}) {
   const rows = (await q.query(`SELECT p.*,st.name student_name,st.roll_no FROM outpasses p JOIN students st ON st.id=p.student_id
     WHERE ($1::uuid IS NULL OR p.student_id=$1) AND ($2::text IS NULL OR p.hostel_id=$2)
-    ORDER BY CASE WHEN p.status='departed' THEN 0 WHEN p.status='created' AND p.planned_in>$3 THEN 1 ELSE 2 END,
+    ORDER BY CASE WHEN p.status='departed' THEN 0 WHEN p.status='created' AND p.planned_in>$3 AND ${cutoffSql}>=$3 THEN 1 ELSE 2 END,
     p.created_at DESC LIMIT 100`, [scope.studentId??null,scope.hostelId??null,now.toISOString()])).rows;
   return rows.map(r=>outpassDto(r,now));
 }
 export async function openOutpass(q: Q, studentId: string, hostelId: string, now: Date) {
   return (await q.query(`SELECT * FROM outpasses WHERE student_id=$1 AND hostel_id=$2
-    AND (status='departed' OR (status='created' AND planned_in>$3)) LIMIT 1`, [studentId,hostelId,now.toISOString()])).rows[0];
+    AND (status='departed' OR (status='created' AND planned_in>$3 AND ${cutoffSql}>=$3)) LIMIT 1`, [studentId,hostelId,now.toISOString()])).rows[0];
 }
 export async function createOutpass(db: Db, studentId: string, accountId: string, b: any, now: Date) {
   if (!b || typeof b !== 'object') fail(400,'bad_outpass','Enter the outpass details.');
@@ -63,8 +65,10 @@ export async function createOutpass(db: Db, studentId: string, accountId: string
         fail(409,'outpass_conflict','This request ID was already used for different details.');
       return {duplicate:true,outpass:outpassDto(previous,now)};
     }
-    if(b.day<dayAt(now) || +back<=+now)fail(400,'bad_outpass','Choose a return time that has not passed.');
-    await q.query(`UPDATE outpasses SET status='expired' WHERE student_id=$1 AND status='created' AND planned_in<=$2`,[studentId,now.toISOString()]);
+    if(b.day<dayAt(now))fail(400,'bad_outpass','Choose today or a future date.');
+    if(+now>+at(b.day,'19:30'))fail(400,'departure_closed','Departures for this date have closed at 7:30 PM. Choose a future date.');
+    if(+back<=+now)fail(400,'bad_outpass','Choose a return time that has not passed.');
+    await q.query(`UPDATE outpasses SET status='expired' WHERE student_id=$1 AND status='created' AND (planned_in<=$2 OR ${cutoffSql}<$2)`,[studentId,now.toISOString()]);
     if((await q.query(`SELECT id FROM outpasses WHERE student_id=$1 AND status IN ('created','departed')`,[studentId])).rows.length)
       fail(409,'outpass_open','Finish or cancel your current outpass before creating another.');
     const p=(await q.query(`INSERT INTO outpasses(student_id,hostel_id,room,client_id,contact_phone,destination,purpose,companion_name,companion_phone,planned_out,planned_in,created_at)

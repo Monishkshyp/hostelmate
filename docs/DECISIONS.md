@@ -21,3 +21,10 @@
 - Demo outpasses use one gate PIN action to verify and record departure; no institution approval is inferred
   from creation. Trips use the planned same-day window, departure by 7:30 PM and planned return by 9 PM.
   Late returns, including next-day arrivals, are recorded and flagged. See [outpass contract](OUTPASSES.md).
+
+- New outpasses for a date close after 7:30 PM in IST; future-date, same-day-trip booking remains allowed.
+  Unused passes expire at the earlier of their planned return or departure cutoff. Exactly 7:30 PM remains
+  inclusive. Already-departed passes remain returnable, including late returns. Retry IDs remain valid for
+  an existing request after closure; a retry never creates a second pass.
+- Outpass form validation must produce visible field messages and a summary instead of depending on native
+  browser constraint popups. Preserve the original font scale, draft recovery and the approved monochrome UI.

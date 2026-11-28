@@ -97,7 +97,7 @@ test('verified outpass departure replaces an earlier daily return; its on-time r
 test('7:30 PM departure and 9 PM return boundaries are inclusive; departure after cutoff is denied',async()=>{
  await clock('19:00:00');const p=await create('isha',{timeOut:'19:30'}),late=await create('mira',{timeOut:'19:30'});
  await clock('19:30:00');ok((await movement('isha','OUTPASS_DEPARTURE',p.id)).response);
- await clock('19:30:01');assert.equal((await movement('mira','OUTPASS_DEPARTURE',late.id)).response.body.error,'departure_closed');
+ await clock('19:30:01');assert.equal((await movement('mira','OUTPASS_DEPARTURE',late.id)).response.body.error,'outpass_changed'); // Identification no longer offers the expired unused pass.
  assert.equal((await db.query('SELECT status FROM outpasses WHERE id=$1',[late.id])).rows[0].status,'created');
  await clock('21:00:00');assert.equal(ok((await movement('isha','OUTPASS_RETURN',p.id)).response).event.flags.lateReturn,undefined);
 });
@@ -179,10 +179,23 @@ test('upgrading a three-migration database preserves its existing immutable gate
 });
 
 
+
+
 test('a round trip with the demo clock still frozen closes the return verification',async()=>{
  await clock('17:00:00');const p=await create('ben');
  ok((await movement('ben','OUTPASS_DEPARTURE',p.id,'ktm')).response);
  ok((await movement('ben','OUTPASS_RETURN',p.id,'ktm')).response);
  const row=(await dailyRoster(db,at(DAY,'17:00'),undefined,people.ben.id)).roster[0];
  assert.equal(row.evening,'returned');assert.equal(row.returnAt,at(DAY,'17:00').toISOString());assert.equal(row.outpass,null);
+});
+
+test('unused passes expire after the departure cutoff; new same-day requests explain closure and future bookings work',async()=>{
+ await clock('19:30:00');const body=details({timeOut:'19:30'}),p=ok(await people.ben.client.post('/api/student/outpasses',body)).outpass;
+ await clock('19:30:01');
+ const expired=ok(await people.ben.client.get('/api/student/outpasses')).items.find((r:any)=>r.id===p.id);assert.equal(expired.status,'expired');
+ assert.equal((await identify('ben','ktm')).outpass,null);
+ const denied=await people.ben.client.post('/api/student/outpasses',details());assert.equal(denied.status,400);assert.equal(denied.body.error,'departure_closed');assert.match(denied.body.message,/7:30 PM/);
+ assert.equal(ok(await people.ben.client.post('/api/student/outpasses',body)).duplicate,true); // Lost-response retry is still safe after closure.
+ const future=await create('ben',{day:'2026-11-28'});assert.equal(future.status,'created');assert.equal((await db.query('SELECT status FROM outpasses WHERE id=$1',[p.id])).rows[0].status,'expired');
+ assert.equal((await db.query('SELECT count(*)::int n FROM gate_events WHERE outpass_id=$1',[p.id])).rows[0].n,0);
 });

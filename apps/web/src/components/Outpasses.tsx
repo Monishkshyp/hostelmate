@@ -1,7 +1,8 @@
-import {useEffect,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {api,fmt,time,requestId,useLive} from '../api';
 import {Empty,Row} from './Shell';
 import './outpasses.css';
+import {departureClosed,outpassDay,validateOutpass,type OutpassField,type OutpassErrors} from './outpassForm';
 
 export interface Outpass {
  id:string;studentId:string;studentName?:string;roll?:string;hostelId:string;room:string;
@@ -26,40 +27,62 @@ export function OutpassCard({pass,guard=false}:{pass:Outpass;guard?:boolean}){
  </article>;
 }
 const newDraft=(day:string)=>({clientId:requestId(),day,timeOut:'',timeIn:'',contactPhone:'',destination:'',purpose:'',companionName:'',companionPhone:''});
+const fieldLabels:Record<OutpassField,string>={contactPhone:'Contact number',destination:'Place',purpose:'Purpose',day:'Date',timeOut:'Time out',timeIn:'Time in',companionName:'Accompanying person',companionPhone:'Their contact number'};
 export function StudentOutpasses({day,email}:{day:string;email:string}){
  const {data,error,reload}=useLive<{now:string;items:Outpass[]}>('/api/student/outpasses');
- const storageKey=`hostelmate:outpass-draft:${email}`;
- const [draft,setDraft]=useState(()=>{try{const saved=JSON.parse(sessionStorage.getItem(storageKey)??'null');return saved&&typeof saved.clientId==='string'?{...newDraft(day),...saved}:newDraft(day)}catch{return newDraft(day)}});
- const [busy,setBusy]=useState(false),[msg,setMsg]=useState(''),[cancel,setCancel]=useState(false);
+ const storageKey=`hostelmate:outpass-draft:${email}`,form=useRef<HTMLFormElement>(null),inFlight=useRef(false);
+ const [draft,setDraft]=useState(()=>{try{const saved=JSON.parse(sessionStorage.getItem(storageKey)??'null');const fresh=newDraft(day);if(!saved||typeof saved.clientId!=='string')return fresh;return Object.fromEntries(Object.entries(fresh).map(([k,v])=>[k,typeof saved[k]==='string'?saved[k]:v])) as typeof fresh;}catch{return newDraft(day)}});
+ const [busy,setBusy]=useState(false),[msg,setMsg]=useState(''),[submitError,setSubmitError]=useState(''),[errors,setErrors]=useState<OutpassErrors>({}),[cancel,setCancel]=useState(false);
  useEffect(()=>{try{sessionStorage.setItem(storageKey,JSON.stringify(draft))}catch{}},[draft,storageKey]);
- const field=(key:keyof typeof draft,value:string)=>setDraft({...draft,[key]:value,clientId:requestId()});
+ // Safari's keyboard changes the drawable viewport after focus. Keep the active field in its scroller.
+ useEffect(()=>{
+  let frame=0;const reveal=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>{const active=document.activeElement as HTMLElement|null;if(active&&form.current?.contains(active))active.scrollIntoView({block:'nearest',inline:'nearest'});});};
+  form.current?.addEventListener('focusin',reveal);window.visualViewport?.addEventListener('resize',reveal);
+  const current=form.current;return()=>{cancelAnimationFrame(frame);current?.removeEventListener('focusin',reveal);window.visualViewport?.removeEventListener('resize',reveal);};
+ },[!!data,!!data?.items.find(p=>p.status==='created'||p.status==='departed')]);
+ const field=(key:OutpassField,value:string)=>{setDraft(current=>current[key]===value?current:{...current,[key]:value,clientId:requestId()});setErrors({});setSubmitError('');setMsg('');};
+ const focusField=(key:string)=>{const input=form.current?.elements.namedItem(key) as HTMLElement|null;input?.focus({preventScroll:true});input?.scrollIntoView({block:'nearest',inline:'nearest'});};
  const open=data?.items.find(p=>p.status==='created'||p.status==='departed');
  const submit=async(e:React.FormEvent<HTMLFormElement>)=>{
-  e.preventDefault();if(busy)return;const values=new FormData(e.currentTarget);const body={...draft,...Object.fromEntries(values),clientId:draft.clientId,timeOut:String(values.get('timeOut')??'').slice(0,5),timeIn:String(values.get('timeIn')??'').slice(0,5)};setDraft(body);setBusy(true);setMsg('');
-  try{await api('POST','/api/student/outpasses',body);setDraft(newDraft(day));setMsg('Outpass created. Verify departure at the gate; no movement has been recorded yet.');await reload()}
-  catch(e:any){setMsg(e.message??'Creation is not confirmed. Reconnect and retry with these details.');await reload()}
-  finally{setBusy(false)}
+  e.preventDefault();if(inFlight.current||!data)return;
+  const values=new FormData(e.currentTarget),body={...draft,...Object.fromEntries(values),clientId:draft.clientId,timeOut:String(values.get('timeOut')??'').slice(0,5),timeIn:String(values.get('timeIn')??'').slice(0,5),companionName:String(values.get('companionName')??'').trim(),companionPhone:String(values.get('companionPhone')??'').trim()};
+  const invalid=validateOutpass(body,data.now);setDraft(body);setErrors(invalid);setSubmitError('');setMsg('');
+  const first=Object.keys(invalid)[0];if(first){focusField(first);return;}
+  inFlight.current=true;setBusy(true);
+  try{await api('POST','/api/student/outpasses',body);setDraft(newDraft(outpassDay(data.now)));setMsg('Outpass created. Verify departure at the gate; no movement has been recorded yet.');await reload();}
+  catch(e:any){setSubmitError(e.message??'Creation is not confirmed. Reconnect and retry with these details.');await reload();}
+  finally{inFlight.current=false;setBusy(false);}
  };
  const cancelPass=async()=>{
-  if(!open||busy)return;setBusy(true);setMsg('');
-  try{await api('POST',`/api/student/outpasses/${open.id}/cancel`,{});setCancel(false);setMsg('Outpass cancelled. Its history is retained.');await reload()}catch(e:any){setMsg(e.message)}finally{setBusy(false)}
+  if(!open||inFlight.current)return;inFlight.current=true;setBusy(true);setMsg('');setSubmitError('');
+  try{await api('POST',`/api/student/outpasses/${open.id}/cancel`,{});setCancel(false);setMsg('Outpass cancelled. Its history is retained.');await reload();}catch(e:any){setSubmitError(e.message);}finally{inFlight.current=false;setBusy(false);}
  };
+ const inputProps=(key:OutpassField)=>({id:`outpass-${key}`,name:key,'aria-invalid':errors[key]?true:undefined,'aria-describedby':errors[key]?`outpass-${key}-error`:undefined});
+ const fieldError=(key:OutpassField)=>errors[key]&&<span className="outpass-field-error" id={`outpass-${key}-error`}>{errors[key]}</span>;
  return <>
   <h1>Outpasses</h1><p className="mute">For personal trips outside college. Daily college departure and formal leave are separate.</p>
   {msg&&<p className="status-banner" role="status">{msg}</p>}
   {error&&<p className="status-banner error-banner">Connection interrupted. The displayed information may be out of date; new requests need the server.</p>}
   {!data?<p className="mute">Loading your outpasses…</p>:<>
-  {open?<><OutpassCard pass={open}/>{open.status==='created'&&(cancel?<div className="panel"><p>Cancel this unused outpass?</p><div className="row"><button disabled={busy} className="danger" onClick={cancelPass}>Cancel outpass</button><button disabled={busy} onClick={()=>setCancel(false)}>Keep it</button></div></div>:<button className="block" onClick={()=>setCancel(true)}>Cancel unused outpass</button>)}</>:<>
+  {open?<><OutpassCard pass={open}/>{open.status==='created'&&(cancel?<div className="panel"><p>Cancel this unused outpass?</p><div className="row"><button disabled={busy} className="danger" onClick={cancelPass}>Cancel outpass</button><button disabled={busy} onClick={()=>setCancel(false)}>Keep it</button></div></div>:<button className="block" onClick={()=>setCancel(true)}>Cancel unused outpass</button>)}{submitError&&<p className="status-banner error-banner" role="alert">{submitError}</p>}</>:<>
    <div className="section-title"><h2>Create outpass</h2><span>Return by 9 PM</span></div>
-   <form className="outpass-form" onSubmit={submit}>
-    <label>Contact number<input type="tel" autoComplete="tel" required maxLength={20} name="contactPhone" value={draft.contactPhone} onChange={e=>field('contactPhone',e.target.value)}/></label>
-    <label>Place<input required maxLength={120} name="destination" value={draft.destination} onChange={e=>field('destination',e.target.value)}/></label>
-    <label>Purpose<textarea required maxLength={500} name="purpose" value={draft.purpose} onChange={e=>field('purpose',e.target.value)}/></label>
-    <label>Date<input type="date" required min={day} name="day" value={draft.day} onChange={e=>field('day',e.target.value)}/></label>
-    <div className="outpass-times"><label>Time out<input type="time" required max="19:30" name="timeOut" value={draft.timeOut} onChange={e=>field('timeOut',e.target.value)}/></label><label>Time in<input type="time" required max="21:00" name="timeIn" value={draft.timeIn} onChange={e=>field('timeIn',e.target.value)}/></label></div>
-    <label>Accompanying person <span className="mute">(optional)</span><input maxLength={100} name="companionName" value={draft.companionName} onChange={e=>field('companionName',e.target.value)}/></label>
-    <label>Their contact number <span className="mute">(optional)</span><input type="tel" maxLength={20} name="companionPhone" value={draft.companionPhone} onChange={e=>field('companionPhone',e.target.value)}/></label>
+   <form ref={form} className="outpass-form" noValidate onSubmit={submit} aria-busy={busy}>
+    <fieldset disabled={busy}>
+    <label htmlFor="outpass-contactPhone">Contact number<input {...inputProps('contactPhone')} type="tel" autoComplete="tel" required maxLength={20} value={draft.contactPhone} onChange={e=>field('contactPhone',e.target.value)}/>{fieldError('contactPhone')}</label>
+    <label htmlFor="outpass-destination">Place<input {...inputProps('destination')} autoComplete="off" required maxLength={120} value={draft.destination} onChange={e=>field('destination',e.target.value)}/>{fieldError('destination')}</label>
+    <label htmlFor="outpass-purpose">Purpose<textarea {...inputProps('purpose')} required maxLength={500} value={draft.purpose} onChange={e=>field('purpose',e.target.value)}/>{fieldError('purpose')}</label>
+    <label htmlFor="outpass-day">Date<input {...inputProps('day')} type="date" required min={outpassDay(data.now)} value={draft.day} onInput={e=>field('day',e.currentTarget.value)} onChange={e=>field('day',e.target.value)}/>{fieldError('day')}</label>
+    {departureClosed(draft.day,data.now)&&!errors.day&&<p className="outpass-field-error">Departures for this date have closed at 7:30 PM. Choose a future date.</p>}
+    <div className="outpass-times">
+     <label htmlFor="outpass-timeOut">Time out<input {...inputProps('timeOut')} type="time" required max="19:30" step="60" value={draft.timeOut} onInput={e=>field('timeOut',e.currentTarget.value)} onChange={e=>field('timeOut',e.target.value)}/>{fieldError('timeOut')}</label>
+     <label htmlFor="outpass-timeIn">Time in<input {...inputProps('timeIn')} type="time" required max="21:00" step="60" value={draft.timeIn} onInput={e=>field('timeIn',e.currentTarget.value)} onChange={e=>field('timeIn',e.target.value)}/>{fieldError('timeIn')}</label>
+    </div>
+    <label htmlFor="outpass-companionName">Accompanying person <span className="mute">(optional)</span><input {...inputProps('companionName')} autoComplete="off" maxLength={100} value={draft.companionName} onChange={e=>field('companionName',e.target.value)}/>{fieldError('companionName')}</label>
+    <label htmlFor="outpass-companionPhone">Their contact number <span className="mute">(optional)</span><input {...inputProps('companionPhone')} type="tel" autoComplete="off" maxLength={20} value={draft.companionPhone} onChange={e=>field('companionPhone',e.target.value)}/>{fieldError('companionPhone')}</label>
     <p className="small mute">Same-day trips only. Verify departure at the gate during the planned window, no later than 7:30 PM. Late returns are recorded and flagged for the guard.</p>
+    </fieldset>
+    {!!Object.keys(errors).length&&<div className="outpass-errors" role="alert"><strong>Check these details</strong>{(Object.keys(errors) as OutpassField[]).map(key=><button type="button" className="text-button" key={key} onClick={()=>focusField(key)}>{fieldLabels[key]}: {errors[key]}</button>)}</div>}
+    {submitError&&<p className="status-banner error-banner" role="alert">{submitError}</p>}
     <button className="primary block" disabled={busy}>{busy?'Creating…':'Create outpass'}</button>
    </form></>}
   <div className="section-title"><h2>History</h2><span>Latest records</span></div>

@@ -1,8 +1,8 @@
 {
-  "date": "2026-11-27",
+  "date": "2026-11-28",
   "automated": {
     "command": "node scripts/project.mjs test",
-    "passed": 36,
+    "passed": 40,
     "failed": 0,
     "scope": "API integration, frontend gesture regressions, local persistence, closed-database backup restoration, single-owner locking and abrupt-process exit; outpass scope, validation, state/concurrency, deadlines, late returns, queued chronology and additive migration upgrade",
     "hosted_postgresql": "Not tested"
@@ -55,5 +55,17 @@
     "Live student status and scoped guard Outpass check-in/history",
     "300px and 390px effective width without horizontal overflow; original typography retained"
   ],
-  "outpass_physical_devices": "New form not yet physically verified on iPhone/Android"
+  "outpass_physical_devices": "New form not yet physically verified on iPhone/Android",
+  "outpass_form_fix": {
+    "branch": "fix/outpass-form",
+    "tests": "40 passed; build and HTTP/restart passed",
+    "browser": "Disposable in-app browser: 23:35 cutoff errors, future pass creation/cancellation, native input updates and draft reload",
+    "widths": [
+      320,
+      390
+    ],
+    "overflow": "No form overflow or fields outside form bounds measured",
+    "physical_iPhone": "Not newly verified; physical keyboard/safe-area retest needed",
+    "security_branches": "Unchanged and unmerged"
+  }
 }
