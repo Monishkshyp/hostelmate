@@ -57,6 +57,8 @@ send queue and announcement correction workflow are still pending.
 - Guard Services includes an on-duty-only Unlock gate form with optional room/roll and server error
   feedback. Rendering/action tests cover duty disabling and CSRF-protected requests; real API tests cover
   two-room isolation, guard scope and audited unlocking. The new control has not been tested on a physical phone.
+  A subsequent in-app browser check verified off-duty disabling, duty activation, identifier and gate-wide
+  success feedback, and connection failure feedback. See [browser evidence](GUARD-UNLOCK-VERIFICATION.md).
 - SES-configured password recovery is tested through real OTP/reset endpoints and the encrypted queue
   with external delivery mocked. CI also exercises the owner-applied 011 upgrade and restricted runtime
   role. These fixtures do not establish live SES inbox delivery or production database TLS.
