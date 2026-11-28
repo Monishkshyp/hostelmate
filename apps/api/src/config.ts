@@ -59,7 +59,7 @@ export function validateConfig(cfg:Config){
   if(!['development','production','test'].includes(cfg.env)||!['dev','ses'].includes(cfg.emailProvider))throw new Error('Invalid environment/provider');
   for(const cidr of cfg.trustedProxies??[]){
     const [ip,bits,...extra]=cidr.split('/'),family=net.isIP(ip),n=Number(bits);
-    if(!family||extra.length||(bits!==undefined&&(!/^\d+$/.test(bits)||n<1||n>(family===4?32:128))))throw new Error('TRUSTED_PROXIES requires explicit addresses or bounded CIDRs');
+    if(!family||extra.length||(bits!==undefined&&(!/^\d+$/.test(bits)||n<(family===4?16:48)||n>(family===4?32:128))))throw new Error('TRUSTED_PROXIES requires explicit addresses or CIDRs no wider than /16 (IPv4) or /48 (IPv6)');
   }
   if(cfg.emailProvider==='ses'&&(!cfg.emailFrom||!/^\S+@\S+\.\S+$/.test(cfg.emailFrom)||/[\r\n]/.test(cfg.emailFrom)||!cfg.awsRegion))throw new Error('SES requires EMAIL_FROM and AWS_REGION');
   if(cfg.env!=='production')return;

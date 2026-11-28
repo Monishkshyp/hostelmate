@@ -225,17 +225,16 @@ work has four active slots and sixteen queued slots, and database pools have con
 Unexpected errors return a generic 500/request ID. Log serializers omit raw URLs, query strings, headers,
 bodies, SQL errors and provider details. Known validation/session failures retain controlled messages.
 
-Login quotas are persistent: bad passwords count against a 10-failure per-email/IP rolling-day threshold
-and a 30-failure global per-email rolling-day threshold, each with progressive backoff, plus 500 failures
-per source IP per ten minutes. Correct credentials are verified before these failure locks, preserving a
-legitimate sign-in route during a targeted lockout. Gate PIN identification requires the current room or
-roll number in addition to the PIN, and has a progressive six-failure lock plus a 60-failure rolling-day
-kiosk cap. OTP requests and verification have per-email rolling-day caps and consecutive-failure backoff.
-These controls can still cause temporary denial after deliberate failures and need hosted/shared-NAT
-tuning. Quotas persist across restarts/processes; the password concurrency cap is per process, not a global
-cluster capacity limit. Follow-up review fixes and their regression tests are on
-`security/review-findings` based on `acc7792`; see [SECURITY-OPERATIONS](SECURITY-OPERATIONS.md) for current
-thresholds and [SECURITY-ABUSE-TESTS](SECURITY-ABUSE-TESTS.md) for abuse coverage.
+Login quotas are persistent and are enforced before password hashing: 300 attempts per source IP per ten
+minutes, a 10-failure per-email/IP and a 15-failure per-email rolling-day threshold with progressive backoff, and
+a trusted-device cookie that keeps the real user's usual browser working during a targeted attack. Gate PIN
+identification requires the current room or roll number plus the PIN, with a per-(gate, identifier) five-failure
+progressive lock, a per-gate 60-failure rolling-day budget, and an audited guard unlock. OTP requests and
+verification have per-email rolling-day caps and consecutive-failure backoff; these can be used to delay a
+specific person's email-code sign-in and should be tuned (a password-holder is unaffected). Quotas persist across
+restarts/processes; the password concurrency cap is per process. Review follow-ups are on `fix/review2`; see
+[SECURITY-OPERATIONS](SECURITY-OPERATIONS.md) for current thresholds and
+[SECURITY-ABUSE-TESTS](SECURITY-ABUSE-TESTS.md) for abuse coverage.
 
 Production requires PostgreSQL, a random stable master secret of at least 32 bytes, certificate-verified
 TLS and no URL options that can override TLS settings. Startup checks migrations and rejects owner/admin

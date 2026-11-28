@@ -11,7 +11,7 @@ to loopback by default in development. `DEV_MAILBOX_ENABLED=true` is a separate 
 mailbox and its CSRF capability are available only to requests whose direct socket peer is loopback. Do
 not put a publicly reachable reverse proxy in front of the development mailbox.
 
-Production requires `TRUSTED_PROXIES` at startup. Set it to the direct peer address or bounded CIDRs of
+Production requires `TRUSTED_PROXIES` at startup. Set it to the direct peer address or CIDRs (no wider than /16 for IPv4 or /48 for IPv6; wider ranges are rejected at startup) of
 the reverse proxies/load balancers that connect to the app. For an ALB, use only the private subnet CIDRs
 that can reach the target service, plus any explicitly required internal proxy hop. Keep target ingress
 restricted to those sources. Fastify uses trusted `X-Forwarded-For` and `X-Forwarded-Proto` headers to
@@ -19,12 +19,17 @@ derive the client IP and HTTPS scheme; forwarding headers from untrusted peers a
 catch-all trusted range. The production smoke test exercises a configured proxy hop and verifies both
 the forwarded client IP and HTTPS cookie behavior.
 
-The local login-failure controls use a 10-failure per-(email, IP) rolling day window with progressive
-15-second-to-30-minute locks, plus a 30-failure per-email rolling day control with progressive
-30-second-to-one-hour locks. A correct password is verified before these bad-password locks are applied,
-so an attacker cannot lock out a legitimate sign-in merely by submitting wrong passwords. Bad-password
-responses from one source also have a 500-per-10-minute source-IP budget. Successful logins do not clear
-failure history.
+Login admission is decided BEFORE any password hashing. Every attempt counts against a 300-per-10-minute
+source-IP budget. Bad passwords then count against a 10-failure per-(email, IP) rolling-day budget (progressive
+15-second-to-30-minute locks) and a 15-failure per-email rolling-day budget (progressive 30-second-to-one-hour
+locks). While either lock is active, a request is refused with 429 without verifying the password, so a
+correct guess cannot slip through a lockout and a locked caller costs no password work. A browser that has
+signed in successfully holds a signed, HttpOnly, SameSite=Strict, per-account "trusted device" cookie; it
+bypasses the locks (the password is still required), so targeted bad-password spam cannot lock the real user
+out of the phone they normally use. The cookie is invalidated by any password change, reset or
+sign-out-everywhere. A user on a new device during an attack must wait for the lock to expire (at most one
+hour) or use the email-code reset path. Successful logins do not clear failure history. A burst of
+simultaneous guesses admitted before the first failure is recorded is bounded by the password-work queue.
 
 OTP requests are capped at 5 per email per 10 minutes and 10 per email per rolling day, in addition to
 source-IP quotas. Verification is capped at 5 attempts per issued code, 30 attempts per email per 10-minute
@@ -33,17 +38,23 @@ to 30 minutes; successful verification clears the consecutive-failure state. Pas
 notification through the configured email provider. Repeated invalid OTP checks are aggregated and trigger
 the administrator's OTP-failure alert threshold; there is no external pager configured.
 
-Gate identification now requires both the six-digit PIN and matching current room or roll number. A kiosk
-gets a progressive lock after six failed identifications (starting at one minute and growing to one hour),
-plus a 60-failed-identification rolling daily cap. A correct PIN/context can be used after a temporary
-lock expires; the daily counter counts failures only. The local test demonstrates the daily limit and
-valid-scan path. This identity check uses knowledge factors, not a hardware/biometric factor. Provide an
-in-person staff fallback and monitor gate alerts; do not rely on a PIN alone for a production gate.
+Gate identification requires the six-digit PIN plus the student's current room or roll number. Failures are
+counted twice: per (gate, room/roll) with a progressive lock after five consecutive wrong entries (one minute
+doubling to 30 minutes, reset by a correct identification), and per gate with a 60-failure rolling-day budget
+followed by progressive locks (five minutes doubling to one hour). A locked identifier or gate refuses even a
+correct PIN, which is what bounds guessing; typos by one student therefore do not take the gate offline. The
+on-duty guard of the same hostel can clear a gate's lockouts (and optionally one room/roll) with
+`POST /api/security/gates/:id/unlock`; it is audited as `gate.lockout_cleared`. Room and roll numbers are
+low-secrecy knowledge, so this is a second knowledge factor, NOT multi-factor authentication: it does not
+stop a friend who knows your PIN and room from marking you in. A possession factor (QR/NFC) or hardware is
+required for that. Provide an in-person staff fallback and monitor gate alerts.
 
-SSE closes at shutdown and is capped at three concurrent streams per session. Its event bus is in process:
-run one application instance until cross-instance pub/sub (for example, PostgreSQL LISTEN/NOTIFY) is
-implemented and tested. Do not scale the web service horizontally while expecting live updates to cross
-instances.
+SSE closes at shutdown and is capped at three streams per session, six per account and 1,000 per process.
+Its event bus is in process: run one application instance until cross-instance pub/sub (for example,
+PostgreSQL LISTEN/NOTIFY) is implemented and tested. Do not scale the web service horizontally while
+expecting live updates to cross instances. Migration 011 (applied by the owner/migration role, like all
+migrations) allows the encrypted `notice` outbox kind used for the password-changed email; deploy it before
+the application version that sends that email.
 
 ## Separate the credentials
 
