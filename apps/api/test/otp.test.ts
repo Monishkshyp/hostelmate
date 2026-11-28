@@ -7,7 +7,7 @@ import path from 'node:path';
 import {openDb,migrate,type Db,type Q} from '../src/db.ts';
 import {loadConfig} from '../src/config.ts';
 import {seedDemo} from '../src/seed.ts';
-import {buildApp} from '../src/app.ts';
+import {buildApp} from './helpers/browser.ts';
 import {hmac} from '../src/crypto.ts';
 import {cleanupOtpState,lockOtpSubject} from '../src/otpSecurity.ts';
 import {devOutbox,type EmailProvider} from '../src/email.ts';
@@ -161,13 +161,13 @@ test('OTP consumption, account creation and session insertion roll back together
 });
 
 test('production rejects the development mailer; an explicit delivery adapter never writes the demo outbox',async t=>{
- const {db}=await fixture(t);const prod=await buildApp({...cfg,env:'production'},db);t.after(()=>prod.close());
+ const {db}=await fixture(t);const prod=await buildApp({...cfg,env:'production',publicOrigin:'https://localhost',trustedProxies:['127.0.0.1']},db);t.after(()=>prod.close());
  assert.equal((await prod.inject({url:'/api/dev/mailbox?email='+EMAIL})).statusCode,404);
  const denied=await prod.inject({method:'POST',url:'/api/auth/otp/request',payload:{email:EMAIL}});assert.equal(denied.statusCode,503);
  assert.equal((await prod.inject({method:'POST',url:'/api/auth/otp/verify',payload:{email:EMAIL,code:'123456'}})).statusCode,503);
  assert.equal((await db.query('SELECT count(*)::int n FROM email_otps')).rows[0].n,0);assert.equal((await db.query('SELECT count(*)::int n FROM dev_outbox')).rows[0].n,0);
  let message='';const delivery:EmailProvider={async send(_q,_to,_subject,body){message=body;}};
- const configured=await buildApp({...cfg,env:'production'},db,delivery);t.after(()=>configured.close());
+ const configured=await buildApp({...cfg,env:'production',publicOrigin:'https://localhost',trustedProxies:['127.0.0.1']},db,delivery);t.after(()=>configured.close());
  assert.equal((await configured.inject({method:'POST',url:'/api/auth/otp/request',payload:{email:EMAIL}})).statusCode,200);
  const code=message.match(/code is (\d{6})/)![1];const accepted=await configured.inject({method:'POST',url:'/api/auth/otp/verify',payload:{email:EMAIL,code}});
  assert.equal(accepted.statusCode,200);assert.match(String(accepted.headers['set-cookie']),/Secure/);assert.equal((await db.query('SELECT count(*)::int n FROM dev_outbox')).rows[0].n,0);

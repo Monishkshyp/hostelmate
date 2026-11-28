@@ -5,7 +5,7 @@ import {randomUUID} from 'node:crypto';
 import {loadConfig} from '../src/config.ts';
 import {openDb,migrate,type Db} from '../src/db.ts';
 import {seedDemo} from '../src/seed.ts';
-import {buildApp} from '../src/app.ts';
+import {buildApp} from './helpers/browser.ts';
 import {hmac} from '../src/crypto.ts';
 import {at,dailyRoster,processDaily,validDay} from '../src/daily.ts';
 let db:Db,app:Awaited<ReturnType<typeof buildApp>>,keys:Record<string,string>,alex:string,sam:string,guard:Client,student:Client,admin:Client,other:Client,mess:Client;

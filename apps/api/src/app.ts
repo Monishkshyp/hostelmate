@@ -5,6 +5,9 @@ import fs from 'node:fs';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import type { Config } from './config.ts';
+import {failureBudget} from './rateSecurity.ts';
+import {installHttpSecurity,sessionCookie} from './httpSecurity.ts';
+import {AuthBusyError} from './crypto.ts';
 import type { Db, Q } from './db.ts';
 import {encryptMfa,decryptMfa,newMfaSecret,totp,verifyTotp,newRecoveryCodes,normalizeRecovery} from './mfa.ts';
 import { SESSION_POLICY,eligibleAccount,SessionFault,lockAccounts,readSession,touchSession,activeDuty, type Role } from './sessionSecurity.ts';
@@ -12,7 +15,7 @@ import { consumeOtpQuota, lockOtpSubject, clearDemoOtp, cleanupOtpState } from '
 import { devOutbox, type EmailProvider } from './email.ts';
 import { bus, publish, type LiveEvent } from './bus.ts';
 import { clock, dayAt, at, validDay, dailyRoster, processDaily, createNotice } from './daily.ts';
-import { Limiter, enrolmentCode, gatePin, hashPassword, passwordNeedsUpgrade, PASSWORD_MAX_LENGTH, hmac, normaliseCode, numericCode, randomToken, verifyPassword } from './crypto.ts';
+import { enrolmentCode, gatePin, hashPassword, passwordNeedsUpgrade, PASSWORD_MAX_LENGTH, hmac, normaliseCode, numericCode, randomToken, verifyPassword } from './crypto.ts';
 
 interface Auth {
   sessionId: string; accountId: string; email: string; role: Role;
@@ -28,11 +31,16 @@ const normEmail = (s: unknown) => String(s ?? '').trim().toLowerCase();
 export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOutbox): Promise<FastifyInstance> {
   const emailAvailable=cfg.env!=='production'||email!==devOutbox;
   const transport:EmailProvider=emailAvailable?email:{async send(){throw new Error('A production email provider is required.');}};
-  const app = Fastify({ forceCloseConnections: 'idle', logger: cfg.env === 'test' ? false : { level: 'info', redact: ['req.headers.cookie', 'req.headers["x-kiosk-key"]'] } });
+  const app = Fastify({ forceCloseConnections: 'idle', bodyLimit:16384, requestTimeout:15000, connectionTimeout:10000, trustProxy:cfg.trustedProxies??false, requestIdHeader:false, logger: cfg.env === 'test' ? false : {level:'info',serializers:{req:(r:any)=>({method:r.method,route:r.routeOptions?.url}),res:(r:any)=>({statusCode:r.statusCode}),err:(e:any)=>({type:'Error',message:'redacted',stack:'',code:typeof e?.code==='string'&&/^[A-Z0-9_]{1,64}$/.test(e.code)?e.code:undefined})}} });
   await app.register(cookie);
   app.setErrorHandler((error,_req,reply)=>{
     if(error instanceof SessionFault)return err(reply,error.statusCode,error.code,error.message);
-    return reply.send(error);
+    if(error instanceof AuthBusyError)return err(reply,503,'auth_busy','Sign-in is busy. Try again shortly.');
+    const status=(error as any).statusCode;
+    if(status===400||status===413||status===415)return err(reply,status,'invalid_request','Invalid or oversized request.');
+    app.log.error({err:error,requestId:_req.id},'Request failed');
+    reply.removeHeader('set-cookie');
+    return reply.code(500).send({error:'internal_error',message:'Something went wrong. Try again.',requestId:_req.id});
   });
   await cleanupOtpState(db,cfg.otpTtlMs);
   if(cfg.env!=='test'){
@@ -49,19 +57,7 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
   });
 
   const H = (purpose: string, v: string) => hmac(cfg.secret, purpose, v);
-  // Per-account limits are strict; per-IP limits are loose because a whole hostel/college shares one public IP.
-  const loginLimit = new Limiter(8, 10 * 60_000), loginIp = new Limiter(100, 10 * 60_000);
-  const redeemLimit = new Limiter(6, 5 * 60_000);
-  const pinLimit = new Limiter(6, 60_000);
-
-  app.addHook('onRequest', async (req, reply) => {
-    reply.header('X-Content-Type-Options','nosniff').header('X-Frame-Options','DENY').header('Referrer-Policy','same-origin');
-    if (req.url.startsWith('/api/')) reply.header('Cache-Control','no-store');
-    if (req.method !== 'GET' && req.headers.origin) {
-      try { if (new URL(req.headers.origin).host !== req.headers.host) return err(reply,403,'bad_origin','Use the application on its own origin.'); }
-      catch { return err(reply,403,'bad_origin','Invalid origin.'); }
-    }
-  });
+  installHttpSecurity(app,cfg);
   app.addHook('preValidation',async(req,reply)=>{
     const id=(req.params as any)?.id;if(id===undefined)return;
     const gateRoute=req.routeOptions.url?.startsWith('/api/admin/gates/');
@@ -81,7 +77,7 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
 
   // ---------- auth plumbing ----------
   async function loadAuth(req: FastifyRequest,q:Q=db): Promise<Auth | null> {
-    const tok=req.cookies.sid;if(!tok)return null;
+    const tok=req.cookies[sessionCookie(cfg)];if(!tok)return null;
     const r=await readSession(q,H('session',tok),cfg.sessionTtlMs);if(!r)return null;
     return {sessionId:r.sid,accountId:r.aid,email:r.email,role:r.role,studentId:r.student_id,hostelId:r.hostel_id,
       hasPassword:!!r.password_hash,resetOk:!!r.ok && new Date(r.ok)>new Date(),mfaEnabled:!!r.mfa_enabled,mfaVerified:!!r.mfa_verified,mfaFresh:!!r.mfa_fresh,passwordFresh:!!r.password_fresh,emailFresh:!!r.email_fresh,fresh:r.fresh,absoluteUntil:new Date(r.absolute_until).toISOString()};
@@ -94,7 +90,7 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
     return a;
   }
   function setSessionCookie(reply:FastifyReply,token:string,seconds:number){
-    reply.setCookie('sid',token,{httpOnly:true,sameSite:'lax',secure:cfg.env==='production',path:'/',maxAge:Math.max(0,Math.floor(seconds))});
+    reply.setCookie(sessionCookie(cfg),token,{httpOnly:true,sameSite:'lax',secure:cfg.env==='production',path:'/',maxAge:Math.max(0,Math.floor(seconds))});
   }
   async function rotateSession(q:Q,a:Auth){
     const token=randomToken();
@@ -174,7 +170,11 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
   });
 
   // ---------- health + dev mailbox ----------
-  app.get('/api/health', async () => ({ ok: true, db: db.kind, env: cfg.env, tz: IST }));
+  app.get('/api/health', async () => ({ ok: true }));
+  app.get('/api/ready',async(_req,reply)=>{
+    try{await db.query('SELECT 1');if(!emailAvailable)return reply.code(503).send({ok:false});return {ok:true};}
+    catch{return reply.code(503).send({ok:false});}
+  });
   if (cfg.env !== 'production') {
     // DEVELOPMENT ONLY: stands in for the student's inbox until a real email provider is configured.
     app.get('/api/dev/mailbox', async (req) => {
@@ -274,11 +274,12 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
   app.post('/api/auth/login', async (req, reply) => {
     const e = normEmail((req.body as any)?.email); const pw = (req.body as any)?.password;
     const generic = () => err(reply, 401, 'invalid_credentials', 'Email or password is incorrect.');
-    if (loginLimit.blocked(e) || loginIp.blocked(req.ip)) return err(reply, 429, 'rate_limited', 'Too many attempts. Try again later.');
+    const allowed=await db.tx(async q=>await consumeOtpQuota(q,H('login-ip',req.ip),500,600_000)&&await consumeOtpQuota(q,H('login-email',e.slice(0,254)),20,600_000));
+    if(!allowed)return err(reply.header('Retry-After','600'),429,'rate_limited','Too many attempts. Try again later.');
     if(typeof pw!=='string'||!pw.length||pw.length>PASSWORD_MAX_LENGTH)return generic();
     const acc = (await db.query(`SELECT id, password_hash, status, session_epoch FROM accounts WHERE email=$1`, [e])).rows[0];
     const ok = await verifyPassword(pw, acc?.password_hash ?? null);
-    if (!ok || acc.status !== 'active') { loginLimit.fail(e); loginIp.fail(req.ip); return generic(); }
+    if (!ok || acc.status !== 'active') return generic();
     const upgraded=passwordNeedsUpgrade(acc.password_hash) ? await hashPassword(pw):null;
     const started=await db.tx(async q=>{
       const current=(await q.query('SELECT password_hash,status,session_epoch FROM accounts WHERE id=$1 FOR UPDATE',[acc.id])).rows[0];
@@ -292,7 +293,6 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
       await startSession(reply,acc.id,req.headers['user-agent'],false,q);return true;
     });
     if(!started)return generic();
-    loginLimit.reset(e);
     return { ok: true };
   });
 
@@ -369,11 +369,11 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
   });
 
   app.post('/api/auth/activity', {preHandler:needAuth()},async(req,reply)=>{
-    if(!await touchSession(db,H('session',req.cookies.sid!),cfg.sessionTtlMs))return err(reply,401,'unauthenticated','Your session ended. Please sign in again.');
+    if(!await touchSession(db,H('session',req.cookies[sessionCookie(cfg)]!),cfg.sessionTtlMs))return err(reply,401,'unauthenticated','Your session ended. Please sign in again.');
     return {ok:true};
   });
   app.post('/api/auth/logout',async(req,reply)=>{
-    const token=req.cookies.sid;
+    const token=req.cookies[sessionCookie(cfg)];
     if(token){
       const row=(await db.query('SELECT account_id,id FROM sessions WHERE token_hash=$1',[H('session',token)])).rows[0];
       if(row)await db.tx(async q=>{
@@ -383,7 +383,7 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
         await audit(q,{accountId:row.account_id,sessionId:row.id},'auth.logged_out');
       });
     }
-    reply.clearCookie('sid',{path:'/'});publish({type:'session'});return {ok:true};
+    reply.clearCookie(sessionCookie(cfg),{path:'/'});publish({type:'session'});return {ok:true};
   });
   app.post('/api/auth/logout-all',{preHandler:need()},async(req,reply)=>{
     await db.tx(async q=>{
@@ -394,7 +394,7 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
       await q.query('DELETE FROM duty_assignments WHERE account_id=$1',[a.accountId]);
       await audit(q,a,'auth.logged_out_everywhere');
     });
-    reply.clearCookie('sid',{path:'/'});publish({type:'session'});return {ok:true};
+    reply.clearCookie(sessionCookie(cfg),{path:'/'});publish({type:'session'});return {ok:true};
   });
 
   app.get('/api/me', { preHandler: needAuth() }, async (req) => {
@@ -474,7 +474,7 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
       if(a.role!=='security'||!a.hasPassword||a.hostelId!==req.auth!.hostelId||a.hasPassword!==req.auth!.hasPassword)throw new SessionFault(403,'forbidden','This account cannot use that area.');
       const d=await activeDuty(q,a.hostelId!,cfg.sessionTtlMs);
       if(!d||d.session_id!==a.sessionId)throw new SessionFault(403,'not_on_duty','This phone is not the active duty phone.');
-      await touchSession(q,H('session',req.cookies.sid!),cfg.sessionTtlMs);
+      await touchSession(q,H('session',req.cookies[sessionCookie(cfg)]!),cfg.sessionTtlMs);
       if(req.routeOptions.url?.startsWith('/api/security/students/'))await studentScope(q,(req.params as any).id,a.hostelId!,req.routeOptions.url.endsWith('/setup-code'));
       return fn(q);
     });
@@ -523,8 +523,7 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
 
   app.post('/api/security/enrolment/redeem', { preHandler: [security, requireDuty] }, async (req, reply) => {
     const a = req.auth!; const code = normaliseCode(String((req.body as any)?.code ?? ''));
-    const key = 'redeem:' + a.sessionId;
-    if (redeemLimit.blocked(key)) return err(reply, 429, 'rate_limited', 'Too many wrong codes. Wait a few minutes.');
+    if (!await consumeOtpQuota(db,H('redeem',a.accountId),6,300_000)) return err(reply, 429, 'rate_limited', 'Too many wrong codes. Wait a few minutes.');
     await expireStale(db);
     const result = await dutyTx(req,async (q) => {
       const c = (await q.query(`SELECT ec.id, ec.student_id FROM enrolment_codes ec
@@ -542,7 +541,7 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
       const st = (await q.query(`SELECT st.name, st.roll_no, sa.room FROM students st JOIN student_assignments sa ON sa.student_id=st.id AND sa.effective_to IS NULL WHERE st.id=$1`, [c.student_id])).rows[0];
       return { sessionId: s.id as string, studentId: c.student_id as string, student: { name: st.name, roll: st.roll_no, room: st.room } };
     });
-    if (!result) { redeemLimit.fail(key); return err(reply, 400, 'invalid_code', 'Code not valid, expired, or already used.'); }
+    if (!result) { return err(reply, 400, 'invalid_code', 'Code not valid, expired, or already used.'); }
     publish({ type: 'enrolment', studentId: result.studentId, hostelId: a.hostelId });
     return { sessionId: result.sessionId, student: result.student, note: 'Check the student\'s identity before authorising.' };
   });
@@ -627,27 +626,32 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
 
   app.post('/api/gate/identify', async (req, reply) => {
     const k = await kioskFrom(req); if (!k) return err(reply, 401, 'kiosk_unpaired', 'This browser is not paired as a gate.');
-    if (pinLimit.blocked(k.id)) return err(reply, 429, 'locked', 'Too many wrong PINs. Wait a minute.');
     const pin = String((req.body as any)?.pin ?? '');
-    if (!/^\d{6}$/.test(pin)) return err(reply, 400, 'bad_pin', 'Enter the 6-digit PIN.');
     await expireStale(db);
-    const p = (await db.query(`SELECT gp.id, gp.status, gp.student_id, gp.enrolment_session_id, st.name, st.status sstatus, sa.hostel_id, sa.room
+    const result=await gateTx(req,k,async q=>{
+    const budget=await failureBudget(q,H('pin-limit',k.id),6,60_000);
+    if(budget.blocked)return {blocked:true};
+    const invalid=async()=>{await budget.fail();return {invalid:true};};
+    if(!/^\d{6}$/.test(pin))return invalid();
+    const p = (await q.query(`SELECT gp.id, gp.status, gp.student_id, gp.enrolment_session_id, st.name, st.status sstatus, sa.hostel_id, sa.room
       FROM gate_pins gp JOIN students st ON st.id=gp.student_id JOIN student_assignments sa ON sa.student_id=st.id AND sa.effective_to IS NULL
       WHERE gp.pin_hmac=$1 AND gp.status IN ('pending','active')`, [H('pin', pin)])).rows[0];
     // Same response for unknown, wrong-gate, departed and not-yet-authorised PINs.
-    if (!p || p.sstatus !== 'active' || p.hostel_id !== k.hostel_id) { pinLimit.fail(k.id); return notRecognised(reply); }
-    if(!(await db.query("SELECT 1 FROM accounts a JOIN approved_accounts aa ON aa.email=a.email AND aa.student_id=a.student_id WHERE a.student_id=$1 AND a.role='student' AND a.status='active' AND aa.role='student'",[p.student_id])).rows.length)return notRecognised(reply);
+    if (!p || p.sstatus !== 'active' || p.hostel_id !== k.hostel_id) return invalid();
+    if(!(await q.query("SELECT 1 FROM accounts a JOIN approved_accounts aa ON aa.email=a.email AND aa.student_id=a.student_id WHERE a.student_id=$1 AND a.role='student' AND a.status='active' AND aa.role='student'",[p.student_id])).rows.length)return invalid();
     const exp = Date.now() + 60_000;
     if (p.status === 'pending') {
-      const es = (await db.query(`SELECT id FROM enrolment_sessions WHERE id=$1 AND status='authorised' AND kiosk_id=$2 AND expires_at > now()`, [p.enrolment_session_id, k.id])).rows[0];
-      if (!es) { pinLimit.fail(k.id); return notRecognised(reply); }
-      pinLimit.reset(k.id);
+      const es = (await q.query(`SELECT id FROM enrolment_sessions WHERE id=$1 AND status='authorised' AND kiosk_id=$2 AND expires_at > now()`, [p.enrolment_session_id, k.id])).rows[0];
+      if (!es) return invalid();
       return { mode: 'setup', student: { name: p.name, room: p.room }, ticket: signTicket({ m: 'setup', s: p.student_id, k: k.id, kv:k.key_epoch, pin: p.id, jti:randomToken(), iat:Date.now(), exp }) };
     }
-    pinLimit.reset(k.id);
-    const pr = (await presenceFor(db, [p.student_id])).get(p.student_id)!;
+    const pr = (await presenceFor(q, [p.student_id])).get(p.student_id)!;
     return { mode: 'action', student: { name: p.name, room: p.room, hostel: k.hostel_name }, presence: pr.presence,
              ticket: signTicket({ m: 'action', s: p.student_id, k: k.id, kv:k.key_epoch, pin: p.id, jti:randomToken(), iat:Date.now(), exp }) };
+    });
+    if('blocked' in result)return err(reply.header('Retry-After','60'),429,'locked','Too many wrong PINs. Wait a minute.');
+    if('invalid' in result)return notRecognised(reply);
+    return result;
   });
 
   app.post('/api/gate/setup/complete', async (req, reply) => {
@@ -728,7 +732,7 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
       return {revoked:rows.length};
     });
     if(!result)return err(reply,404,'not_found','Account not found.');
-    if(id===req.auth!.accountId)reply.clearCookie('sid',{path:'/'});
+    if(id===req.auth!.accountId)reply.clearCookie(sessionCookie(cfg),{path:'/'});
     publish({type:'session'});return result;
   });
   app.get('/api/admin/overview', { preHandler: need('admin') }, async () => {
@@ -799,12 +803,12 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
   });
   app.post('/api/gate/enrol',async(req,reply)=>{
     const k=await kioskFrom(req);if(!k)return err(reply,401,'kiosk_unpaired','Pair this gate first.');
-    if(redeemLimit.blocked('gate:'+k.id))return err(reply,429,'rate_limited','Too many attempts. Wait five minutes.');
+    if(!await consumeOtpQuota(db,H('gate-redeem',k.id),6,300_000))return err(reply,429,'rate_limited','Too many attempts. Wait five minutes.');
     const code=normaliseCode(String((req.body as any)?.code??''));
     const row=(await db.query(`SELECT ec.id,ec.student_id,st.email,st.name,sa.room FROM enrolment_codes ec JOIN students st ON st.id=ec.student_id AND st.status='active'
       JOIN student_assignments sa ON sa.student_id=st.id AND sa.effective_to IS NULL
       WHERE ec.code_hash=$1 AND ec.redeemed_at IS NULL AND ec.expires_at>now() AND sa.hostel_id=$2 AND ec.kiosk_id=$3`,[H('gate-setup',code),k.hostel_id,k.id])).rows[0];
-    if(!row){redeemLimit.fail('gate:'+k.id);return err(reply,400,'invalid_code','Setup code is invalid, expired or already used.');}
+    if(!row){return err(reply,400,'invalid_code','Setup code is invalid, expired or already used.');}
     let issuedPin='';
     const setup=await gateTx(req,k,async q=>{
       await studentScope(q,row.student_id,k.hostel_id,true);

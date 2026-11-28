@@ -75,3 +75,5 @@ usable until revoked; this is not hardware attestation. PIN remains a shareable 
 | POST | `/api/mess/announce` | Mess with password; own hostel only |
 | POST | `/api/security/students/:id/parcel` | Security account, own hostel; mutations require active duty (except Start duty) |
 | GET | `/api/stream` | Signed-in eligible account + admin MFA; scoped refresh signals, periodic revalidation |
+
+GET /api/auth/csrf is public and issues a signed session-bound browser proof; GET /api/ready is public and returns only readiness.

@@ -27,3 +27,5 @@
 - Security hardening proceeds one reviewed step at a time. OTP resends/verification use database locks
   and persistent quotas; the production server must refuse the development mailbox. Real recovery email
   delivery remains required before public hosting. See SECURITY-PROGRESS.md for limits and remaining work.
+
+- Production uses explicit proxy CIDRs, an exact HTTPS origin, verified database TLS and a separate restricted runtime role. CSRF proofs bind to the current session. SES messages use an encrypted transactional queue; no real provider is enabled by local tests.

@@ -9,7 +9,7 @@ import {openDb,migrate,type Db} from '../src/db.ts';
 import {loadConfig} from '../src/config.ts';
 import {seedDemo} from '../src/seed.ts';
 import {hashPassword,hmac,verifyPassword} from '../src/crypto.ts';
-import {buildApp} from '../src/app.ts';
+import {buildApp} from './helpers/browser.ts';
 import {SESSION_POLICY,type Role} from '../src/sessionSecurity.ts';
 import {publish} from '../src/bus.ts';
 
@@ -156,8 +156,8 @@ test('revocation clears guard duty and rejects outstanding pre-revocation OTPs',
 });
 
 test('an in-flight password login cannot bypass sign-out-everywhere with an unchanged password',async t=>{
- const {db,login,second,accountId}=await fixture(t);const admin=await login(ADMIN),id=await accountId(STUDENT);let armed=true;
- const hooked:Db={...db,tx:async fn=>{if(armed){armed=false;await admin.post(`/api/admin/accounts/${id}/revoke-sessions`,{reason:'Lost phone'});}return db.tx(fn);}};
+ const {db,login,second,accountId}=await fixture(t);const admin=await login(ADMIN),id=await accountId(STUDENT);let calls=0;
+ const hooked:Db={...db,tx:async fn=>{if(++calls===2){await admin.post(`/api/admin/accounts/${id}/revoke-sessions`,{reason:'Lost phone'});}return db.tx(fn);}};
  const delayed=await second(hooked),r=await delayed.inject({method:'POST',url:'/api/auth/login',payload:{email:STUDENT,password:PW}});
  assert.equal(r.statusCode,401);assert.equal(r.headers['set-cookie'],undefined);assert.equal((await db.query('SELECT count(*)::int n FROM sessions WHERE account_id=$1 AND revoked_at IS NULL',[id])).rows[0].n,0);
  assert.equal((await (await login()).get('/api/me')).statusCode,200); // A genuinely new sign-in remains possible.

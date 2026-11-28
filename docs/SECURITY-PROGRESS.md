@@ -208,10 +208,61 @@ References:
 - https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html
 - https://cheatsheetseries.owasp.org/cheatsheets/Multifactor_Authentication_Cheat_Sheet.html
 
-## Remaining, one step at a time
+## 5. Production, proxy/database and browser controls — implemented on security/production-hardening
 
-5. Production, proxy/database and browser controls: trusted forwarding, CSRF/CSP, TLS and least privilege.
-6. Recovery, monitoring and the complete explicit abuse-test suite; independent review before official data.
+The browser obtains a signed, one-hour CSRF proof bound to its current session. Cookie/header equality,
+HMAC validation, exact Origin and Fetch Metadata checks precede mutations. Session rotation requires a
+new proof; the client retries only a CSRF rejection, before application effects. Gate writes use explicit
+bearer keys instead of cookie authority, while retaining Origin checks. API responses are never cached.
+Production uses __Host- cookies, HTTPS, a fixed PUBLIC_ORIGIN and HSTS. Only explicitly configured proxy
+addresses/CIDRs are trusted; broad /0 networks are refused. Configure the actual last proxy hop/network
+and prevent direct access to the application port; headers alone are not proof of a trustworthy proxy.
 
-Real email integration remains a deployment blocker. Outpass UI work and public deployment remain paused.
-These changes do not complete the checklist or establish production readiness.
+CSP permits self-hosted scripts and blocks plugins, framing and external connections. Inline styles remain
+permitted for the approved React layout; inline scripts/eval are not. The offline public-shell cache
+preserves response headers. Body size is bounded at 16 KiB, request/connection timeouts are set, password
+work has four active slots and sixteen queued slots, and database pools have connection/query/lock bounds.
+Unexpected errors return a generic 500/request ID. Log serializers omit raw URLs, query strings, headers,
+bodies, SQL errors and provider details. Known validation/session failures retain controlled messages.
+
+Login quotas are persistent: 20 attempts/email and 500/source-IP per ten minutes. Setup redemption has six
+attempts per five minutes/account or gate. PIN identification counts six failures/minute/gate under a
+transaction lock, with no reset on success. Valid scans do not consume that budget. These fixed windows
+can cause temporary denial after deliberate failures and need hosted/shared-NAT tuning. Quotas persist
+across restarts/processes; the password concurrency cap is per process, not a global cluster capacity limit.
+
+Production requires PostgreSQL, a random stable master secret of at least 32 bytes, certificate-verified
+TLS and no URL options that can override TLS settings. Startup checks migrations and rejects owner/admin
+roles, broad server-file roles, schema/database creation rights and mutable-history grants. It never runs
+DDL automatically. database/runtime-grants.sql prepares an existing dedicated runtime role; migrations use
+a separate owner credential. Audit records now reject update/delete/truncate. Operators must still protect
+owner credentials: an owner can alter triggers/grants. TLS configuration tests are not a hosted handshake.
+
+An SES v2 adapter now writes encrypted, credential-linked delivery jobs within the OTP/PIN transaction.
+No address, subject, body or code is stored plaintext in this queue. Leased jobs retry at most five times,
+with bounded requests/backoff; expired/consumed/revoked credentials are dropped and terminal payloads
+cleared. Completed metadata is retained seven days. A crash after provider acceptance can duplicate mail;
+a concurrent revocation cannot recall an already in-flight send. Code validation remains single-use.
+The development adapter remains inaccessible in production. Health exposes only liveness; readiness checks
+the database and rejects a missing production mail adapter. Provider acceptance is not inbox delivery.
+
+No AWS resources, real messages, running-demo migrations or public deployment were performed. SES needs a
+verified sender, appropriate account sending access, an IAM role limited to the chosen identity, and real
+delivery/bounce monitoring before release. Configure the canonical HTTPS/proxy/CA/roles on the host and
+verify them there. Production checks deliberately fail closed until configured.
+
+Validation: 87 local tests passed, TypeScript/Vite and real HTTP/SSE/restart smoke passed. Six new suites
+exercise CSRF/session binding, proxy forgery, secure cookies, malformed/oversized requests, sanitized
+failures, persistent login/gate budgets, bounded password work and encrypted mail retry/lease recovery.
+CI additionally exercises the real PostgreSQL runtime grants; its result is recorded with the PR.
+
+References:
+- https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html
+- https://fastify.dev/docs/latest/Reference/Server/#trustproxy
+- https://node-postgres.com/features/ssl
+- https://docs.aws.amazon.com/AWSJavaScriptSDK/v3/latest/client/sesv2/command/SendEmailCommand/
+
+## Remaining
+
+6. Encrypted backup/restore, monitoring and the complete explicit abuse review. Independent review and
+actual deployment controls remain required before official data. Outpass work and hosting remain paused.

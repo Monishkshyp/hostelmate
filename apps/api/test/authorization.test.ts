@@ -6,7 +6,7 @@ import {Secret} from 'otpauth';
 import {openDb,migrate,type Db} from '../src/db.ts';
 import {loadConfig} from '../src/config.ts';
 import {seedDemo} from '../src/seed.ts';
-import {buildApp} from '../src/app.ts';
+import {buildApp} from './helpers/browser.ts';
 import {hashPassword,hmac} from '../src/crypto.ts';
 import {encryptMfa,decryptMfa,totp,verifyTotp} from '../src/mfa.ts';
 import {authorizeFixtureAdmin} from './helpers/admin.ts';
@@ -119,12 +119,12 @@ test('concurrent recovery-code use has one winner; replacing MFA revokes other s
 test('every registered protected route rejects anonymous callers and all unrelated roles',async t=>{
  const {app,login,studentId}=await fixture(t),id=await studentId();
  const clients={student:await login(),security:await login(GUARD),mess:await login('anna.mess@example.com'),admin:await login(ADMIN,true)};
- const source=fs.readFileSync(new URL('../src/app.ts',import.meta.url),'utf8');const routes=[...source.matchAll(/app\.(get|post)\('([^']+)'/g)].map(m=>({method:m[1].toUpperCase(),path:m[2]}));
+ const source=['app.ts','httpSecurity.ts'].map(f=>fs.readFileSync(new URL('../src/'+f,import.meta.url),'utf8')).join('\n');const routes=[...source.matchAll(/app\.(get|post)\('([^']+)'/g)].map(m=>({method:m[1].toUpperCase(),path:m[2]}));
  assert.ok(routes.length>=40);let protectedCount=0;
  for(const r of routes){
   const role=r.path.startsWith('/api/student/')?'student':r.path.startsWith('/api/security/')?'security':r.path.startsWith('/api/mess/')?'mess':r.path.startsWith('/api/admin/')||r.path.startsWith('/api/auth/mfa/')?'admin':null;
   const allRoles=r.path.startsWith('/api/notifications')||['/api/me','/api/stream','/api/auth/activity','/api/auth/password','/api/auth/logout-all'].includes(r.path);
-  const gate=r.path.startsWith('/api/gate/');if(!role&&!allRoles&&!gate){assert.ok(['/api/health','/api/dev/mailbox','/api/auth/otp/request','/api/auth/otp/verify','/api/auth/login','/api/auth/logout'].includes(r.path),'Unclassified route '+r.path);continue;}
+  const gate=r.path.startsWith('/api/gate/');if(!role&&!allRoles&&!gate){assert.ok(['/api/health','/api/ready','/api/auth/csrf','/api/dev/mailbox','/api/auth/otp/request','/api/auth/otp/verify','/api/auth/login','/api/auth/logout'].includes(r.path),'Unclassified route '+r.path);continue;}
   protectedCount++;const url=r.path.replace(':id',r.path.startsWith('/api/admin/gates/')?'anna-gate-1':id);
   const anonymous=await app.inject({method:r.method as any,url,payload:r.method==='POST'?{}:undefined});assert.equal(anonymous.statusCode,401,r.path);
   for(const [candidate,c] of Object.entries(clients))if(gate||(role&&candidate!==role))assert.equal((await c.call(r.method,url,r.method==='POST'?{}:undefined)).statusCode,gate?401:403,`${candidate} -> ${r.path}`);
