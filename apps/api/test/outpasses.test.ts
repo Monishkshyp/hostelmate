@@ -8,6 +8,8 @@ import {loadConfig,ROOT} from '../src/config.ts';
 import {migrate,openDb,type Db} from '../src/db.ts';
 import {seedDemo} from '../src/seed.ts';
 import {hmac} from '../src/crypto.ts';
+import {createOutpass} from '../src/outpasses.ts';
+import {clock as readClock} from '../src/daily.ts';
 import {at,dailyRoster,processDaily} from '../src/daily.ts';
 
 const SECRET='outpass-test-only-secret',DAY='2026-11-27';
@@ -132,7 +134,7 @@ test('two concurrent identifications cannot create two departures; a forged or w
 
 test('queued departure uses the signed capture time, not the later upload time; cancelled passes cannot depart',async()=>{
  await clock('19:00:00');const old=ok(await people.mira.client.get('/api/student/outpasses')).items.find((p:any)=>p.status==='created');ok(await people.mira.client.post(`/api/student/outpasses/${old.id}/cancel`));
- const p=await create('mira'),who=await identify('mira'),payload=JSON.parse(Buffer.from(who.ticket.split('.')[0],'base64url').toString());
+ const p=await create('mira',{timeOut:'19:00'}),who=await identify('mira'),payload=JSON.parse(Buffer.from(who.ticket.split('.')[0],'base64url').toString());
  payload.iat=Date.now()-600_000;payload.exp=payload.iat+60_000;payload.businessAt=+at(DAY,'19:29');payload.businessFrozen=false;
  const encoded=Buffer.from(JSON.stringify(payload)).toString('base64url'),ticket=encoded+'.'+hmac(SECRET,'ticket',encoded);
  await clock('20:00:00');const b={ticket,action:'OUTPASS_DEPARTURE',outpassId:p.id,clientEventId:randomUUID(),occurredAt:new Date(payload.iat+1000).toISOString(),queued:true};
@@ -198,4 +200,17 @@ test('unused passes expire after the departure cutoff; new same-day requests exp
  assert.equal(ok(await people.ben.client.post('/api/student/outpasses',body)).duplicate,true); // Lost-response retry is still safe after closure.
  const future=await create('ben',{day:'2026-11-28'});assert.equal(future.status,'created');assert.equal((await db.query('SELECT status FROM outpasses WHERE id=$1',[p.id])).rows[0].status,'expired');
  assert.equal((await db.query('SELECT count(*)::int n FROM gate_events WHERE outpass_id=$1',[p.id])).rows[0].n,0);
+});
+
+test('new backdated departures are rejected at creation, including stale request clocks; existing retries still succeed',async()=>{
+ const day='2026-11-28';await clock('15:17:00',day);
+ const body=details({day,timeOut:'15:14'}),before=(await db.query('SELECT count(*)::int n FROM outpasses')).rows[0].n;
+ const denied=await people.isha.client.post('/api/student/outpasses',body);assert.equal(denied.status,400);assert.equal(denied.body.error,'departure_past');assert.match(denied.body.message,/already passed/);
+ assert.equal((await db.query('SELECT count(*)::int n FROM outpasses')).rows[0].n,before);
+ const account=(await db.query("SELECT id FROM accounts WHERE email='isha@example.com'")).rows[0].id;
+ await assert.rejects(createOutpass(db,people.isha.id,account,body,at(day,'15:13'),q=>readClock(q)),(e:any)=>e.code==='departure_past');
+ const valid=details({day,timeOut:'15:18'}),created=ok(await people.isha.client.post('/api/student/outpasses',valid));
+ await clock('15:19:00',day);const retry=ok(await people.isha.client.post('/api/student/outpasses',valid));assert.equal(retry.duplicate,true);assert.equal(retry.outpass.id,created.outpass.id);
+ ok(await people.isha.client.post(`/api/student/outpasses/${created.outpass.id}/cancel`));
+ const tomorrow=await create('isha',{day:'2026-11-29',timeOut:'15:14'});ok(await people.isha.client.post(`/api/student/outpasses/${tomorrow.id}/cancel`));
 });

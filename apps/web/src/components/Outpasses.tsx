@@ -48,10 +48,16 @@ export function StudentOutpasses({day,email}:{day:string;email:string}){
   const values=new FormData(e.currentTarget),body={...draft,...Object.fromEntries(values),clientId:draft.clientId,timeOut:String(values.get('timeOut')??'').slice(0,5),timeIn:String(values.get('timeIn')??'').slice(0,5),companionName:String(values.get('companionName')??'').trim(),companionPhone:String(values.get('companionPhone')??'').trim()};
   const invalid=validateOutpass(body,data.now);setDraft(body);setErrors(invalid);setSubmitError('');setMsg('');
   const first=Object.keys(invalid)[0];if(first){focusField(first);return;}
-  inFlight.current=true;setBusy(true);
+  inFlight.current=true;setBusy(true);let rejectedField:string|null=null;
   try{await api('POST','/api/student/outpasses',body);setDraft(newDraft(outpassDay(data.now)));setMsg('Outpass created. Verify departure at the gate; no movement has been recorded yet.');await reload();}
-  catch(e:any){setSubmitError(e.message??'Creation is not confirmed. Reconnect and retry with these details.');await reload();}
-  finally{inFlight.current=false;setBusy(false);}
+  catch(e:any){
+   if(e.code==='departure_past'){
+    setErrors({timeOut:e.message});
+    rejectedField='timeOut';
+   }else setSubmitError(e.message??'Creation is not confirmed. Reconnect and retry with these details.');
+   await reload();
+  }
+  finally{inFlight.current=false;setBusy(false);if(rejectedField)requestAnimationFrame(()=>focusField(rejectedField!));}
  };
  const cancelPass=async()=>{
   if(!open||inFlight.current)return;inFlight.current=true;setBusy(true);setMsg('');setSubmitError('');

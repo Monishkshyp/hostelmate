@@ -42,7 +42,7 @@ export async function openOutpass(q: Q, studentId: string, hostelId: string, now
   return (await q.query(`SELECT * FROM outpasses WHERE student_id=$1 AND hostel_id=$2
     AND (status='departed' OR (status='created' AND planned_in>$3 AND ${cutoffSql}>=$3)) LIMIT 1`, [studentId,hostelId,now.toISOString()])).rows[0];
 }
-export async function createOutpass(db: Db, studentId: string, accountId: string, b: any, now: Date) {
+export async function createOutpass(db: Db, studentId: string, accountId: string, b: any, now: Date, readNow?:(q:Q)=>Promise<Date>) {
   if (!b || typeof b !== 'object') fail(400,'bad_outpass','Enter the outpass details.');
   const clientId = text(b.clientId,'request ID',64);
   if (!/^[A-Za-z0-9_-]{8,64}$/.test(clientId)) fail(400,'bad_outpass','Missing request ID.');
@@ -59,6 +59,8 @@ export async function createOutpass(db: Db, studentId: string, accountId: string
     const st=(await q.query(`SELECT st.id,sa.hostel_id,sa.room FROM students st JOIN student_assignments sa ON sa.student_id=st.id AND sa.effective_to IS NULL
       WHERE st.id=$1 AND st.status='active' FOR UPDATE OF st`,[studentId])).rows[0];
     if(!st)fail(409,'assignment_missing','An active hostel assignment is required.');
+    // Recheck the authoritative clock after the lock wait, not just when the request arrived.
+    if(readNow)now=await readNow(q);
     const previous=(await q.query('SELECT * FROM outpasses WHERE student_id=$1 AND client_id=$2',[studentId,clientId])).rows[0];
     if(previous){
       if(previous.destination!==destination || previous.purpose!==purpose || previous.contact_phone!==contact || +new Date(previous.planned_out)!==+out || +new Date(previous.planned_in)!==+back || previous.companion_name!==companionName || previous.companion_phone!==companionPhone)
@@ -67,6 +69,7 @@ export async function createOutpass(db: Db, studentId: string, accountId: string
     }
     if(b.day<dayAt(now))fail(400,'bad_outpass','Choose today or a future date.');
     if(+now>+at(b.day,'19:30'))fail(400,'departure_closed','Departures for this date have closed at 7:30 PM. Choose a future date.');
+    if(+out<+now)fail(400,'departure_past','Departure time has already passed. Choose a future time.');
     if(+back<=+now)fail(400,'bad_outpass','Choose a return time that has not passed.');
     await q.query(`UPDATE outpasses SET status='expired' WHERE student_id=$1 AND status='created' AND (planned_in<=$2 OR ${cutoffSql}<$2)`,[studentId,now.toISOString()]);
     if((await q.query(`SELECT id FROM outpasses WHERE student_id=$1 AND status IN ('created','departed')`,[studentId])).rows.length)

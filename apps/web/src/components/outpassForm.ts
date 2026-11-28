@@ -17,6 +17,7 @@ export function validateOutpass(fields:OutpassFields,now:string):OutpassErrors{
  else if(departureClosed(fields.day,now))errors.day='Departures for this date have closed at 7:30 PM. Choose a future date.';
  if(!validTime(fields.timeOut))errors.timeOut='Choose a departure time.';
  else if(fields.timeOut>'19:30')errors.timeOut='Departure must be at or before 7:30 PM.';
+ else if(validDate&&+new Date(`${fields.day}T${fields.timeOut}:00+05:30`)<+new Date(now))errors.timeOut='Departure time has already passed. Choose a future time.';
  if(!validTime(fields.timeIn))errors.timeIn='Choose a return time.';
  else if(fields.timeIn>'21:00')errors.timeIn='Planned return must be at or before 9 PM.';
  else if(validTime(fields.timeOut)&&fields.timeIn<=fields.timeOut)errors.timeIn='Return must be after departure on the same day.';

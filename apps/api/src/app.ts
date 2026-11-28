@@ -250,7 +250,7 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
   });
   app.post('/api/student/outpasses', {preHandler:need('student')}, async(req,reply)=>{
     try{
-      const result=await createOutpass(db,req.auth!.studentId!,req.auth!.accountId,req.body,await appNow());
+      const result=await createOutpass(db,req.auth!.studentId!,req.auth!.accountId,req.body,await appNow(),q=>clock(q,cfg.env==='production'));
       publish({type:'outpass',studentId:req.auth!.studentId,hostelId:result.outpass.hostelId});
       return result;
     }catch(e){if(e instanceof OutpassError)return err(reply,e.status,e.code,e.message);throw e;}

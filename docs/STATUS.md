@@ -124,3 +124,17 @@ and cancels with history retained. At 320px and 390px, measured form/field overf
 calendar/time edits clear stale errors and their values survive reload. No console errors observed.
 These are browser viewport checks, not a new physical-iPhone keyboard/safe-area result. Security PRs and
 public hosting remain separate; this branch does not merge or deploy them.
+
+### Past-departure validation correction
+
+New outpasses now reject a planned departure before the current server time, even when the return is
+still in the future and the 7:30 PM cutoff has not been reached. At 3:17 PM, a 3:14 PM departure returns
+400 departure_past and creates no row. The form highlights Time out with the same message. The server
+refreshes its business clock after acquiring the student lock, so a stale browser/request snapshot cannot
+approve a departure that passed while waiting. Already-created request IDs remain retry-safe after time
+passes; existing records are retained rather than silently deleted.
+
+Validation: all 42 tests, build and HTTP/outpass/restart smoke passed. A disposable browser submitted a
+3:14 PM draft using a 3:13 PM snapshot while the fixture advanced the server to 3:17 PM; the Time out
+error appeared and the form remained. Changing departure to 3:18 PM created a valid pass. Future-date
+booking also passes API and form tests. The local preview was restarted with the new server rules.

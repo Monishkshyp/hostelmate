@@ -21,10 +21,19 @@ test('missing, impossible and backwards form values have specific field errors b
  assert.match(validateOutpass({...fields,timeOut:'12:00',timeIn:'15:00'},now).timeIn!,/not passed/);
 });
 test('optional companion details must form a valid pair; normal departure windows remain usable',()=>{
- const now='2026-11-27T18:00:00+05:30';
- assert.deepEqual(validateOutpass(fields,now),{}); // A departure window may already have started.
+ const now='2026-11-27T16:00:00+05:30';
+ assert.deepEqual(validateOutpass(fields,now),{});
  assert.match(validateOutpass({...fields,companionName:'Demo companion'},now).companionPhone!,/both/);
  assert.match(validateOutpass({...fields,companionPhone:'0000000000'},now).companionName!,/both/);
  assert.match(validateOutpass({...fields,companionName:'Demo companion',companionPhone:'123'},now).companionPhone!,/10–15/);
  assert.deepEqual(validateOutpass({...fields,companionName:'Demo companion',companionPhone:'+00 0000 0000 00'},now),{});
+});
+
+test('3:14 PM is rejected at 3:17 PM, including when a previously valid draft becomes stale',()=>{
+ const form={...fields,day:'2026-11-28',timeOut:'15:14'};
+ assert.deepEqual(validateOutpass(form,'2026-11-28T15:13:00+05:30'),{});
+ assert.match(validateOutpass(form,'2026-11-28T15:17:00+05:30').timeOut!,/already passed/);
+ assert.match(validateOutpass({...form,timeOut:'15:17'},'2026-11-28T15:17:01+05:30').timeOut!,/already passed/);
+ assert.deepEqual(validateOutpass({...form,timeOut:'15:18'},'2026-11-28T15:17:00+05:30'),{});
+ assert.deepEqual(validateOutpass({...form,day:'2026-11-29'},'2026-11-28T15:17:00+05:30'),{});
 });

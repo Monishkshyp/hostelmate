@@ -2,7 +2,7 @@
   "date": "2026-11-28",
   "automated": {
     "command": "node scripts/project.mjs test",
-    "passed": 40,
+    "passed": 42,
     "failed": 0,
     "scope": "API integration, frontend gesture regressions, local persistence, closed-database backup restoration, single-owner locking and abrupt-process exit; outpass scope, validation, state/concurrency, deadlines, late returns, queued chronology and additive migration upgrade",
     "hosted_postgresql": "Not tested"
@@ -58,7 +58,7 @@
   "outpass_physical_devices": "New form not yet physically verified on iPhone/Android",
   "outpass_form_fix": {
     "branch": "fix/outpass-form",
-    "tests": "40 passed; build and HTTP/restart passed",
+    "tests": "42 passed; build and HTTP/restart passed",
     "browser": "Disposable in-app browser: 23:35 cutoff errors, future pass creation/cancellation, native input updates and draft reload",
     "widths": [
       320,
@@ -67,5 +67,11 @@
     "overflow": "No form overflow or fields outside form bounds measured",
     "physical_iPhone": "Not newly verified; physical keyboard/safe-area retest needed",
     "security_branches": "Unchanged and unmerged"
+  },
+  "outpass_past_departure": {
+    "regression": "At 15:17 IST, a new 15:14 departure is rejected with departure_past and no insert",
+    "browser": "Stale 15:13 snapshot; server advances to 15:17 before POST, 15:14 shows Time out error; 15:18 creates successfully",
+    "clock": "Refreshed after student lock; existing retries preserved",
+    "data": "Existing test passes retained"
   }
 }

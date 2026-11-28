@@ -28,3 +28,6 @@
   an existing request after closure; a retry never creates a second pass.
 - Outpass form validation must produce visible field messages and a summary instead of depending on native
   browser constraint popups. Preserve the original font scale, draft recovery and the approved monochrome UI.
+- A new outpass's planned departure must not precede the current server time. Date/time inputs have minute
+  precision: choose a future minute when the current minute has already started. Validate after the student
+  lock wait; preserve idempotent retries of an already-created pass, including after its departure time.
