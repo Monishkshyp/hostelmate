@@ -58,11 +58,12 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
   });
 
   const H = (purpose: string, v: string) => hmac(cfg.secret, purpose, v);
+  const deviceCookie=(c:Config,h:(p:string,v:string)=>string,email:string)=>(c.env==='production'?'__Host-':'')+'dv-'+h('login-device-name',email).slice(0,16);
   installHttpSecurity(app,cfg);
   installMonitoring(app,db);
   app.addHook('preValidation',async(req,reply)=>{
     const id=(req.params as any)?.id;if(id===undefined)return;
-    const gateRoute=req.routeOptions.url?.startsWith('/api/admin/gates/');
+    const gateRoute=req.routeOptions.url?.startsWith('/api/admin/gates/')||req.routeOptions.url?.startsWith('/api/security/gates/');
     if(!(gateRoute?/^[a-zA-Z0-9_-]{1,64}$/:/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i).test(id))return err(reply,400,'bad_id','Invalid identifier.');
   });
   const appNow = (q:Q=db) => clock(q, cfg.env === 'production');
@@ -285,17 +286,28 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
     const e = normEmail((req.body as any)?.email); const pw = (req.body as any)?.password;
     const generic = () => err(reply, 401, 'invalid_credentials', 'Email or password is incorrect.');
     const acc = (await db.query(`SELECT id, password_hash, status, session_epoch FROM accounts WHERE email=$1`, [e])).rows[0];
-    const password=typeof pw==='string'?pw:'';
+    const password=typeof pw==='string'?pw:'',email=e.slice(0,254);
+    const pairKey=H('login-pair',`${email.length}:${email}${req.ip}`),globalKey=H('login-email-global',email);
+    const deviceName=deviceCookie(cfg,H,email),deviceValue=acc?H('login-device',`${acc.id}:${acc.session_epoch}`):null;
+    // A signed cookie from this account's last successful sign-in on this browser; it cannot be minted without the password.
+    const trustedDevice=!!acc&&typeof req.cookies[deviceName]==='string'&&req.cookies[deviceName]===deviceValue;
+    // Admission control happens BEFORE any password hashing, so a locked or flooded caller never spends password work
+    // and a correct password cannot be used to keep guessing through a lockout.
+    const gate=await db.tx(async q=>{
+      if(!await consumeOtpQuota(q,H('login-ip',req.ip),300,600_000))return {allowed:false,retry:600};
+      const pair=await progressiveFailureBudget(q,pairKey,10,86_400_000,15_000,30*60_000);
+      const global=await progressiveFailureBudget(q,globalKey,15,86_400_000,30_000,60*60_000);
+      if((pair.blocked||global.blocked)&&!trustedDevice)return {allowed:false,retry:Math.max(pair.retryAfterSeconds,global.retryAfterSeconds,1)};
+      return {allowed:true,retry:0};
+    });
+    if(!gate.allowed)return err(reply.header('Retry-After',String(gate.retry)),429,'rate_limited','Too many attempts. Try again later.');
     const ok = !!password&&password.length<=PASSWORD_MAX_LENGTH&&await verifyPassword(password, acc?.password_hash ?? null) && acc?.status==='active';
     if (!ok) {
-      const email=e.slice(0,254),allowed=await db.tx(async q=>{
-        if(!await consumeOtpQuota(q,H('login-ip',req.ip),500,600_000))return {allowed:false,retry:600};
-        const pair=await progressiveFailureBudget(q,H('login-pair',`${email.length}:${email}${req.ip}`),10,86_400_000,15_000,30*60_000);
-        const global=await progressiveFailureBudget(q,H('login-email-global',email),30,86_400_000,30_000,60*60_000);
-        if(pair.blocked||global.blocked)return {allowed:false,retry:Math.max(pair.retryAfterSeconds,global.retryAfterSeconds)};
-        await pair.fail();await global.fail();return {allowed:true,retry:0};
+      await db.tx(async q=>{
+        const pair=await progressiveFailureBudget(q,pairKey,10,86_400_000,15_000,30*60_000);
+        const global=await progressiveFailureBudget(q,globalKey,15,86_400_000,30_000,60*60_000);
+        await pair.fail();await global.fail();
       });
-      if(!allowed.allowed)return err(reply.header('Retry-After',String(allowed.retry)),429,'rate_limited','Too many attempts. Try again later.');
       return generic();
     }
     const upgraded=passwordNeedsUpgrade(acc.password_hash) ? await hashPassword(password):null;
@@ -311,6 +323,7 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
       await startSession(reply,acc.id,req.headers['user-agent'],false,q);return true;
     });
     if(!started)return generic();
+    reply.setCookie(deviceName,deviceValue!,{httpOnly:true,sameSite:'strict',secure:cfg.env==='production',path:'/',maxAge:90*86400});
     return { ok: true };
   });
 
@@ -612,6 +625,21 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
     return { ok: true };
   });
 
+  // The on-duty guard can clear gate PIN lockouts (for this hostel's gate only) after checking the student in person.
+  app.post('/api/security/gates/:id/unlock', { preHandler: [security, requireDuty] }, async (req, reply) => {
+    const a = req.auth!, id = (req.params as any).id, raw = (req.body as any)?.identifier;
+    const identifier = typeof raw === 'string' ? raw.trim().slice(0, 80).toLocaleLowerCase('en-US') : '';
+    await dutyTx(req, async q => {
+      const k = (await q.query('SELECT id FROM kiosks WHERE id=$1 AND hostel_id=$2 FOR UPDATE', [id, a.hostelId])).rows[0];
+      if (!k) throw new SessionFault(404, 'not_found', 'Gate not found in this hostel.');
+      await q.query('DELETE FROM auth_failure_limits WHERE key_hash=$1', [H('pin-kiosk', id)]);
+      await q.query('DELETE FROM auth_rate_limits WHERE key_hash=$1', [H('pin-daily-failures', id)]);
+      if (identifier) await q.query('DELETE FROM auth_failure_limits WHERE key_hash=$1', [H('pin-ident', `${id}:${identifier}`)]);
+      await audit(q, a, 'gate.lockout_cleared', { kioskId: id, scope: identifier ? 'kiosk_and_identifier' : 'kiosk' });
+    });
+    return { ok: true };
+  });
+
   // ---------- gate (public gate actions only; kiosk-key protected) ----------
   async function kioskFrom(req: FastifyRequest) {
     const key = String(req.headers['x-kiosk-key'] ?? ''); if (!key) return null;
@@ -647,9 +675,18 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
     const pin = String((req.body as any)?.pin ?? ''),identifier=String((req.body as any)?.identifier??'').trim().slice(0,80).toLocaleLowerCase('en-US');
     await expireStale(db);
     const result=await gateTx(req,k,async q=>{
-    const budget=await progressiveFailureBudget(q,H('pin-lock',k.id),6,86_400_000,60_000,60*60_000);
-    if(budget.blocked)return {blocked:true,retry:budget.retryAfterSeconds};
-    const invalid=async()=>{await budget.fail();const daily=await consumeOtpQuota(q,H('pin-daily-failures',k.id),60,86_400_000);return daily?{invalid:true}:{dailyBlocked:true};};
+    // Two budgets, always taken in this order: one per kiosk (bounds blind guessing at the whole gate) and one per
+    // (kiosk, room/roll) so typos by one student cannot lock everyone else out. Both block even a correct PIN.
+    const kioskBudget=await progressiveFailureBudget(q,H('pin-kiosk',k.id),60,86_400_000,300_000,60*60_000);
+    // Keep a hard daily ceiling as well as temporary locks. The kiosk row lock above serializes
+    // this check/increment across instances; a timeout or a correct PIN cannot reset the daily count.
+    const dailyKey=H('pin-daily-failures',k.id);
+    const daily=(await q.query(`SELECT greatest(1,ceil(extract(epoch FROM expires_at-clock_timestamp())))::int retry
+      FROM auth_rate_limits WHERE key_hash=$1 AND hits>=60 AND expires_at>clock_timestamp()`,[dailyKey])).rows[0];
+    if(daily)return {blocked:true,retry:Number(daily.retry)};
+    const identKey=H('pin-ident',`${k.id}:${identifier}`),identBudget=identifier?await progressiveFailureBudget(q,identKey,5,86_400_000,60_000,30*60_000):null;
+    if(kioskBudget.blocked||identBudget?.blocked)return {blocked:true,retry:Math.max(kioskBudget.retryAfterSeconds,identBudget?.retryAfterSeconds??0,1)};
+    const invalid=async()=>{await kioskBudget.fail();if(identBudget)await identBudget.fail();await consumeOtpQuota(q,dailyKey,60,86_400_000);return {invalid:true};};
     if(!/^\d{6}$/.test(pin)||!identifier)return invalid();
     const p = (await q.query(`SELECT gp.id, gp.status, gp.student_id, gp.enrolment_session_id, st.name, st.roll_no, st.status sstatus, sa.hostel_id, sa.room
       FROM gate_pins gp JOIN students st ON st.id=gp.student_id JOIN student_assignments sa ON sa.student_id=st.id AND sa.effective_to IS NULL
@@ -661,14 +698,15 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
     if (p.status === 'pending') {
       const es = (await q.query(`SELECT id FROM enrolment_sessions WHERE id=$1 AND status='authorised' AND kiosk_id=$2 AND expires_at > now()`, [p.enrolment_session_id, k.id])).rows[0];
       if (!es) return invalid();
+      await q.query('DELETE FROM auth_failure_limits WHERE key_hash=$1',[identKey]);
       return { mode: 'setup', student: { name: p.name, room: p.room }, ticket: signTicket({ m: 'setup', s: p.student_id, k: k.id, kv:k.key_epoch, pin: p.id, jti:randomToken(), iat:Date.now(), exp }) };
     }
     const pr = (await presenceFor(q, [p.student_id])).get(p.student_id)!;
+    await q.query('DELETE FROM auth_failure_limits WHERE key_hash=$1',[identKey]); // a correct identification resets only that student's counter
     return { mode: 'action', student: { name: p.name, room: p.room, hostel: k.hostel_name }, presence: pr.presence,
              ticket: signTicket({ m: 'action', s: p.student_id, k: k.id, kv:k.key_epoch, pin: p.id, jti:randomToken(), iat:Date.now(), exp }) };
     });
     if('blocked' in result)return err(reply.header('Retry-After',String(result.retry)),429,'locked','Too many wrong PINs. Wait before trying again.');
-    if('dailyBlocked' in result)return err(reply.header('Retry-After','86400'),429,'daily_limit','This gate has reached its daily failed-identification limit. Contact the guard.');
     if('invalid' in result)return notRecognised(reply);
     return result;
   });
@@ -947,15 +985,16 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
 
   // Close hijacked SSE replies before shutdown so clients reconnect to the restarted server.
   const closeStreams=new Set<()=>void>();
-  const streamCounts=new Map<string,number>(),streamLimitPerSession=3;
+  const streamCounts=new Map<string,number>(),accountStreams=new Map<string,number>(),streamLimitPerSession=3,streamLimitPerAccount=6,streamLimitTotal=1000;
   app.addHook('preClose',async()=>{for(const close of closeStreams)close();});
 
   // ---------- live updates (Server-Sent Events) ----------
   app.get('/api/stream', { preHandler: need() }, (req, reply) => {
     const a = req.auth!;
     const active=streamCounts.get(a.sessionId)??0;
-    if(active>=streamLimitPerSession)return err(reply.header('Retry-After','30'),429,'stream_limit','Too many live update connections for this session.');
-    streamCounts.set(a.sessionId,active+1);
+    const byAccount=accountStreams.get(a.accountId)??0;
+    if(active>=streamLimitPerSession||byAccount>=streamLimitPerAccount||closeStreams.size>=streamLimitTotal)return err(reply.header('Retry-After','30'),429,'stream_limit','Too many live update connections.');
+    streamCounts.set(a.sessionId,active+1);accountStreams.set(a.accountId,byAccount+1);
     reply.hijack();
     req.raw.socket?.setTimeout(0);
     reply.raw.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-store, no-transform', Connection: 'keep-alive', 'X-Accel-Buffering': 'no',
@@ -979,7 +1018,7 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
     };
     bus.on('live', on);
     const ping = setInterval(() => {void recheck().then(valid=>{if(valid)reply.raw.write(': ping\n\n');});},25_000);
-    const cleanup=()=>{if(closed)return;closed=true;clearInterval(ping);bus.off('live',on);closeStreams.delete(close);const left=(streamCounts.get(a.sessionId)??1)-1;if(left<=0)streamCounts.delete(a.sessionId);else streamCounts.set(a.sessionId,left);};
+    const cleanup=()=>{if(closed)return;closed=true;clearInterval(ping);bus.off('live',on);closeStreams.delete(close);const left=(streamCounts.get(a.sessionId)??1)-1;if(left<=0)streamCounts.delete(a.sessionId);else streamCounts.set(a.sessionId,left);const acct=(accountStreams.get(a.accountId)??1)-1;if(acct<=0)accountStreams.delete(a.accountId);else accountStreams.set(a.accountId,acct);};
     const close=()=>{cleanup();reply.raw.end();};
     closeStreams.add(close);req.raw.on('close',cleanup);
   });

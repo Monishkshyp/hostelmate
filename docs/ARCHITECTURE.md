@@ -78,6 +78,7 @@ as features grow instead of duplicating permission logic in a second API.
 - `008_security_operations.sql`: persistent gate/login budgets, encrypted mail jobs and audit immutability.
 - `009_security_monitoring.sql`: bounded hourly aggregate security counters.
 - `010_review_findings.sql`: progressive lockout state and the OTP failure monitoring category.
+- `011_notification_mail.sql`: encrypted `notice` outbox kind for security notifications such as password changed.
 
 A stable student UUID joins history. New migrations must be additive and ordered; hostel/year changes must
 not rewrite old gate events. A missing scan is not proof of absence. Record occurrence and server receipt

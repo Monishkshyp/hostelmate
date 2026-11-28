@@ -14,11 +14,10 @@ export async function progressiveFailureBudget(q:Q,key:string,threshold:number,w
  await q.query(`INSERT INTO auth_failure_limits(key_hash,hits,expires_at,locked_until) VALUES($1,0,clock_timestamp()+($2||' milliseconds')::interval,NULL)
    ON CONFLICT(key_hash) DO NOTHING`,[key,String(windowMs)]);
  await q.query('SELECT key_hash FROM auth_failure_limits WHERE key_hash=$1 FOR UPDATE',[key]);
- let row=(await q.query('SELECT hits,expires_at,locked_until FROM auth_failure_limits WHERE key_hash=$1',[key])).rows[0];
- if(Date.parse(row.expires_at)<=Date.now()){
-  row=(await q.query(`UPDATE auth_failure_limits SET hits=0,expires_at=clock_timestamp()+($2||' milliseconds')::interval,locked_until=NULL WHERE key_hash=$1 RETURNING hits,expires_at,locked_until`,[key,String(windowMs)])).rows[0];
- }
- const retryAfterSeconds=row.locked_until&&Date.parse(row.locked_until)>Date.now()?Math.max(1,Math.ceil((Date.parse(row.locked_until)-Date.now())/1000)):0;
+ // All comparisons use the database clock, so instances with skewed clocks agree on every lock.
+ await q.query(`UPDATE auth_failure_limits SET hits=0,expires_at=clock_timestamp()+($2||' milliseconds')::interval,locked_until=NULL WHERE key_hash=$1 AND expires_at<=clock_timestamp()`,[key,String(windowMs)]);
+ const row=(await q.query(`SELECT CASE WHEN locked_until>clock_timestamp() THEN ceil(extract(epoch FROM locked_until-clock_timestamp()))::int ELSE 0 END retry FROM auth_failure_limits WHERE key_hash=$1`,[key])).rows[0];
+ const retryAfterSeconds=Math.max(0,Number(row.retry));
  return {blocked:retryAfterSeconds>0,retryAfterSeconds,fail:async()=>{
   const updated=(await q.query('UPDATE auth_failure_limits SET hits=hits+1 WHERE key_hash=$1 RETURNING hits',[key])).rows[0];
   if(updated.hits>=threshold){
