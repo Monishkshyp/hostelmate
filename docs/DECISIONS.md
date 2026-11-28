@@ -29,3 +29,5 @@
   delivery remains required before public hosting. See SECURITY-PROGRESS.md for limits and remaining work.
 
 - Production uses explicit proxy CIDRs, an exact HTTPS origin, verified database TLS and a separate restricted runtime role. CSRF proofs bind to the current session. SES messages use an encrypted transactional queue; no real provider is enabled by local tests.
+
+- Recovery uses a separate backup-encryption key and authenticated archives; restore must target a new isolated destination. Security summaries contain only fixed hourly aggregates. Off-device schedules and outbound alert delivery must be configured/tested at deployment; independent review is required before official records.

@@ -3,14 +3,15 @@ export class ApiError extends Error{constructor(public status:number,public code
 const mutations=new Set<Promise<unknown>>();
 export const authChanged=()=>window.dispatchEvent(new Event('hostelmate:auth-changed'));
 export const settleMutations=()=>Promise.allSettled([...mutations]);
+async function boundedFetch(url:string,options:RequestInit={}){const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);try{return await fetch(url,{...options,signal:controller.signal});}finally{clearTimeout(timer);}}
 let csrf:Promise<string>|null=null;
-const token=()=>csrf??=fetch('/api/auth/csrf',{credentials:'same-origin',signal:AbortSignal.timeout(15000)}).then(async r=>{if(!r.ok)throw new Error('Could not prepare request.');return (await r.json()).token as string;}).catch(e=>{csrf=null;throw e;});
+const token=()=>csrf??=boundedFetch('/api/auth/csrf',{credentials:'same-origin'}).then(async r=>{if(!r.ok)throw new Error('Could not prepare request.');return (await r.json()).token as string;}).catch(e=>{csrf=null;throw e;});
 export function api<T=any>(method:string,url:string,body?:unknown,headers:Record<string,string>={}):Promise<T>{
  const pending=(async()=>{
  const mutating=!['GET','HEAD','OPTIONS'].includes(method.toUpperCase());
  for(let attempt=0;attempt<2;attempt++){
   const proof=mutating?await token():undefined;
-  const res=await fetch(url,{method,credentials:'same-origin',signal:AbortSignal.timeout(15000),headers:{...(body!==undefined?{'Content-Type':'application/json'}:{}),...(proof?{'X-CSRF-Token':proof}:{}),...headers},body:body!==undefined?JSON.stringify(body):undefined});
+  const res=await boundedFetch(url,{method,credentials:'same-origin',headers:{...(body!==undefined?{'Content-Type':'application/json'}:{}),...(proof?{'X-CSRF-Token':proof}:{}),...headers},body:body!==undefined?JSON.stringify(body):undefined});
   const data=res.status===204?null:await res.json().catch(()=>null);
   // Only retry a CSRF rejection: the server rejects it before any application side effect.
   if(res.status===403&&data?.error==='csrf_invalid'&&attempt===0){csrf=null;continue;}

@@ -97,3 +97,10 @@ if(process.env.TEST_POSTGRES_URL)test('PostgreSQL runtime role passes startup ch
  assert.equal((await app.inject({method:'POST',url:'/api/auth/otp/request',payload:{email:'alex@example.com'}})).statusCode,200);
  assert.equal((await runtime.query('SELECT count(*)::int n FROM email_outbox')).rows[0].n,1);
 });
+
+if(process.env.TEST_POSTGRES_URL&&process.env.TEST_PG_CA)test('PostgreSQL TLS verifies the configured CA and rejects an untrusted certificate',async()=>{
+ const valid=await openDb({databaseUrl:process.env.TEST_POSTGRES_URL,env:'production',databaseCaFile:process.env.TEST_PG_CA,dataDir:cfg.dataDir});
+ try{assert.equal((await valid.query('SELECT ssl FROM pg_stat_ssl WHERE pid=pg_backend_pid()')).rows[0].ssl,true);}finally{await valid.close();}
+ const untrusted=await openDb({databaseUrl:process.env.TEST_POSTGRES_URL,env:'production',dataDir:cfg.dataDir});
+ try{await assert.rejects(untrusted.query('SELECT 1'));}finally{await untrusted.close();}
+});

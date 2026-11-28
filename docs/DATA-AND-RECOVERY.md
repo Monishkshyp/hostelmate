@@ -1,3 +1,7 @@
+> Security stage 6 adds the encrypted backup CLI and verified restore workflow in
+> [SECURITY-OPERATIONS.md](SECURITY-OPERATIONS.md). Use it for new operational backups. Older raw local
+> archives described below remain private historical copies, not encrypted/off-device backups.
+
 # Storage, source and recovery
 
 The college roster fixture and application records are separate concepts. The eventual college database will

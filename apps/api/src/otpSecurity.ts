@@ -23,6 +23,7 @@ export async function cleanupOtpState(q:Q,ttlMs:number):Promise<void> {
  await q.query("UPDATE admin_mfa SET pending_cipher=NULL,pending_session=NULL,pending_expires_at=NULL WHERE pending_expires_at<=clock_timestamp()");
  await q.query("DELETE FROM auth_failure_limits WHERE expires_at<clock_timestamp()-interval '1 day'");
  await q.query("DELETE FROM auth_rate_limits WHERE expires_at<clock_timestamp()-interval '1 day'");
+ await q.query("DELETE FROM security_counters WHERE bucket<date_trunc('hour',clock_timestamp())-interval '7 days'");
  await q.query("DELETE FROM email_outbox WHERE completed_at<clock_timestamp()-interval '7 days'");
  await q.query("DELETE FROM email_otps WHERE expires_at<clock_timestamp()-interval '1 day'");
 }

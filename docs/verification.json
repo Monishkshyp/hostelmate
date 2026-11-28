@@ -2,7 +2,7 @@
   "date": "2026-11-28",
   "automated": {
     "command": "node scripts/project.mjs test",
-    "passed": 87,
+    "passed": 93,
     "failed": 0,
     "scope": "API integration, frontend gesture regressions, local persistence, closed-database backup restoration, single-owner locking and abrupt-process exit; password and OTP concurrency, throttling, expiry, retention and rollback",
     "hosted_postgresql": "Not tested"
@@ -78,8 +78,22 @@
     "physical_device": "Not repeated"
   },
   "production_hardening": {
-    "status": "Local tests, build and real HTTP smoke passed; PostgreSQL grants await CI",
+    "status": "Passed locally and CI",
     "new_tests": 6,
-    "deployment": "Not performed; HTTPS, proxy, CA, SES sender/IAM and delivery remain operator requirements"
+    "deployment": "Not performed; HTTPS, proxy, CA, SES sender/IAM and delivery remain operator requirements",
+    "ci": {
+      "url": "https://github.com/Monishkshyp/hostelmate/actions/runs/46126941872",
+      "tests": 87,
+      "postgresql_tests": 56,
+      "note": "Initial native V8 JIT crash; fresh-runner retry passed unchanged"
+    }
+  },
+  "recovery_monitoring": {
+    "status": "Local checks passed; real PostgreSQL backup/TLS CI pending",
+    "tests_added": 6,
+    "scope": "Encrypted backup/restore and corruption/path defenses; password/MFA/history recovery; fixed-label monitoring; browser CSRF retries",
+    "off_device_backup": "Not configured",
+    "external_alert_delivery": "Not configured",
+    "independent_review": "Pending"
   }
 }

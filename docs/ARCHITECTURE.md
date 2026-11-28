@@ -90,3 +90,5 @@ new disconnected PIN identification. See [STATUS](STATUS.md#offline-limits) for 
 have not been provisioned. Current tests and code do not establish 1,000–2,000-user production readiness.
 
 Production startup validates migrations/role privileges instead of running DDL. httpSecurity.ts owns origin/CSRF/CSP; rateSecurity.ts serializes PIN failure budgets; sealed.ts provides purpose-bound encrypted envelopes. Migration 008 adds those budgets, encrypted mail jobs and audit immutability.
+
+Migration 009 adds bounded hourly security counters. monitoring.ts records fixed aggregate categories; backup.ts and scripts/backup.mts provide authenticated backup/restore. SecurityStatus.tsx shows operational alerts in administrator Settings. No external alert/backup service is configured.
