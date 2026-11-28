@@ -5,7 +5,7 @@ import {hashPassword,verifyPassword,passwordNeedsUpgrade,PASSWORD_MAX_LENGTH} fr
 import {openDb,migrate,type Db} from '../src/db.ts';
 import {loadConfig} from '../src/config.ts';
 import {seedDemo} from '../src/seed.ts';
-import {buildApp} from '../src/app.ts';
+import {buildApp} from './helpers/browser.ts';
 
 const PW='A fictional password 2026',salt=crypto.randomBytes(16);
 const legacy=`scrypt$16384$8$1$${salt.toString('base64')}$${crypto.scryptSync(PW,salt,64,{N:16384,r:8,p:1}).toString('base64')}`;

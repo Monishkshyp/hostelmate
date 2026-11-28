@@ -3,11 +3,20 @@ export class ApiError extends Error{constructor(public status:number,public code
 const mutations=new Set<Promise<unknown>>();
 export const authChanged=()=>window.dispatchEvent(new Event('hostelmate:auth-changed'));
 export const settleMutations=()=>Promise.allSettled([...mutations]);
+let csrf:Promise<string>|null=null;
+const token=()=>csrf??=fetch('/api/auth/csrf',{credentials:'same-origin',signal:AbortSignal.timeout(15000)}).then(async r=>{if(!r.ok)throw new Error('Could not prepare request.');return (await r.json()).token as string;}).catch(e=>{csrf=null;throw e;});
 export function api<T=any>(method:string,url:string,body?:unknown,headers:Record<string,string>={}):Promise<T>{
  const pending=(async()=>{
- const res=await fetch(url,{method,credentials:'same-origin',headers:{...(body!==undefined?{'Content-Type':'application/json'}:{}),...headers},body:body!==undefined?JSON.stringify(body):undefined});
- const data=res.status===204?null:await res.json().catch(()=>null);
- if(!res.ok){if(res.status===401&&url!=='/api/me'&&url!=='/api/auth/login')authChanged();throw new ApiError(res.status,data?.error??'error',data?.message??'Something went wrong.');}return data as T;
+ const mutating=!['GET','HEAD','OPTIONS'].includes(method.toUpperCase());
+ for(let attempt=0;attempt<2;attempt++){
+  const proof=mutating?await token():undefined;
+  const res=await fetch(url,{method,credentials:'same-origin',signal:AbortSignal.timeout(15000),headers:{...(body!==undefined?{'Content-Type':'application/json'}:{}),...(proof?{'X-CSRF-Token':proof}:{}),...headers},body:body!==undefined?JSON.stringify(body):undefined});
+  const data=res.status===204?null:await res.json().catch(()=>null);
+  // Only retry a CSRF rejection: the server rejects it before any application side effect.
+  if(res.status===403&&data?.error==='csrf_invalid'&&attempt===0){csrf=null;continue;}
+  if(!res.ok){if(res.status===401&&url!=='/api/me'&&url!=='/api/auth/login')authChanged();throw new ApiError(res.status,data?.error??'error',data?.message??'Something went wrong.');}return data as T;
+ }
+ throw new Error('Refresh the page and try again.');
  })();
  if(method!=='GET')mutations.add(pending);
  void pending.then(()=>mutations.delete(pending),()=>mutations.delete(pending));return pending;

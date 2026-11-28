@@ -46,12 +46,12 @@ transfer; cancelling on that event broke iPhone swipes. Text-editing controls ke
 | `app.ts` | Auth plumbing, authorised routes, guard duty, enrolment, gate events and live stream |
 | `daily.ts` | IST calendar, declarations, deadlines, follow-up derivation and in-app reminders |
 | `db.ts` | PostgreSQL/PGlite adapter, migrations and single-owner local DB lock |
-| `crypto.ts` | Password hashes, HMACs, random codes and single-instance rate limiter |
+| `crypto.ts` | Password hashes, HMACs, random codes and bounded password-work queue |
 | `otpSecurity.ts` | Persistent OTP quotas, per-email database serialization and code retention |
 | `sessionSecurity.ts` | Role/idle bounds, session validation, account locks and valid duty lookup |
 | `mfa.ts` | Standard TOTP verification, encrypted factor secrets and random recovery credentials |
 | `seed.ts`, `cli.ts` | Idempotent fictional roster and migration/seed commands |
-| `email.ts` | Development outbox adapter; no real provider yet |
+| `email.ts` | Development outbox interface; mailQueue.ts adds encrypted SES jobs |
 | `bus.ts` | Single-process live-update signals; clients refetch scoped endpoints |
 
 Route groups are `/api/auth/*`, `/api/student/*`, `/api/security/*`, `/api/gate/*`, `/api/mess/*`,
@@ -88,3 +88,5 @@ new disconnected PIN identification. See [STATUS](STATUS.md#offline-limits) for 
 `design/previews/` is the approved visual reference with independent mock state. It does not call the API.
 `packages/shared/` is reserved for future common contracts. `infra/` documents hosting plans; AWS resources
 have not been provisioned. Current tests and code do not establish 1,000–2,000-user production readiness.
+
+Production startup validates migrations/role privileges instead of running DDL. httpSecurity.ts owns origin/CSRF/CSP; rateSecurity.ts serializes PIN failure budgets; sealed.ts provides purpose-bound encrypted envelopes. Migration 008 adds those budgets, encrypted mail jobs and audit immutability.

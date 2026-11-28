@@ -1,0 +1,99 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {loadConfig} from '../src/config.ts';
+import {openDb,migrate,poolOptions,checkProductionDb} from '../src/db.ts';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import {buildApp} from '../src/app.ts';
+import {buildApp as browserApp} from './helpers/browser.ts';
+import {seedDemo} from '../src/seed.ts';
+import {hashPassword,hmac,passwordWork,AuthBusyError} from '../src/crypto.ts';
+import {queuedMail,deliverNext} from '../src/mailQueue.ts';
+
+const MASTER='hardening-only-fictional-secret-32-bytes',PW='Fictional hardening password';
+const cfg=loadConfig({env:'test',secret:MASTER,dataDir:'/tmp/hardening-unused'});
+async function fixture(t:any){const db=await openDb({memory:true,dataDir:cfg.dataDir});await migrate(db);const {kioskKeys}=await seedDemo(db,MASTER);t.after(()=>db.close());return {db,keys:kioskKeys};}
+async function proof(app:any,sid=''){
+ const r=await app.inject({url:'/api/auth/csrf',headers:{cookie:sid}});assert.equal(r.statusCode,200);
+ return {cookie:[sid,String(r.headers['set-cookie']).split(';')[0]].filter(Boolean).join('; '),'x-csrf-token':r.json().token};
+}
+test('CSRF requires a signed, expiring session-bound cookie/header pair and exact Origin',async t=>{
+ const {db}=await fixture(t),app=await buildApp(cfg,db);t.after(()=>app.close());
+ const post=(headers:any={},payload:any={email:'alex@example.com',password:PW})=>app.inject({method:'POST',url:'/api/auth/login',headers,payload});
+ await db.query('INSERT INTO accounts(email,role,student_id,hostel_id,email_verified_at,password_hash) SELECT email,role,student_id,hostel_id,now(),$1 FROM approved_accounts WHERE email=$2',[await hashPassword(PW),'alex@example.com']);
+ assert.equal((await post()).json().error,'csrf_invalid');
+ const headers=await proof(app);
+ assert.equal((await post({...headers,origin:'https://localhost:80'})).json().error,'bad_origin');
+ assert.equal((await post({...headers,'sec-fetch-site':'cross-site'})).statusCode,403);
+ assert.equal((await post({...headers,'x-csrf-token':'forged'})).statusCode,403);
+ assert.equal((await post({...headers,cookie:headers.cookie+'x'})).statusCode,403);
+ const login=await post(headers);assert.equal(login.statusCode,200);const sid=String(login.headers['set-cookie']).split(';')[0];
+ const stale=await app.inject({method:'POST',url:'/api/auth/logout',headers:{...headers,cookie:sid+'; '+headers.cookie}});assert.equal(stale.json().error,'csrf_invalid');
+ assert.equal((await app.inject({method:'POST',url:'/api/auth/logout',headers:await proof(app,sid)})).statusCode,200);
+ const shell=await app.inject('/api/health');assert.deepEqual(shell.json(),{ok:true});assert.match(String(shell.headers['content-security-policy']),/script-src 'self'/);assert.equal(shell.headers['cache-control'],'no-store');
+});
+test('production rejects HTTP, unexpected Host and untrusted forwarded HTTPS; trusted proxy preserves secure cookies',async t=>{
+ const {db}=await fixture(t),prod={...cfg,env:'production' as const,publicOrigin:'https://hostel.example.com',trustedProxies:['10.10.0.0/24']};
+ const app=await buildApp(prod,db);t.after(()=>app.close());
+ const get=(remoteAddress:string,host='hostel.example.com')=>app.inject({url:'/api/auth/csrf',remoteAddress,headers:{host,'x-forwarded-proto':'https'}});
+ assert.equal((await get('192.0.2.1')).statusCode,426);assert.equal((await get('10.10.0.2','evil.example.com')).statusCode,403);
+ const r=await get('10.10.0.2');assert.equal(r.statusCode,200);assert.match(String(r.headers['set-cookie']),/__Host-csrf=.*; Path=\/;.*HttpOnly; Secure; SameSite=Strict/);assert.equal(r.headers['strict-transport-security'],'max-age=31536000');
+ assert.equal((await app.inject('/api/health')).statusCode,200);
+ for(const over of [{secret:'short'},{publicOrigin:'http://example.com'},{publicOrigin:'https://example.com/path'},{databaseUrl:undefined},{trustedProxies:['0.0.0.0/0']}])assert.throws(()=>loadConfig({...prod,databaseUrl:'postgres://example.com/test',...over}));
+ const options=poolOptions({env:'production',databaseUrl:'postgres://example.com/test'});assert.equal((options.ssl as any).rejectUnauthorized,true);
+ for(const query of ['sslmode=disable','sslmode=no-verify','sslrootcert=x','options=-csearch_path=evil'])assert.throws(()=>poolOptions({env:'production',databaseUrl:'postgres://example.com/test?'+query}));
+});
+test('oversized/malformed bodies and unexpected SQL failures expose no internals',async t=>{
+ const {db}=await fixture(t),app=await buildApp(cfg,db);t.after(()=>app.close());app.get('/fixture-failure',async()=>{throw new Error('SELECT private_password FROM accounts; secret-123');});const headers=await proof(app);
+ const huge=await app.inject({method:'POST',url:'/api/auth/login',headers,payload:{email:'alex@example.com',password:'x'.repeat(20000)}});assert.equal(huge.statusCode,413);
+ const malformed=await app.inject({method:'POST',url:'/api/auth/login',headers:{...headers,'content-type':'application/json'},payload:'{'});assert.equal(malformed.statusCode,400);assert.doesNotMatch(malformed.body,/stack|SyntaxError/);
+ const failure=await app.inject('/fixture-failure');assert.equal(failure.statusCode,500);assert.doesNotMatch(failure.body,/SELECT|accounts|secret-123|stack/);
+});
+test('login budgets survive another app instance and PIN success cannot erase failures',async t=>{
+ const {db,keys}=await fixture(t),a=await browserApp(cfg,db),b=await browserApp(cfg,db);t.after(()=>a.close());t.after(()=>b.close());
+ for(let i=0;i<20;i++)assert.equal((await (i%2?a:b).inject({method:'POST',url:'/api/auth/login',payload:{email:'unknown@example.com',password:PW}})).statusCode,401);
+ assert.equal((await b.inject({method:'POST',url:'/api/auth/login',payload:{email:'unknown@example.com',password:PW},headers:{'x-forwarded-for':'1.2.3.4'}})).statusCode,429);
+ const st=(await db.query("SELECT id FROM students WHERE email='alex@example.com'")).rows[0];
+ await db.query('INSERT INTO accounts(email,role,student_id,hostel_id,email_verified_at,password_hash) SELECT email,role,student_id,hostel_id,now(),$1 FROM approved_accounts WHERE email=$2',[await hashPassword(PW),'alex@example.com']);
+ await db.query("INSERT INTO gate_pins(student_id,pin_hmac,status) VALUES($1,$2,'active')",[st.id,hmac(MASTER,'pin','482901')]);
+ const identify=(pin:string,app=a)=>app.inject({method:'POST',url:'/api/gate/identify',headers:{'x-kiosk-key':keys['anna-gate-1']},payload:{pin}});
+ for(let i=0;i<5;i++){assert.equal((await identify('999999')).statusCode,401);assert.equal((await identify('482901',b)).statusCode,200);}
+ assert.equal((await identify('bad',b)).statusCode,401);assert.equal((await identify('482901')).statusCode,429);
+ await db.query("UPDATE auth_failure_limits SET expires_at=clock_timestamp()-interval '1 second'");assert.equal((await identify('482901',b)).statusCode,200);
+});
+test('password work has a bounded queue and recovers capacity after failure',async()=>{
+ let release!:()=>void;const hold=new Promise<void>(r=>release=r);
+ const work=Array.from({length:25},()=>passwordWork(async()=>{await hold;return true;}));
+ const settled=Promise.allSettled(work);release();const results=await settled;
+ assert.equal(results.filter(r=>r.status==='rejected'&&r.reason instanceof AuthBusyError).length,5);
+ await assert.rejects(passwordWork(async()=>{throw new Error('fixture');}));assert.equal(await passwordWork(async()=>true),true);
+});
+test('encrypted queue commits with OTP, retries safely, clears sent/stale secrets and recovers leases',async t=>{
+ const {db}=await fixture(t),app=await browserApp(cfg,db,queuedMail(cfg));t.after(()=>app.close());
+ const request=()=>app.inject({method:'POST',url:'/api/auth/otp/request',payload:{email:'alex@example.com'}});
+ assert.equal((await request()).statusCode,200);let row=(await db.query('SELECT * FROM email_outbox')).rows[0];assert.doesNotMatch(row.payload,/alex@example|verification|code is/);assert.equal((await db.query('SELECT * FROM dev_outbox')).rows.length,0);
+ let sends=0;await deliverNext(db,MASTER,async()=>{sends++;throw new Error('provider payload must not persist');});
+ row=(await db.query('SELECT * FROM email_outbox')).rows[0];assert.equal(row.status,'pending');assert.equal(row.attempts,1);assert.doesNotMatch(JSON.stringify(row),/provider payload/);
+ await db.query("UPDATE email_outbox SET available_at=clock_timestamp()-interval '1 second',status='sending',lease_until=clock_timestamp()-interval '1 second'");
+ await Promise.all([deliverNext(db,MASTER,async m=>{sends++;assert.match(m.body,/code is \d{6}/);}),deliverNext(db,MASTER,async()=>{sends++;})]);
+ assert.equal(sends,2);row=(await db.query('SELECT * FROM email_outbox')).rows[0];assert.equal(row.status,'sent');assert.equal(row.payload,null);
+ await request();await request();let delivered=0;await deliverNext(db,MASTER,async()=>{delivered++;});await deliverNext(db,MASTER,async()=>{delivered++;});assert.equal(delivered,1);
+ const old=(await db.query("SELECT count(*)::int n FROM email_outbox WHERE status='expired' AND payload IS NULL")).rows[0];assert.equal(old.n,1);
+ await db.query("INSERT INTO audit_log(action) VALUES('fixture')");await assert.rejects(db.query('DELETE FROM audit_log'));
+});
+if(process.env.TEST_POSTGRES_URL)test('PostgreSQL runtime role passes startup checks while DDL, dev mail insertion and history rewrites fail',async t=>{
+ const suffix=crypto.randomBytes(8).toString('hex'),name='hardening_'+suffix,role='runtime_'+suffix;
+ const admin=await openDb({databaseUrl:process.env.TEST_POSTGRES_URL,dataDir:cfg.dataDir});
+ let owner:Awaited<ReturnType<typeof openDb>>|undefined,runtime:typeof owner;
+ t.after(async()=>{await runtime?.close();await owner?.close();try{await admin.exec(`DROP DATABASE IF EXISTS ${name}`);await admin.exec(`DROP ROLE IF EXISTS ${role}`);}finally{await admin.close();}});
+ await admin.exec(`CREATE DATABASE ${name}`);await admin.exec(`CREATE ROLE ${role} LOGIN PASSWORD 'fictional-ci-runtime-password'`);
+ const url=new URL(process.env.TEST_POSTGRES_URL!);url.pathname='/'+name;owner=await openDb({databaseUrl:url.href,dataDir:cfg.dataDir});await migrate(owner);await seedDemo(owner,MASTER);
+ const lines=fs.readFileSync(new URL('../../../database/runtime-grants.sql',import.meta.url),'utf8').split('\n').filter(s=>s&&!s.startsWith('--')&&!s.startsWith('\\'));
+ for(const line of lines){const statement=line.replaceAll(":'runtime_role'",`'${role}'`);if(statement.endsWith(' \\gexec')){const result=await owner.query(statement.slice(0,-7));await owner.exec(result.rows[0].format);}else await owner.exec(statement);}
+ url.username=role;url.password='fictional-ci-runtime-password';runtime=await openDb({databaseUrl:url.href,dataDir:cfg.dataDir});
+ await checkProductionDb(runtime);await assert.rejects(checkProductionDb(owner));
+ for(const sql of ['CREATE TABLE malicious(id int)','DELETE FROM gate_events','UPDATE audit_log SET action=\'forged\'','TRUNCATE audit_log',"INSERT INTO dev_outbox(to_email,subject,body) VALUES('x@example.com','x','x')"]){await assert.rejects(runtime.exec(sql));}
+ const app=await browserApp(cfg,runtime,queuedMail(cfg));t.after(()=>app.close());
+ assert.equal((await app.inject({method:'POST',url:'/api/auth/otp/request',payload:{email:'alex@example.com'}})).statusCode,200);
+ assert.equal((await runtime.query('SELECT count(*)::int n FROM email_outbox')).rows[0].n,1);
+});

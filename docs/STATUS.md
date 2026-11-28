@@ -140,3 +140,11 @@ Seventeen new tests pass; full suite 81, build, hygiene and HTTP/restart smoke p
 verified the MFA challenge/unlock and new controls. The PostgreSQL CI suite includes these cases. See
 AUTHORIZATION.md and SECURITY-PROGRESS.md for the exact scope, upgrade/queued-record implications and
 remaining limits. This step is stacked on session PR #10; public hosting and outpass work remain paused.
+
+## Production hardening branch — 28 November 2026
+
+Stage 5 adds signed CSRF, restrictive script CSP, exact HTTPS origin/proxy checks, certificate-verified
+PostgreSQL configuration, runtime-role/migration checks, persistent login/gate limits, bounded hashing,
+sanitary server errors and an encrypted SES queue. 87 local tests, build and HTTP restart smoke pass.
+The branch is pending review/merge and has not changed the running app. No real sender or hosted TLS was
+configured; provider/IAM/host validation remain deployment requirements. See SECURITY-PROGRESS.md.

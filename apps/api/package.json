@@ -11,6 +11,7 @@
     "test": "node --import tsx --test test/*.test.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-sesv2": "3.1179.0",
     "@electric-sql/pglite": "^0.6.0",
     "@fastify/cookie": "^11.1.5",
     "@fastify/static": "^10.1.12",

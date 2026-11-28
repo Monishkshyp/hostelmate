@@ -2,7 +2,7 @@
   "date": "2026-11-28",
   "automated": {
     "command": "node scripts/project.mjs test",
-    "passed": 81,
+    "passed": 87,
     "failed": 0,
     "scope": "API integration, frontend gesture regressions, local persistence, closed-database backup restoration, single-owner locking and abrupt-process exit; password and OTP concurrency, throttling, expiry, retention and rollback",
     "hosted_postgresql": "Not tested"
@@ -76,5 +76,10 @@
     "postgresql_ci": "Extended authentication/authorization suite; result in PR",
     "browser": "Disposable public-RFC-secret fixture: password login leads to MFA challenge; authenticator unlocks admin; gate credential forms and MFA settings visible; no console errors",
     "physical_device": "Not repeated"
+  },
+  "production_hardening": {
+    "status": "Local tests, build and real HTTP smoke passed; PostgreSQL grants await CI",
+    "new_tests": 6,
+    "deployment": "Not performed; HTTPS, proxy, CA, SES sender/IAM and delivery remain operator requirements"
   }
 }

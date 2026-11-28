@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import net from 'node:net';
 import { fileURLToPath } from 'node:url';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -11,7 +12,12 @@ export interface Config {
   databaseUrl?: string;      // set => real PostgreSQL; unset => embedded PostgreSQL (PGlite) in dataDir
   dataDir: string;
   secret: string;            // HMAC key for OTPs, codes, PINs, kiosk keys, session tokens
-  emailProvider: 'dev';      // only the development outbox exists so far
+  emailProvider: 'dev' | 'ses';
+  publicOrigin?: string;
+  trustedProxies?: string[];
+  databaseCaFile?: string;
+  emailFrom?: string;
+  awsRegion?: string;
   webDist?: string;
   // Business constants (settled in the handoff unless noted)
   enrolmentCodeTtlMs: number;      // 5 minutes
@@ -21,7 +27,7 @@ export interface Config {
 }
 
 export function loadConfig(over: Partial<Config> = {}): Config {
-  const env = (process.env.NODE_ENV as Config['env']) || 'development';
+  const env = over.env ?? (process.env.NODE_ENV as Config['env']) ?? 'development';
   const dataDir = over.dataDir ?? process.env.DATA_DIR ?? path.join(ROOT, '.local');
   let secret = over.secret ?? process.env.APP_SECRET;
   if (!secret) {
@@ -33,12 +39,29 @@ export function loadConfig(over: Partial<Config> = {}): Config {
     secret = fs.readFileSync(f, 'utf8').trim();
   }
   const webDist = path.join(ROOT, 'apps/web/dist');
-  return {
+  const cfg:Config = {
     env, port: Number(process.env.PORT ?? 3000),
-    databaseUrl: process.env.DATABASE_URL, dataDir, secret, emailProvider: 'dev',
+    databaseUrl: process.env.DATABASE_URL, dataDir, secret, emailProvider: (process.env.EMAIL_PROVIDER ?? 'dev') as Config['emailProvider'],
+    publicOrigin:process.env.PUBLIC_ORIGIN,trustedProxies:process.env.TRUSTED_PROXIES?.split(',').map(s=>s.trim()).filter(Boolean),
+    databaseCaFile:process.env.DB_CA_FILE,emailFrom:process.env.EMAIL_FROM,awsRegion:process.env.AWS_REGION??'ap-southeast-2',
     webDist: fs.existsSync(webDist) ? webDist : undefined,
     enrolmentCodeTtlMs: 5 * 60_000, enrolmentSessionTtlMs: 30 * 60_000,
     otpTtlMs: 10 * 60_000, sessionTtlMs: 30 * 24 * 3600_000,
     ...over,
   };
+  validateConfig(cfg);return cfg;
+}
+
+export function validateConfig(cfg:Config){
+  if(!['development','production','test'].includes(cfg.env)||!['dev','ses'].includes(cfg.emailProvider))throw new Error('Invalid environment/provider');
+  for(const cidr of cfg.trustedProxies??[]){
+    const [ip,bits,...extra]=cidr.split('/'),family=net.isIP(ip),n=Number(bits);
+    if(!family||extra.length||(bits!==undefined&&(!/^\d+$/.test(bits)||n<1||n>(family===4?32:128))))throw new Error('TRUSTED_PROXIES requires explicit addresses or bounded CIDRs');
+  }
+  if(cfg.emailProvider==='ses'&&(!cfg.emailFrom||!/^\S+@\S+\.\S+$/.test(cfg.emailFrom)||/[\r\n]/.test(cfg.emailFrom)||!cfg.awsRegion))throw new Error('SES requires EMAIL_FROM and AWS_REGION');
+  if(cfg.env!=='production')return;
+  if(Buffer.byteLength(cfg.secret)<32)throw new Error('Production APP_SECRET must contain at least 32 bytes; generate it randomly');
+  let origin:URL;try{origin=new URL(cfg.publicOrigin!);}catch{throw new Error('Production PUBLIC_ORIGIN is required');}
+  if(origin.protocol!=='https:'||origin.origin!==cfg.publicOrigin)throw new Error('PUBLIC_ORIGIN must be an exact HTTPS origin');
+  if(!cfg.databaseUrl)throw new Error('Production requires PostgreSQL DATABASE_URL');
 }

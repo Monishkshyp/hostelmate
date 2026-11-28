@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import type { FastifyInstance } from 'fastify';
 import { loadConfig } from '../src/config.ts';
 import { openDb, migrate, type Db } from '../src/db.ts';
-import { buildApp } from '../src/app.ts';
+import { buildApp } from './helpers/browser.ts';
 import { seedDemo } from '../src/seed.ts';
 
 let app: FastifyInstance, db: Db; let kioskKeys: Record<string, string>;

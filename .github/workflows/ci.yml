@@ -49,7 +49,7 @@ jobs:
       - name: Run automated tests
         run: npm test
       - name: Verify authentication and authorization against pooled PostgreSQL
-        run: node --import tsx --test apps/api/test/otp.test.ts apps/api/test/sessions.test.ts apps/api/test/authorization.test.ts
+        run: node --import tsx --test apps/api/test/otp.test.ts apps/api/test/sessions.test.ts apps/api/test/authorization.test.ts apps/api/test/hardening.test.ts
         env:
           TEST_POSTGRES_URL: postgresql://127.0.0.1:5432/hostelmate_test
           PGUSER: hostelmate_test
