@@ -8,7 +8,7 @@ import {once} from 'node:events';
 import {fileURLToPath} from 'node:url';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const temp=await fs.mkdtemp(path.join(os.tmpdir(),'hostelmate-http-'));
-const env={...process.env,NODE_ENV:'development',HOST:'127.0.0.1',PORT:'3111',DATA_DIR:temp,APP_SECRET:'disposable-http-test-secret'};
+const env={...process.env,APP_ENV:'development',DEV_MAILBOX_ENABLED:'true',HOST:'127.0.0.1',PORT:'3111',DATA_DIR:temp,APP_SECRET:'disposable-http-test-secret'};
 const base='http://127.0.0.1:3111',password='disposable smoke password';let child;
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function start(){
@@ -27,6 +27,6 @@ try{
  const setup=await student.post('/api/gate/enrol',{code:code.code},gate);await student.post('/api/gate/setup/complete',{ticket:setup.ticket},gate);const pin=(await student.get('/api/dev/mailbox?email=alex%40example.com'))[0].body.match(/PIN is (\d{6})/)[1];
  const stream=await fetch(base+'/api/stream',{headers:{cookie:student.cookie}});const reader=stream.body.getReader();await reader.read();
  await mess.post('/api/mess/announce',{meal:'dinner',clientId:'http_mess_001'});let timeout;try{const item=await Promise.race([reader.read(),new Promise((_,reject)=>{timeout=setTimeout(()=>reject(new Error('No live SSE notification')),3000)})]);assert.match(new TextDecoder().decode(item.value),/data:/);}finally{clearTimeout(timeout)}
- const identity=await student.post('/api/gate/identify',{pin},gate);const body={ticket:identity.ticket,action:'IN_HOSTEL',clientEventId:'http_return_001'};await student.post('/api/gate/action',body,gate);assert.equal((await student.post('/api/gate/action',body,gate)).duplicate,true);
+ const identity=await student.post('/api/gate/identify',{pin,identifier:'102'},gate);const body={ticket:identity.ticket,action:'IN_HOSTEL',clientEventId:'http_return_001'};await student.post('/api/gate/action',body,gate);assert.equal((await student.post('/api/gate/action',body,gate)).duplicate,true);
  await stop();await start();assert.equal((await student.get('/api/me')).email,'alex@example.com');assert.equal((await student.get('/api/student/dashboard')).events.length,1);assert.ok((await student.get('/api/notifications')).items.some(n=>n.kind==='mess'));assert.equal((await guard.get('/api/security/dashboard')).roster.length,6);await stop();console.log('HTTP smoke passed: enrolment, gate, SSE, idempotency and session/data persistence across graceful restart.');
 }finally{if(child&&child.exitCode===null){child.kill('SIGKILL');await once(child,'exit');}await fs.rm(temp,{recursive:true,force:true});}

@@ -13,7 +13,7 @@ const ANNA_GUARD = 'anna.security@example.com', KTM_GUARD = 'ktm.security@exampl
 const PW = 'correct horse battery';
 
 before(async () => {
-  const cfg = loadConfig({ env: 'test', secret: 'test-secret', dataDir: '/tmp/none' });
+  const cfg = loadConfig({ env: 'test', secret: 'test-secret', dataDir: '/tmp/none', devMailboxEnabled: true });
   db = await openDb({ dataDir: cfg.dataDir, memory: true });
   await migrate(db);
   kioskKeys = (await seedDemo(db, cfg.secret)).kioskKeys;
@@ -93,7 +93,7 @@ test('full slice: registration -> guard authorisation -> gate PIN -> departure -
   assert.equal((await student.get('/api/me')).body.registrationStage, 'awaiting_guard_authorisation');
 
   // PIN does not exist yet: nothing usable at the gate
-  assert.equal((await student.post('/api/gate/identify', { pin: '123456' }, kiosk('anna-gate-1'))).status, 401);
+  assert.equal((await student.post('/api/gate/identify', { pin: '123456' , identifier:'102'}, kiosk('anna-gate-1'))).status, 401);
 
   assert.equal((await guard.post(`/api/security/enrolment/${red.sessionId}/authorise`, {})).status, 200);
   const second = (await guard.post(`/api/security/enrolment/${red.sessionId}/authorise`, {})).body;
@@ -102,16 +102,19 @@ test('full slice: registration -> guard authorisation -> gate PIN -> departure -
   assert.equal((await student.get('/api/me')).body.registrationStage, 'awaiting_gate_setup');
 
   // pending PIN is not an action PIN, and only works at the authorised kiosk
-  assert.equal((await student.post('/api/gate/identify', { pin }, kiosk('ktm-gate-1'))).status, 401);
-  const setup = (await student.post('/api/gate/identify', { pin }, kiosk('anna-gate-1'))).body;
+  assert.equal((await student.post('/api/gate/identify', { pin , identifier:'102'}, kiosk('ktm-gate-1'))).status, 401);
+  assert.equal((await student.post('/api/gate/identify', { pin, identifier:'wrong-room' }, kiosk('anna-gate-1'))).status, 401);
+  const setup = (await student.post('/api/gate/identify', { pin , identifier:'102'}, kiosk('anna-gate-1'))).body;
   assert.equal(setup.mode, 'setup');
+  const roll=(await db.query("SELECT roll_no FROM students WHERE email=$1",[MONISH])).rows[0].roll_no;
+  assert.equal((await student.post('/api/gate/identify', { pin, identifier:roll }, kiosk('anna-gate-1'))).body.mode,'setup');
   assert.equal((await student.post('/api/gate/action', { ticket: setup.ticket, action: 'OUT_COLLEGE', clientEventId: cid() }, kiosk('anna-gate-1'))).status, 401);
   assert.equal((await student.post('/api/gate/setup/complete', { ticket: setup.ticket }, kiosk('anna-gate-1'))).status, 200);
   assert.equal((await student.post('/api/gate/setup/complete', { ticket: setup.ticket }, kiosk('anna-gate-1'))).status, 200);  // idempotent
   assert.equal((await student.get('/api/me')).body.registrationStage, 'complete');
 
   // departure
-  const id = (await student.post('/api/gate/identify', { pin }, kiosk('anna-gate-1'))).body;
+  const id = (await student.post('/api/gate/identify', { pin , identifier:'102'}, kiosk('anna-gate-1'))).body;
   assert.equal(id.mode, 'action'); assert.equal(id.presence, 'unknown'); assert.equal(id.student.name, 'Alex Morgan');
   const e1 = cid();
   const out = (await student.post('/api/gate/action', { ticket: id.ticket, action: 'OUT_COLLEGE', clientEventId: e1 }, kiosk('anna-gate-1'))).body;
@@ -133,11 +136,11 @@ test('full slice: registration -> guard authorisation -> gate PIN -> departure -
   assert.equal(ktm.events.length, 0);
 
   // repeat OUT needs explicit confirmation rather than silently toggling
-  const id2 = (await student.post('/api/gate/identify', { pin }, kiosk('anna-gate-1'))).body;
+  const id2 = (await student.post('/api/gate/identify', { pin , identifier:'102'}, kiosk('anna-gate-1'))).body;
   const rep = await student.post('/api/gate/action', { ticket: id2.ticket, action: 'OUT_COLLEGE', clientEventId: cid() }, kiosk('anna-gate-1'));
   assert.equal(rep.status, 409); assert.equal(rep.body.error, 'repeat_needs_confirmation');
   // return
-  const returnId = (await student.post('/api/gate/identify', { pin }, kiosk('anna-gate-1'))).body;
+  const returnId = (await student.post('/api/gate/identify', { pin , identifier:'102'}, kiosk('anna-gate-1'))).body;
   const inn = (await student.post('/api/gate/action', { ticket: returnId.ticket, action: 'IN_HOSTEL', clientEventId: cid() }, kiosk('anna-gate-1'))).body;
   assert.equal(inn.event.action, 'IN_HOSTEL');
   assert.equal((await student.get('/api/student/dashboard')).body.presence.presence, 'inside');
@@ -147,14 +150,14 @@ test('full slice: registration -> guard authorisation -> gate PIN -> departure -
   // student cannot reach staff areas; unpaired browser cannot use the gate
   assert.equal((await student.get('/api/security/dashboard')).status, 403);
   assert.equal((await student.get('/api/admin/overview')).status, 403);
-  assert.equal((await student.post('/api/gate/identify', { pin })).status, 401);
+  assert.equal((await student.post('/api/gate/identify', { pin , identifier:'102'})).status, 401);
 });
 
 test('PIN safety: wrong-gate PIN rejected, replacement invalidates old PIN', async () => {
   const guard = new Client(); await guard.post('/api/auth/login', { email: ANNA_GUARD, password: PW });
   const student = new Client(); await student.post('/api/auth/login', { email: MONISH, password: PW });
   const oldPin = await mailCode(MONISH, /PIN is (\d{6})/);
-  assert.equal((await student.post('/api/gate/identify', { pin: oldPin }, kiosk('ktm-gate-1'))).status, 401);   // wrong hostel's gate
+  assert.equal((await student.post('/api/gate/identify', { pin: oldPin , identifier:'102'}, kiosk('ktm-gate-1'))).status, 401);   // wrong hostel's gate
 
   await guard.post('/api/security/start-duty');
   const { code } = (await student.post('/api/student/enrolment-code')).body;
@@ -162,11 +165,11 @@ test('PIN safety: wrong-gate PIN rejected, replacement invalidates old PIN', asy
   await guard.post(`/api/security/enrolment/${red.sessionId}/authorise`, {});
   const newPin = await mailCode(MONISH, /PIN is (\d{6})/); assert.notEqual(newPin, oldPin);
   // until the new PIN is activated at the gate, the old one still works
-  assert.equal((await student.post('/api/gate/identify', { pin: oldPin }, kiosk('anna-gate-1'))).body.mode, 'action');
-  const t = (await student.post('/api/gate/identify', { pin: newPin }, kiosk('anna-gate-1'))).body;
+  assert.equal((await student.post('/api/gate/identify', { pin: oldPin , identifier:'102'}, kiosk('anna-gate-1'))).body.mode, 'action');
+  const t = (await student.post('/api/gate/identify', { pin: newPin , identifier:'102'}, kiosk('anna-gate-1'))).body;
   await student.post('/api/gate/setup/complete', { ticket: t.ticket }, kiosk('anna-gate-1'));
-  assert.equal((await student.post('/api/gate/identify', { pin: oldPin }, kiosk('anna-gate-1'))).status, 401);  // replaced
-  assert.equal((await student.post('/api/gate/identify', { pin: newPin }, kiosk('anna-gate-1'))).body.mode, 'action');
+  assert.equal((await student.post('/api/gate/identify', { pin: oldPin , identifier:'102'}, kiosk('anna-gate-1'))).status, 401);  // replaced
+  assert.equal((await student.post('/api/gate/identify', { pin: newPin , identifier:'102'}, kiosk('anna-gate-1'))).body.mode, 'action');
 });
 
 test('new Start duty removes the previous phone\'s approval access', async () => {
@@ -189,7 +192,7 @@ test('enrolment session expiry voids the pending PIN', async () => {
   await guard.post(`/api/security/enrolment/${red.sessionId}/authorise`, {});
   const pin = await mailCode(MONISH, /PIN is (\d{6})/);
   await db.query(`UPDATE enrolment_sessions SET expires_at = now() - interval '1 minute' WHERE id=$1`, [red.sessionId]);
-  assert.equal((await student.post('/api/gate/identify', { pin }, kiosk('anna-gate-1'))).status, 401);
+  assert.equal((await student.post('/api/gate/identify', { pin , identifier:'102'}, kiosk('anna-gate-1'))).status, 401);
   assert.equal((await db.query(`SELECT status FROM enrolment_sessions WHERE id=$1`, [red.sessionId])).rows[0].status, 'expired');
 });
 
@@ -212,6 +215,6 @@ test('expired enrolment codes fail; admin sees the overview; admin can revoke a 
 
 test('brute-forcing PINs locks the kiosk temporarily (runs last: lockout is per kiosk)', async () => {
   const c = new Client(); let last = 0;
-  for (let i = 0; i < 8; i++) last = (await c.post('/api/gate/identify', { pin: '000001' }, kiosk('ktm-gate-1'))).status;
+  for (let i = 0; i < 8; i++) last = (await c.post('/api/gate/identify', { pin: '000001' , identifier:'102'}, kiosk('ktm-gate-1'))).status;
   assert.equal(last, 429);
 });

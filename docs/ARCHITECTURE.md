@@ -75,6 +75,10 @@ as features grow instead of duplicating permission logic in a second API.
   staff lifetimes. In-flight authentication checks the epoch; guard writes serialize with takeover.
 - `007_authorization_gates.sql`: session password/email/MFA proofs, encrypted admin factors/recovery hashes,
   and gate credential epochs/revocation. Unversioned pre-migration grants are rejected after upgrade.
+- `008_security_operations.sql`: persistent gate/login budgets, encrypted mail jobs and audit immutability.
+- `009_security_monitoring.sql`: bounded hourly aggregate security counters.
+- `010_review_findings.sql`: progressive lockout state and the OTP failure monitoring category.
+- `011_notification_mail.sql`: encrypted `notice` outbox kind for security notifications such as password changed.
 
 A stable student UUID joins history. New migrations must be additive and ordered; hostel/year changes must
 not rewrite old gate events. A missing scan is not proof of absence. Record occurrence and server receipt
@@ -91,4 +95,4 @@ have not been provisioned. Current tests and code do not establish 1,000–2,000
 
 Production startup validates migrations/role privileges instead of running DDL. httpSecurity.ts owns origin/CSRF/CSP; rateSecurity.ts serializes PIN failure budgets; sealed.ts provides purpose-bound encrypted envelopes. Migration 008 adds those budgets, encrypted mail jobs and audit immutability.
 
-Migration 009 adds bounded hourly security counters. monitoring.ts records fixed aggregate categories; backup.ts and scripts/backup.mts provide authenticated backup/restore. SecurityStatus.tsx shows operational alerts in administrator Settings. No external alert/backup service is configured.
+Migration 009 adds bounded hourly security counters; migration 010 adds progressive lockout state and OTP failure counts. monitoring.ts records fixed aggregate categories; backup.ts and scripts/backup.mts provide authenticated backup/restore. SecurityStatus.tsx shows operational alerts in administrator Settings. No external alert/backup service is configured. The live event bus remains in-process and currently supports one API instance only.

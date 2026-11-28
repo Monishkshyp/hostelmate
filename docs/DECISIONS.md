@@ -31,3 +31,8 @@
 - Production uses explicit proxy CIDRs, an exact HTTPS origin, verified database TLS and a separate restricted runtime role. CSRF proofs bind to the current session. SES messages use an encrypted transactional queue; no real provider is enabled by local tests.
 
 - Recovery uses a separate backup-encryption key and authenticated archives; restore must target a new isolated destination. Security summaries contain only fixed hourly aggregates. Off-device schedules and outbound alert delivery must be configured/tested at deployment; independent review is required before official records.
+
+- Guard Services includes Unlock gate for the current duty phone, with an optional exact room/roll
+  identifier. It clears the gate-wide daily ceiling and temporary lock; a supplied identifier also clears
+  that identifier's lock. Every successful unlock is audited and requires an in-person identity check
+  as the operating procedure. Server authorization remains authoritative if duty changes while the form is open.
