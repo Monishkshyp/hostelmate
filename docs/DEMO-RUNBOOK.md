@@ -1,0 +1,74 @@
+# Demo runbook (30 November 2026, fictional data only)
+
+Status legend: **Prepared** = written, not yet run. Nothing here has been deployed or applied to staging.
+Never paste passwords, OTPs, cookies, access keys or database credentials into chat or Git.
+
+## 1. Confirm real email arrives (owner, about 10 minutes)
+
+Why: SES accepting a message is not proof it reached an inbox (`docs/AWS-STAGING-RESULTS.md`). The account is in
+the SES sandbox, so mail only goes to **verified** recipients.
+
+1. In the AWS console (region ap-southeast-2) open Amazon SES → Verified identities. Confirm the address you want
+   to test with is listed as **Verified**. If not, choose Create identity → Email address, then click the link
+   AWS emails you. (The sender address is already verified.)
+2. In the staging app's admin approved-accounts list, make sure an account exists for that same address
+   (OTP is only sent to approved accounts). Use a throwaway test account, not a real student.
+3. Open https://dsl442alyrkha.cloudfront.net in a private window and choose Sign up / sign in with that address.
+   Request the code. Success: an email with a 6-digit code reaches the inbox within about a minute.
+   Also check the Spam/Junk folder. Do not send me the code.
+4. Finish sign-up, then change the password in the profile. Success: a "password changed" notice email arrives.
+5. Admin → Security summary: "Credential emails need delivery review" must not be showing.
+6. Tell me only: "OTP arrived: yes/no (inbox or spam), password notice: yes/no, delay in seconds".
+   If no, I will check the outbox status fields (`sent`/`failed`/`expired`), which hold no email text.
+
+## 2. Staging deployment plan (Prepared; needs your written go-ahead)
+
+Decision needed first: merge order into `chore/staging-readiness` (PR #18's branch): #23 (outpasses, migration 004),
+then #21 (complaints, migration 012). Both edit the Security screen, so the second needs a small conflict fix
+and a fresh test run. Source commit to deploy = the head of `chore/staging-readiness` after both, once CI is green.
+I will state the exact SHA before asking you to deploy.
+
+Order of operations:
+1. Freeze: record current live source `5d3c667` and take a manual RDS snapshot (Free-plan retention is 1 day).
+2. Owner role, via your existing SSM tunnel with certificate verification: run the project migrate command
+   (`operator.mts migrate`), which applies 004 then 012 and **re-applies the runtime grants** in one step.
+   Success: it lists `004_outpasses.sql` and `012_complaints.sql`; no other migration.
+3. Deploy the new release to the single API instance using the same method used for `5d3c667`, with
+   APP_ENV=production, the same PUBLIC_ORIGIN, TRUSTED_PROXIES and Nginx settings unchanged. Keep one instance.
+4. Checks: app starts under the restricted DB role (startup check passes); student/guard login; outpass form
+   shows an inline error for a past time; complaint submit and guard status change; `/api/_ip-probe` still 404.
+5. Rollback: redeploy `5d3c667`. The new tables are additive and unused by the old code, so no database rollback
+   is needed for the demo. If data is corrupted, restore the step-1 snapshot (loses newer data).
+Not done: this plan has not been executed or reviewed by anyone else.
+
+## 3. Demo walkthrough (about 10 minutes)
+
+Core (must work): student login → student dashboard → guard login and Start duty → gate PIN + room/roll →
+Going to college → Return to hostel → student sees history and notification.
+Add only if verified on staging: complaint from student, guard sets "In progress", then an outpass
+(create, "Verify outpass & leave", "Outpass check-in").
+Guard takeover: sign in on a second phone, Start duty there; the first phone loses duty. Unlock gate: Services →
+Unlock gate after an identity check. Reconnect: turn Wi-Fi off for the gate, record an action (shows
+"Saved on this gate"), turn it back on, the event syncs within about 15 seconds.
+
+## 4. Local fallback (works without AWS or internet)
+
+```sh
+git clone https://github.com/Monishkshyp/hostelmate && cd hostelmate && git checkout chore/staging-readiness
+npm ci
+APP_ENV=development DEV_MAILBOX_ENABLED=true npm run db:seed
+node --import tsx scripts/demo-accounts.mts      # fictional example.com accounts
+npm run build && APP_ENV=development DEV_MAILBOX_ENABLED=true npm start   # http://127.0.0.1:3000
+```
+Accounts and the walkthrough: `docs/DEMO.md`. Fixture password: `Demo hostel mate 2026!` (public, demo only).
+Use Node 24.22.3. Use the fallback if the staging check in section 2 step 4 fails on the day.
+
+## 5. Progress checklist (update with evidence)
+
+- [x] Complaints PR #21 open, CI green at `e743f83`; not independently reviewed; not merged/deployed.
+- [x] Outpasses PR #23 open (`d7b3836`); local tests pass; CI pending when written; not reviewed/merged/deployed.
+- [ ] Email inbox receipt confirmed by owner (section 1).
+- [ ] Home Wi-Fi client-IP recheck and campus load test.
+- [ ] Phone test (iPhone) of gate, outpass form, complaints.
+- [ ] Merge order decided; migrations 004/012 applied; release deployed (needs owner approval).
+- [ ] Rehearsal run twice; known-good commit recorded and frozen.
