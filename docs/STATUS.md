@@ -237,3 +237,12 @@ public health/CSRF 200, probe 404. See CLIENT-IP-CHECK.md. Main remains unchange
 
 - PRs #7/#14 merged onto the secured staging-readiness base locally; migration `004_outpasses.sql` must apply after 011 and grants must be re-applied (`outpasses` is in `runtime-grants.sql`).
 - Not deployed, not applied to staging, not independently reviewed. See `docs/OUTPASSES.md`.
+
+## Mess announcement queue (branch `feat/mess-queue`, issue #3 item)
+
+- The mess screen saves an announcement on the phone before sending, retries it after a reload, reopening or reconnect, and
+  reuses the same request id, so the server's existing duplicate check prevents a second announcement. Records expire after
+  ten minutes (never sent late), are scoped to the signed-in account, and permanent errors are shown and forgotten.
+- Verified: web unit tests and a headless phone-size browser run (offline send stays unconfirmed, reopening sends it once,
+  further reloads do not resend, an 11-minute-old record is not sent). Not tested on a physical phone; not deployed.
+- Still open in #3: announcement corrections with history, and OS push notifications.
