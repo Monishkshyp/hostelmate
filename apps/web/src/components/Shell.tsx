@@ -128,6 +128,7 @@ export function Shell({children,renderPage,tab,tabs,onTab,profile,onProfile,titl
   // Buttons/cards participate. Only editing controls and deliberate inner horizontal controls opt out.
   if(target.closest('input,textarea,select,[contenteditable="true"],[data-no-page-swipe]'))return;
   if(kind!=='dock'&&target.closest('.dock'))return;
+  if(kind==='dock'&&compact)return;
   const selectedText=window.getSelection();
   if(selectedText&&!selectedText.isCollapsed&&selectedText.containsNode(target,true))return;
   const w=width(),base=readX(kind==='detail'?layer.current:track.current);
@@ -201,7 +202,7 @@ export function Shell({children,renderPage,tab,tabs,onTab,profile,onProfile,titl
     <nav ref={nav} className={`dock ${compact?'compact':''}`} aria-label={`${title} navigation`}
      onPointerDown={e=>{e.stopPropagation();start(e,'dock')}} onPointerMove={e=>{e.stopPropagation();move(e)}} onPointerUp={e=>{e.stopPropagation();end(e)}} onPointerCancel={e=>{e.stopPropagation();end(e,true)}} onLostPointerCapture={e=>{e.stopPropagation();captureLost(e)}}>
      <span className="dock-selection" aria-hidden="true" style={{width:`calc((100% - 12px) / ${tabs.length})`}}/>
-     {tabs.map((name,i)=><button key={name} aria-label={name[0].toUpperCase()+name.slice(1)} className={`dock-button ${tab===name?'on':''}`} aria-current={tab===name?'page':undefined} onClick={()=>chooseTab(i)}><Icon name={name}/><span>{name[0].toUpperCase()+name.slice(1)}</span></button>)}
+     {tabs.map((name,i)=><button key={name} aria-label={compact?`${name[0].toUpperCase()+name.slice(1)}, show all tabs`:name[0].toUpperCase()+name.slice(1)} className={`dock-button ${tab===name?'on':''}`} aria-current={tab===name?'page':undefined} onClick={()=>compact?setCompact(false):chooseTab(i)}><Icon name={name}/><span>{name[0].toUpperCase()+name.slice(1)}</span></button>)}
     </nav>
    </div>
    {detail&&<div ref={layer} className="detail-layer" onTransitionEnd={e=>{if(e.target===layer.current&&settlingElement.current===layer.current&&e.propertyName==='transform')finish();}}><main className="main-scroll detail-scroll" aria-label={detail}><button className="back" onClick={closeDetail}><Icon name="back"/><span>{detail}</span></button><div className="page">{children}</div></main></div>}

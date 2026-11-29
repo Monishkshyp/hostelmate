@@ -87,8 +87,13 @@ h1,.greeting{font-family:var(--serif);font-weight:500;letter-spacing:-.6px}
 .dock{pointer-events:auto;width:min(100%,360px);height:58px;padding:6px;gap:0;background:var(--surface);border:1px solid var(--line-strong);box-shadow:0 10px 30px #0000003d}
 @supports((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.dock{background:color-mix(in srgb,var(--surface) 68%,transparent);-webkit-backdrop-filter:blur(22px) saturate(1.5);backdrop-filter:blur(22px) saturate(1.5);border-color:color-mix(in srgb,var(--ink) 16%,transparent);box-shadow:0 10px 30px #0000003d,inset 0 1px 0 color-mix(in srgb,var(--ink) 10%,transparent)}}
 :root[data-theme=light] .dock{box-shadow:0 10px 30px #00000024,inset 0 1px 0 #ffffffb3}
-.dock.compact{width:min(86%,310px);height:58px}
-.dock.compact .dock-button{min-height:44px}
+/* Scrolling down collapses the pill to one round button (the active tab) at the left; scrolling up or tapping it brings the bar back. */
+.dock-space{justify-content:flex-start}
+.dock{margin-left:calc((100% - min(100%,360px)) / 2);transition:width .22s ease,margin-left .22s ease}
+.dock.compact{width:58px;margin-left:0;height:58px;background:color-mix(in srgb,var(--ink) 14%,var(--surface))}
+.dock.compact .dock-selection{opacity:0}
+.dock.compact .dock-button:not(.on){display:none}
+.dock.compact .dock-button{min-height:44px;opacity:1}
 .dock-button{color:var(--ink);opacity:.72;transition:opacity .15s}
 .dock-button span{display:none}
 .dock-button svg,.dock.compact .dock-button svg{width:24px;height:24px}
