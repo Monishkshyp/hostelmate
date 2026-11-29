@@ -76,8 +76,9 @@ Use Node 24.22.3. Use the fallback if the staging check in section 2 step 4 fail
 - [ ] Phone test (iPhone) of gate, outpass form, complaints.
 - [x] Release `6308f02` deployed to staging with migrations 004 and 012 (owner-approved; reported by the deployment assistant, not independently verified). Rollback target: `5d3c667`.
 - [x] Owner phone check of the live site on 29 Nov 2026, 22:34 IST: owner reported "everything is working" (no per-screen detail recorded; gate/kiosk flow and valid future-date outpass not individually confirmed).
+- [x] Release `2ff5936` (mess corrections) deployed to staging with migration 013 only; stale `97f07d1` host-config release ID fixed; live announce → correct → withdraw verified (see `AWS-STAGING-RESULTS.md`). Rollback target: `6308f02`.
 - [ ] Rehearsal run twice; known-good commit recorded and frozen.
 
 
 ## Update after deployment
-Live staging now runs `6308f02`, so complaints, outpasses and the mess queue can be shown on the live site as well as on the laptop fallback. The laptop copy stays as the backup if the live site misbehaves.
+Live staging now runs `2ff5936` (29 Nov 2026, ~23:10 IST), so complaints, outpasses, the mess queue and mess corrections/withdrawals can be shown on the live site as well as on the laptop fallback. The laptop copy stays as the backup if the live site misbehaves.

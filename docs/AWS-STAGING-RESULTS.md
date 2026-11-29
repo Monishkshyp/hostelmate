@@ -122,3 +122,34 @@ Deviations and leftovers:
 - Test data left on staging (fictional): one complaint "Staging check 6308f02" (Resolved) and one extra dinner announcement to the Anna hostel students.
 - Private staging access file in the old Codex folder was rewritten by the migrate step; no accounts were added.
 - Not tested: a valid future-date outpass, the mess queue's offline behaviour, and any physical phone or gate flow.
+
+## Release 2ff5936 deployed to staging (29 Nov 2026, ~23:10 IST)
+
+Source: Claude Code on the owner's Mac with the owner's `hostelmate` profile, following `DEPLOY-STAGING-6308f02.md` and the same rules.
+Every item below was observed directly in that session's command output, not taken from someone else's report.
+
+- Commit `2ff593634381a3def60db911e0aeb9b955ff0d74` (`chore/staging-readiness`, PR #26 mess corrections; CI "Repository, tests and build" success).
+  Built from a clean detached worktree with Node 24.22.3: `check:repo`, `typecheck` and `build` passed; tests 150/150.
+- Artifact SHA-256 `51960cb66cf251a987f39fad176b7373c49fe50cba9af8fcc8dbc2554ea015ac` (49 files; manifest commit equals the SHA above),
+  uploaded as `releases/2ff5936-20261129.tar.gz` (+ `.json`) and hash-verified on the host before unpacking.
+- Migration by the owner role through the SSM tunnel: `Owner migrations applied: 013_mess_corrections.sql` and no others (13 of 13 now applied).
+  Runtime grants re-applied; runtime checks passed and runtime DDL refused; TLS 1.3, wrong CA and wrong hostname refused.
+  0 accounts created; the private access file was byte-identical before and after (existing passwords and kiosk keys untouched).
+- Host: `current` → `/opt/hostelmate/releases/2ff5936…`; service active, 0 restarts, listening only on 127.0.0.1:3000;
+  `nginx.conf` and the systemd unit hashes identical to before the install. Trusted proxies, public URL, `APP_ENV=production` and CloudFront unchanged.
+- **Stale release ID fixed:** S3 `config/host.json`, the local private host config and `/etc/hostelmate/staging-config.json` now carry the full
+  2ff5936 SHA instead of `97f07d1`. Before use, the new host config was checked to equal `staging-config-6308f02.json` in every field except
+  `releaseId`. The previous S3 version is kept (versioned bucket). The private operator config still says `97f07d1` in a field `operator.mts` does not read.
+- Public checks: `/api/health` and `/api/ready` 200 `{"ok":true}` (after install and again after the mess test); `/api/_ip-probe` and
+  `/api/dev/mailbox` 404; plain HTTP 403. Account plan still FREE / ACTIVE.
+- Mess corrections, live (fictional Anna Residency mess account and one Anna student; 6 recipients each step):
+  announce breakfast 200 → student sees "Breakfast is ready"; correct to lunch 200 → student sees "Correction: Lunch is ready"
+  ("Please ignore the earlier "Breakfast is ready" notice. Lunch is being served."); withdraw that correction 200 → student sees
+  "Mess notice withdrawn" ("Please ignore the earlier "Correction: Lunch is ready" notice. It was sent by mistake.").
+  A second correction of the original was refused with 409 `already_corrected`. Mess history shows announce → correct → withdraw, each pointing at the previous row.
+
+Deviations and leftovers:
+- **No manual RDS snapshot** (same choice as for 6308f02); the one-day automatic backup was restorable to 17:28 UTC just before the migration.
+- Test data left on staging (fictional): the breakfast announcement, its lunch correction and the withdrawal, with their notices to the six Anna students.
+- Rollback targets on the host and in the bucket: `6308f02` and `5d3c667`. Rolling back the app does not require dropping the 013 columns.
+- Not tested: the mess correction screens on a physical phone, the 3-hour correction-window expiry, and the guard/complaints/outpass flows (unchanged code, not re-run).
