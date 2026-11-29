@@ -13,11 +13,27 @@ export function sourceFor(kind:string):string{
  if(kind.endsWith('_reminder'))return 'Reminder';
  return 'Hostel';
 }
-export interface DayEntry{id:string;source:string;at:string;title:string;summary:string;detail:string;unread:boolean;fromNotice:boolean}
-export function dayEntries(notices:any[],events:any[],label:(action:string)=>string,limit=3):DayEntry[]{
- const fromNotices:DayEntry[]=notices.filter(n=>n.visible).map(n=>({id:`n-${n.id}`,source:sourceFor(String(n.kind??'')),at:n.createdAt,title:n.title,summary:n.body??'',detail:n.body??'',unread:!n.read,fromNotice:true}));
+export interface DayEntry{id:string;source:string;at:string;title:string;summary:string;detail:string;unread:boolean;fromNotice:boolean;complaint?:{id:string;status:string}}
+const istDay=(iso:string)=>new Intl.DateTimeFormat('en-CA',{timeZone:IST}).format(new Date(iso));
+/** Student-facing label and colour for a complaint status. "Submitted" is shown as "Sent". */
+export function complaintChip(status:string):{label:string;tone:'amber'|'green'|'blue'|'red'|'grey';live:boolean}{
+ switch(status){
+  case 'Submitted':return {label:'Sent',tone:'amber',live:true};
+  case 'Acknowledged':return {label:'Acknowledged',tone:'green',live:true};
+  case 'Work in progress':return {label:'In progress',tone:'blue',live:true};
+  case 'Reopen requested':return {label:'Reopen requested',tone:'red',live:true};
+  case 'Resolved':return {label:'Resolved',tone:'grey',live:false};
+  default:return {label:status,tone:'grey',live:false};
+ }
+}
+export function dayEntries(notices:any[],events:any[],label:(action:string)=>string,limit=3,complaints:any[]=[],nowIso:string=new Date().toISOString()):DayEntry[]{
+ const today=istDay(nowIso);
+ // Complaints get their own rows (with a status chip), so their inbox notices are not repeated here.
+ const fromComplaints:DayEntry[]=complaints.filter(c=>c.status!=='Resolved'||istDay(c.updatedAt)===today).slice(0,3).map(c=>({id:`c-${c.id}`,source:'Complaint',at:c.updatedAt??c.createdAt,title:c.title,summary:c.studentUpdate||c.description||'',detail:c.studentUpdate||c.description||'',unread:false,fromNotice:false,complaint:{id:c.id,status:c.status}}));
+ const fromNotices:DayEntry[]=notices.filter(n=>n.visible&&n.kind!=='complaint'&&n.kind!=='mess').map(n=>({id:`n-${n.id}`,source:sourceFor(String(n.kind??'')),at:n.createdAt,title:n.title,summary:n.body??'',detail:n.body??'',unread:!n.read,fromNotice:true}));
  const fromEvents:DayEntry[]=events.slice(0,limit).map(e=>({id:`e-${e.id}`,source:'Security',at:e.occurredAt,title:label(e.action),summary:e.flags?.reviewRequired?'Needs staff review.':`Verified by ${String(e.verificationMethod??'gate').toLowerCase()}.`,detail:`Recorded at the hostel gate.${e.flags?.reviewRequired?' Staff will review this record.':''}`,unread:false,fromNotice:false}));
- return [...fromNotices,...fromEvents].sort((a,b)=>+new Date(b.at)-+new Date(a.at)).slice(0,limit);
+ const others=[...fromNotices,...fromEvents].sort((a,b)=>+new Date(b.at)-+new Date(a.at)).slice(0,limit);
+ return [...others,...fromComplaints].sort((a,b)=>+new Date(b.at)-+new Date(a.at));
 }
 export function splitTime(text:string):{clock:string;period:string}{
  const m=/^(\d{1,2}:\d{2})\s*([ap]m)$/i.exec(text.trim());

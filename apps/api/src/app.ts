@@ -148,6 +148,13 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
       publish({ type: 'enrolment', studentId: r.student_id, hostelId: r.hostel_id });
     }
   }
+  /** "Going to college" is allowed once per IST day: after one is recorded it stays locked until 00:01 the next day. */
+  async function goingOutLockedUntil(q: Q, studentId: string, when: Date): Promise<Date | null> {
+    const last = (await q.query(`SELECT max(occurred_at) last FROM gate_events WHERE student_id=$1 AND action='OUT_COLLEGE'`, [studentId])).rows[0]?.last;
+    if (!last) return null;
+    const dayStart = at(dayAt(new Date(last)), '00:00'), until = new Date(+dayStart + 86_400_000 + 60_000);
+    return +when >= +dayStart && +when < +until ? until : null;
+  }
   async function presenceFor(q: Q, ids: string[]) {
     const out = new Map<string, { presence: 'inside' | 'outside' | 'unknown'; since: string | null; action: string | null }>();
     ids.forEach(i => out.set(i, { presence: 'unknown', since: null, action: null }));
@@ -486,8 +493,14 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
       WHERE e.student_id=$1 AND e.occurred_at>=$2 AND e.occurred_at<$3 ORDER BY e.occurred_at DESC, e.received_at DESC LIMIT 200`, [id, start.toISOString(), end.toISOString()])).rows;
     const seen = (await db.query(`SELECT to_char(occurred_at AT TIME ZONE 'Asia/Kolkata','YYYY-MM-DD') d, count(*)::int n FROM gate_events
       WHERE student_id=$1 AND occurred_at>=$2 GROUP BY 1 ORDER BY 1 DESC LIMIT 30`, [id, new Date(+at(today, '00:00') - 30 * 86_400_000).toISOString()])).rows;
-    const days = [{ day: today, count: seen.find((r: any) => r.d === today)?.n ?? 0 }, ...seen.filter((r: any) => r.d !== today && r.d < today).map((r: any) => ({ day: r.d, count: r.n }))];
-    return { today, day, days, events: ev.map(eventDto) };
+    // Complaints join the activity only once security has acknowledged them (a plain "Submitted" one is not activity yet).
+    const cmp = (await db.query(`${COMPLAINT_SELECT} WHERE c.student_id=$1 AND c.status<>'Submitted' AND c.updated_at>=$2 AND c.updated_at<$3 ORDER BY c.updated_at DESC LIMIT 100`, [id, start.toISOString(), end.toISOString()])).rows;
+    const cseen = (await db.query(`SELECT to_char(updated_at AT TIME ZONE 'Asia/Kolkata','YYYY-MM-DD') d, count(*)::int n FROM complaints
+      WHERE student_id=$1 AND status<>'Submitted' AND updated_at>=$2 GROUP BY 1`, [id, new Date(+at(today, '00:00') - 30 * 86_400_000).toISOString()])).rows;
+    const counts = new Map<string, number>();
+    for (const r of [...seen, ...cseen]) counts.set(r.d, (counts.get(r.d) ?? 0) + r.n);
+    const days = [{ day: today, count: counts.get(today) ?? 0 }, ...[...counts.keys()].filter(d => d < today).sort().reverse().map(d => ({ day: d, count: counts.get(d)! }))];
+    return { today, day, days, events: ev.map(eventDto), complaints: cmp.map(studentView) };
   });
 
   // Outpasses are distinct from the college-day verification and paper-leave workflows.
@@ -757,7 +770,8 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
     await q.query('DELETE FROM auth_failure_limits WHERE key_hash=$1',[identKey]); // a correct identification resets only that student's counter
     const businessNow=await appNow(q), outpass=await openOutpass(q,p.student_id,k.hostel_id,businessNow), iat=Date.now();
     const frozen=cfg.env!=='production' && !!(await q.query('SELECT 1 FROM demo_clock WHERE singleton=true')).rows.length;
-    return { mode: 'action', student: { name: p.name, room: p.room, hostel: k.hostel_name }, presence: pr.presence,
+    const outLock=await goingOutLockedUntil(q,p.student_id,new Date());
+    return { mode: 'action', student: { name: p.name, room: p.room, hostel: k.hostel_name }, presence: pr.presence, goingOutLockedUntil: outLock?outLock.toISOString():null,
              outpass: outpass ? outpassDto(outpass,businessNow) : null,
              ticket: signTicket({ m: 'action', s: p.student_id, k: k.id, kv:k.key_epoch, pin: p.id, jti:randomToken(), iat, exp,
                businessAt:+businessNow, businessFrozen:frozen, outpassId:outpass?.id ?? null }) };
@@ -832,6 +846,10 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
       }else{
         if((await q.query(`SELECT id FROM outpasses WHERE student_id=$1 AND status='departed'`,[t.s])).rows.length)
           throw new SessionFault(409,'outpass_active','Record the outpass return before another college movement.');
+        if(b.action==='OUT_COLLEGE'){
+          const lock=await goingOutLockedUntil(q,t.s,occurredAt);
+          if(lock)throw new SessionFault(409,'already_out_today','Already marked going to college today. This is available again from 00:01 tomorrow.');
+        }
         const cur=(await presenceFor(q,[t.s])).get(t.s)!;
         const repeat=(b.action==='OUT_COLLEGE'&&cur.presence==='outside')||(b.action==='IN_HOSTEL'&&cur.presence==='inside');
         if(repeat&&!b.confirmRepeat&&!b.queued)throw new SessionFault(409,'repeat_needs_confirmation',`Already recorded as ${cur.presence==='outside'?'outside':'inside'}. Confirm to record again.`);
@@ -978,7 +996,7 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
       WHERE n.audience=$2 AND n.resolved_at IS NULL AND n.created_at<=$5 AND
       (($2='student' AND n.student_id=$3) OR ($2<>'student' AND (n.hostel_id=$4 OR ($2='admin' AND n.hostel_id IS NULL))))
       ORDER BY n.created_at DESC,n.id LIMIT 100`,[a.accountId,a.role,a.studentId,a.hostelId,now.toISOString()])).rows;
-    return {now:now.toISOString(),items:rows.map(n=>({id:n.id,title:n.title,body:n.body,kind:n.kind,createdAt:new Date(n.created_at).toISOString(),dueAt:n.due_at?new Date(n.due_at).toISOString():null,read:!!n.read_at,snoozedUntil:n.snoozed_until?new Date(n.snoozed_until).toISOString():null,visible:!n.snoozed_until||+new Date(n.snoozed_until)<=+now}))};
+    return {now:now.toISOString(),items:rows.map(n=>({id:n.id,title:n.title,body:n.body,kind:n.kind,complaintId:/^complaint:([0-9a-f-]{36}):/.exec(String(n.dedupe_key))?.[1]??null,createdAt:new Date(n.created_at).toISOString(),dueAt:n.due_at?new Date(n.due_at).toISOString():null,read:!!n.read_at,snoozedUntil:n.snoozed_until?new Date(n.snoozed_until).toISOString():null,visible:!n.snoozed_until||+new Date(n.snoozed_until)<=+now}))};
   });
   async function noticeFor(req:FastifyRequest,q:Q=db) {
     const a=req.auth!;return (await q.query(`SELECT * FROM notifications WHERE id=$1 AND audience=$2 AND

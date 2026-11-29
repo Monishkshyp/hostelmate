@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, fmt, useLive } from '../api';
 import { Empty, Icon, Row } from './Shell';
 import {
@@ -17,7 +17,7 @@ interface GuardComplaintsProps {
 }
 
 /** Hostel scope is enforced by the server from the signed-in guard account; nothing here selects a hostel. */
-export function GuardComplaints({ hostelName, dutyActive, onMessage }: GuardComplaintsProps) {
+export function GuardComplaints({ hostelName, dutyActive, onMessage, initialId }: GuardComplaintsProps & { initialId?: string | null }) {
   const { data, error, reload } = useLive<{ complaints: ComplaintItem[]; serviceContacts: ServiceContact[] }>('/api/security/complaints');
   const scopedItems = data?.complaints ?? [];
   const contacts = data?.serviceContacts ?? [];
@@ -44,6 +44,13 @@ export function GuardComplaints({ hostelName, dutyActive, onMessage }: GuardComp
     setDraftStudentUpdate(item.studentUpdate ?? '');
     setDraftPrivateNote(item.privateSecurityNote ?? '');
   };
+  // Arriving from an inbox notice: open that complaint once the list has loaded.
+  const opened = useRef(false);
+  useEffect(() => {
+    if (opened.current || !initialId) return;
+    const item = scopedItems.find(c => c.id === initialId);
+    if (item) { opened.current = true; setFilter('All'); openComplaint(item); }
+  });
 
   const handleUpdate = async (e: FormEvent) => {
     e.preventDefault();
