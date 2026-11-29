@@ -145,10 +145,16 @@ test('full slice: registration -> guard authorisation -> gate PIN -> departure -
   assert.ok(!ktm.roster.some((r: any) => r.name === 'Alex Morgan'));                          // scope enforced
   assert.equal(ktm.events.length, 0);
 
-  // repeat OUT needs explicit confirmation rather than silently toggling
+  // "Going to college" is once per day: the gate is told it is locked, and even a confirmed repeat is refused
   const id2 = (await student.post('/api/gate/identify', { pin , identifier:'102'}, kiosk('anna-gate-1'))).body;
+  assert.ok(id2.goingOutLockedUntil, 'identify reports the lock');
+  const lockedUntil = new Date(id2.goingOutLockedUntil);
+  assert.equal(lockedUntil.toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata' }), '00:01:00');
   const rep = await student.post('/api/gate/action', { ticket: id2.ticket, action: 'OUT_COLLEGE', clientEventId: cid() }, kiosk('anna-gate-1'));
-  assert.equal(rep.status, 409); assert.equal(rep.body.error, 'repeat_needs_confirmation');
+  assert.equal(rep.status, 409); assert.equal(rep.body.error, 'already_out_today');
+  const id3 = (await student.post('/api/gate/identify', { pin , identifier:'102'}, kiosk('anna-gate-1'))).body;
+  const forced = await student.post('/api/gate/action', { ticket: id3.ticket, action: 'OUT_COLLEGE', clientEventId: cid(), confirmRepeat: true }, kiosk('anna-gate-1'));
+  assert.equal(forced.status, 409); assert.equal(forced.body.error, 'already_out_today');
   // return
   const returnId = (await student.post('/api/gate/identify', { pin , identifier:'102'}, kiosk('anna-gate-1'))).body;
   const inn = (await student.post('/api/gate/action', { ticket: returnId.ticket, action: 'IN_HOSTEL', clientEventId: cid() }, kiosk('anna-gate-1'))).body;

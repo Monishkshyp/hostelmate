@@ -148,6 +148,13 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
       publish({ type: 'enrolment', studentId: r.student_id, hostelId: r.hostel_id });
     }
   }
+  /** "Going to college" is allowed once per IST day: after one is recorded it stays locked until 00:01 the next day. */
+  async function goingOutLockedUntil(q: Q, studentId: string, when: Date): Promise<Date | null> {
+    const last = (await q.query(`SELECT max(occurred_at) last FROM gate_events WHERE student_id=$1 AND action='OUT_COLLEGE'`, [studentId])).rows[0]?.last;
+    if (!last) return null;
+    const dayStart = at(dayAt(new Date(last)), '00:00'), until = new Date(+dayStart + 86_400_000 + 60_000);
+    return +when >= +dayStart && +when < +until ? until : null;
+  }
   async function presenceFor(q: Q, ids: string[]) {
     const out = new Map<string, { presence: 'inside' | 'outside' | 'unknown'; since: string | null; action: string | null }>();
     ids.forEach(i => out.set(i, { presence: 'unknown', since: null, action: null }));
@@ -763,7 +770,8 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
     await q.query('DELETE FROM auth_failure_limits WHERE key_hash=$1',[identKey]); // a correct identification resets only that student's counter
     const businessNow=await appNow(q), outpass=await openOutpass(q,p.student_id,k.hostel_id,businessNow), iat=Date.now();
     const frozen=cfg.env!=='production' && !!(await q.query('SELECT 1 FROM demo_clock WHERE singleton=true')).rows.length;
-    return { mode: 'action', student: { name: p.name, room: p.room, hostel: k.hostel_name }, presence: pr.presence,
+    const outLock=await goingOutLockedUntil(q,p.student_id,new Date());
+    return { mode: 'action', student: { name: p.name, room: p.room, hostel: k.hostel_name }, presence: pr.presence, goingOutLockedUntil: outLock?outLock.toISOString():null,
              outpass: outpass ? outpassDto(outpass,businessNow) : null,
              ticket: signTicket({ m: 'action', s: p.student_id, k: k.id, kv:k.key_epoch, pin: p.id, jti:randomToken(), iat, exp,
                businessAt:+businessNow, businessFrozen:frozen, outpassId:outpass?.id ?? null }) };
@@ -838,6 +846,10 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
       }else{
         if((await q.query(`SELECT id FROM outpasses WHERE student_id=$1 AND status='departed'`,[t.s])).rows.length)
           throw new SessionFault(409,'outpass_active','Record the outpass return before another college movement.');
+        if(b.action==='OUT_COLLEGE'){
+          const lock=await goingOutLockedUntil(q,t.s,occurredAt);
+          if(lock)throw new SessionFault(409,'already_out_today','Already marked going to college today. This is available again from 00:01 tomorrow.');
+        }
         const cur=(await presenceFor(q,[t.s])).get(t.s)!;
         const repeat=(b.action==='OUT_COLLEGE'&&cur.presence==='outside')||(b.action==='IN_HOSTEL'&&cur.presence==='inside');
         if(repeat&&!b.confirmRepeat&&!b.queued)throw new SessionFault(409,'repeat_needs_confirmation',`Already recorded as ${cur.presence==='outside'?'outside':'inside'}. Confirm to record again.`);
