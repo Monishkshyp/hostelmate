@@ -67,7 +67,11 @@ Use Node 24.22.3. Use the fallback if the staging check in section 2 step 4 fail
 
 - [x] Complaints PR #21 open, CI green at `e743f83`; not independently reviewed; not merged/deployed.
 - [x] Outpasses PR #23 open (`d7b3836`); local tests pass; CI pending when written; not reviewed/merged/deployed.
-- [ ] Email inbox receipt confirmed by owner (section 1).
+- [x] Email receipt confirmed by the owner on 29 Nov 2026 (owner-reported, via the public staging site, SES sandbox):
+  SES console test email, app login code, admin authenticator setup and a forgot-password reset all worked, and the
+  "Your password was changed" email arrived. SES test mail landed in **Spam** (Gmail sender sent via SES). Folder and delay
+  for the app emails were not recorded. There is no in-app "change password" button; use sign-out → "First time or
+  forgot password?" (the notice is sent only when an account that already has a password sets a new one).
 - [ ] Home Wi-Fi client-IP recheck and campus load test.
 - [ ] Phone test (iPhone) of gate, outpass form, complaints.
 - [ ] Merge order decided; migrations 004/012 applied; release deployed (needs owner approval).
