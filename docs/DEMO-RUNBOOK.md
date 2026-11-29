@@ -25,8 +25,7 @@ the SES sandbox, so mail only goes to **verified** recipients.
 
 Decision needed first: merge order into `chore/staging-readiness` (PR #18's branch): #23 (outpasses, migration 004),
 then #21 (complaints, migration 012). Both edit the Security screen, so the second needs a small conflict fix
-and a fresh test run. Source commit to deploy = the head of `chore/staging-readiness` after both, once CI is green.
-I will state the exact SHA before asking you to deploy.
+and a fresh test run. Merges are done. Candidate source commit to deploy = `0fc2cd9` (head of `chore/staging-readiness`, CI green on re-run).
 
 Order of operations:
 1. Freeze: record current live source `5d3c667` and take a manual RDS snapshot (Free-plan retention is 1 day).
@@ -65,8 +64,9 @@ Use Node 24.22.3. Use the fallback if the staging check in section 2 step 4 fail
 
 ## 5. Progress checklist (update with evidence)
 
-- [x] Complaints PR #21 open, CI green at `e743f83`; not independently reviewed; not merged/deployed.
-- [x] Outpasses PR #23 open (`d7b3836`); local tests pass; CI pending when written; not reviewed/merged/deployed.
+- [x] Complaints PR #21 merged into `chore/staging-readiness` (owner-approved) on 29 Nov 2026; not independently reviewed; not deployed; migration 012 not applied.
+- [x] Outpasses PR #23 merged into `chore/staging-readiness` (owner-approved); not independently reviewed; not deployed; migration 004 not applied.
+- [x] `chore/staging-readiness` head `0fc2cd9`: CI passed on re-run. The first run failed with a Node crash inside `hardening.test.ts` on the CI machine (same code passed before and after); treat as an intermittent flake to watch.
 - [x] Email receipt confirmed by the owner on 29 Nov 2026 (owner-reported, via the public staging site, SES sandbox):
   SES console test email, app login code, admin authenticator setup and a forgot-password reset all worked, and the
   "Your password was changed" email arrived. SES test mail landed in **Spam** (Gmail sender sent via SES). Folder and delay
