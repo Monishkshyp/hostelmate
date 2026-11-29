@@ -97,3 +97,59 @@ forged XFF, absent/malformed/private addresses, origin-key and HTTPS controls. T
 rechecked after correction. Probe key and temporary S3 object were removed; public health/CSRF return 200
 and the disabled probe returns 404. The application release remains 5d3c667; this is an edge/Nginx config fix.
 Shared-campus-IP capacity/load testing remains outstanding.
+
+## Release 6308f02 deployed to staging (29 Nov 2026, evening)
+
+Source: the deployment assistant's final report (Claude Code on the owner's Mac, run with the owner's approval at two "go" points).
+The planning session could not reach AWS and has **not independently verified** these results; the owner's phone check is still pending.
+
+- Commit `6308f025988fac891a47ba46af93c0df19f46ba2` (`chore/staging-readiness`; CI green). Artifact SHA-256
+  `96a7f5c2e154a9d3f160cf5b043afd943f42dbb7b005b1a3823449763fd46270` (48 files).
+- Migrations applied by the owner role: `004_outpasses.sql` and `012_complaints.sql` only (12 of 12 now applied).
+- Previous release `5d3c667` (SHA-256 `7b32f6a4…475f0d14`) remains on the server and in the bucket as the rollback.
+- Live checks reported as passing: student and guard sign-in, guard Start duty, Complaints and Outpasses present (no "implementation pending"),
+  complaint submit → guard status → student sees update, outpass rejects a past time and a past date, mess announcement reaches students,
+  `/api/_ip-probe` and `/api/dev/mailbox` return 404, plain HTTP refused, cross-origin and CSRF-less writes refused, student blocked from admin,
+  off-duty gate unlock refused, live updates stay connected (10/10 earlier smoke checks).
+- Database/host: existing accounts, passwords, students and kiosk keys unchanged and no accounts created; runtime role can read/write the new tables and
+  runtime DDL is still refused; TLS 1.3 with wrong CA/hostname refused; service active, 0 restarts, 127.0.0.1:3000 only; Nginx config and systemd unit
+  byte-identical to before; trusted proxies, public URL and `APP_ENV=production` unchanged; CloudFront unchanged.
+
+Deviations and leftovers:
+- **No manual RDS snapshot** was taken (owner's choice); the one-day automatic backup is the only safety copy.
+- The old host config and S3 `config/host.json` still say `releaseId: 97f07d1` although the live site was on `5d3c667`. They were left alone; this install
+  used a new host copy at `/etc/hostelmate/staging-config-6308f02.json` that differs only in the release ID. Reconcile before the next deployment or rollback.
+- Test data left on staging (fictional): one complaint "Staging check 6308f02" (Resolved) and one extra dinner announcement to the Anna hostel students.
+- Private staging access file in the old Codex folder was rewritten by the migrate step; no accounts were added.
+- Not tested: a valid future-date outpass, the mess queue's offline behaviour, and any physical phone or gate flow.
+
+## Release 2ff5936 deployed to staging (29 Nov 2026, ~23:10 IST)
+
+Source: Claude Code on the owner's Mac with the owner's `hostelmate` profile, following `DEPLOY-STAGING-6308f02.md` and the same rules.
+Every item below was observed directly in that session's command output, not taken from someone else's report.
+
+- Commit `2ff593634381a3def60db911e0aeb9b955ff0d74` (`chore/staging-readiness`, PR #26 mess corrections; CI "Repository, tests and build" success).
+  Built from a clean detached worktree with Node 24.22.3: `check:repo`, `typecheck` and `build` passed; tests 150/150.
+- Artifact SHA-256 `51960cb66cf251a987f39fad176b7373c49fe50cba9af8fcc8dbc2554ea015ac` (49 files; manifest commit equals the SHA above),
+  uploaded as `releases/2ff5936-20261129.tar.gz` (+ `.json`) and hash-verified on the host before unpacking.
+- Migration by the owner role through the SSM tunnel: `Owner migrations applied: 013_mess_corrections.sql` and no others (13 of 13 now applied).
+  Runtime grants re-applied; runtime checks passed and runtime DDL refused; TLS 1.3, wrong CA and wrong hostname refused.
+  0 accounts created; the private access file was byte-identical before and after (existing passwords and kiosk keys untouched).
+- Host: `current` → `/opt/hostelmate/releases/2ff5936…`; service active, 0 restarts, listening only on 127.0.0.1:3000;
+  `nginx.conf` and the systemd unit hashes identical to before the install. Trusted proxies, public URL, `APP_ENV=production` and CloudFront unchanged.
+- **Stale release ID fixed:** S3 `config/host.json`, the local private host config and `/etc/hostelmate/staging-config.json` now carry the full
+  2ff5936 SHA instead of `97f07d1`. Before use, the new host config was checked to equal `staging-config-6308f02.json` in every field except
+  `releaseId`. The previous S3 version is kept (versioned bucket). The private operator config still says `97f07d1` in a field `operator.mts` does not read.
+- Public checks: `/api/health` and `/api/ready` 200 `{"ok":true}` (after install and again after the mess test); `/api/_ip-probe` and
+  `/api/dev/mailbox` 404; plain HTTP 403. Account plan still FREE / ACTIVE.
+- Mess corrections, live (fictional Anna Residency mess account and one Anna student; 6 recipients each step):
+  announce breakfast 200 → student sees "Breakfast is ready"; correct to lunch 200 → student sees "Correction: Lunch is ready"
+  ("Please ignore the earlier "Breakfast is ready" notice. Lunch is being served."); withdraw that correction 200 → student sees
+  "Mess notice withdrawn" ("Please ignore the earlier "Correction: Lunch is ready" notice. It was sent by mistake.").
+  A second correction of the original was refused with 409 `already_corrected`. Mess history shows announce → correct → withdraw, each pointing at the previous row.
+
+Deviations and leftovers:
+- **No manual RDS snapshot** (same choice as for 6308f02); the one-day automatic backup was restorable to 17:28 UTC just before the migration.
+- Test data left on staging (fictional): the breakfast announcement, its lunch correction and the withdrawal, with their notices to the six Anna students.
+- Rollback targets on the host and in the bucket: `6308f02` and `5d3c667`. Rolling back the app does not require dropping the 013 columns.
+- Not tested: the mess correction screens on a physical phone, the 3-hour correction-window expiry, and the guard/complaints/outpass flows (unchanged code, not re-run).
