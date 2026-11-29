@@ -82,3 +82,18 @@ certificate allows legacy TLS clients, and private origin hops use HTTP as docum
 The production-mode database TLS checks above do not verify a separate future production environment.
 Shared-campus-IP load, physical-device behavior, live password-change inbox delivery, hosted backup/restore
 and external security-alert delivery remain follow-ups. PIN plus room/roll remains knowledge-based, not MFA.
+
+## Client-IP correction — 29 November 2026
+
+The failed checks above were traced to the ALB appending a public CloudFront edge IP, outside the private
+trusted ranges. The origin request policy now forwards CloudFront-Viewer-Address. Nginx validates its
+IP:port using realip only from the two ALB subnets, retains origin-key/HTTPS checks, refuses missing/invalid
+viewer addresses and replaces XFF with the viewer IP. TRUSTED_PROXIES was not widened.
+
+The corrected chain passed from two independent clients: Mac on iPhone hotspot (three agreeing external
+IP services) and the AWS host (its own external address). Forged XFF and CloudFront-Viewer-Address were
+ignored; the Mac also forged X-Real-IP and Forwarded. Isolated actual-Nginx tests passed IPv4/IPv6 parsing,
+forged XFF, absent/malformed/private addresses, origin-key and HTTPS controls. The home Wi-Fi has not been
+rechecked after correction. Probe key and temporary S3 object were removed; public health/CSRF return 200
+and the disabled probe returns 404. The application release remains 5d3c667; this is an edge/Nginx config fix.
+Shared-campus-IP capacity/load testing remains outstanding.
