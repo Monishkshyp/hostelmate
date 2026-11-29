@@ -5,7 +5,7 @@ import { Shell,Row,Empty } from '../components/Shell';
 import { Inbox,useInbox } from '../components/Inbox';
 import { classifyFailure,clearPending,loadPending,savePending } from '../components/messQueue';
 export function Mess({me,signOut}:{me:Me;signOut:()=>void}){
- const {data,error,reload}=useLive<any>('/api/mess/dashboard'),inbox=useInbox();
+ const {data,error,reload}=useLive<any>('/api/mess/dashboard'),inbox=useInbox(),unread=(inbox.data?.items??[]).filter((n:any)=>!n.read&&n.visible).length;
  const [tab,setTab]=useState('home'),[detail,setDetail]=useState<string|null>(null),[msg,setMsg]=useState(''),[busy,setBusy]=useState(false),[confirm,setConfirm]=useState<string|null>(null),[request,setRequest]=useState<{meal:string;id:string}|null>(null),[fix,setFix]=useState<{id:string}|null>(null),fixIds=useRef<Record<string,string>>({});
  const store=()=>{try{return window.localStorage}catch{return null}},scope=me.email,flight=useRef(false);
  const label=(meal:string)=>meal[0].toUpperCase()+meal.slice(1);
@@ -44,7 +44,7 @@ export function Mess({me,signOut}:{me:Me;signOut:()=>void}){
      :<button className="link" onClick={()=>setFix({id:n.id})}>Sent by mistake? Correct or withdraw</button>)}</div>})}
  </>}
  </>;
- return <Shell tab={tab} tabs={['home','activity','services','inbox']} onTab={t=>{setTab(t);setMsg('')}} title="Mess" profile="MS" onProfile={()=>setDetail('Mess account')} detail={detail} onBack={()=>setDetail(null)} renderPage={page=>renderContent(page,null)}>
+ return <Shell tab={tab} tabs={['home','activity','services','inbox']} onTab={t=>{setTab(t);setMsg('')}} title="Mess" profile="MS" onProfile={()=>setDetail('Mess account')} detail={detail} onBack={()=>setDetail(null)} unread={unread} renderPage={page=>renderContent(page,null)}>
  {detail?renderContent(tab,detail):null}
  </Shell>
 }

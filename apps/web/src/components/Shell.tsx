@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type PointerEvent as ReactPointerEvent } from 'react';
 import { boundedPosition, captureLossCancels, dockTarget, pageTarget } from './gesture';
+import { currentTheme, setTheme, type Theme } from '../theme';
 
 const paths:Record<string,ReactNode>={
  home:<><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M9 21v-8h6v8"/></>,
@@ -19,9 +20,16 @@ const paths:Record<string,ReactNode>={
  settings:<><path d="M3 6h18M3 12h18M3 18h18"/><path d="M7 3v6M16 9v6M9 15v6"/></>,
  sun:<><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1 1M18 18l1 1M5 19l1-1M18 6l1-1"/></>,
  moon:<path d="M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11"/>,
+ down:<path d="m6 9 6 6 6-6"/>,chat:<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>,exit:<><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></>,
  warning:<><path d="m12 3 10 18H2zM12 9v5M12 17v1"/></>,
 };
 export function Icon({name}:{name:string}){return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]??paths.services}</svg>}
+export function ThemeToggle(){
+ const [theme,setT]=useState<Theme>(currentTheme());
+ useEffect(()=>{const sync=()=>setT(currentTheme());window.addEventListener('hostelmate:theme',sync);return()=>window.removeEventListener('hostelmate:theme',sync)},[]);
+ const next=theme==='dark'?'light':'dark';
+ return <button type="button" className="icon-button" aria-label={`Switch to ${next} appearance`} title={`Switch to ${next} appearance`} onClick={()=>setTheme(next)}><Icon name={theme==='dark'?'sun':'moon'}/></button>;
+}
 export function Row({icon='chevron',title,sub,onClick,children,notice=false}:{icon?:string;title:string;sub?:string;onClick?:()=>void;children?:ReactNode;notice?:boolean}){
  const content=<><Icon name={icon}/><span className="row-text"><strong>{title}</strong>{sub&&<small>{sub}</small>}{children}</span>{onClick&&<Icon name="chevron"/>}</>;
  return onClick?<button className={`item ${notice?'notice':''}`} onClick={onClick}>{content}</button>:<div className={`item ${notice?'notice':''}`}>{content}</div>;
@@ -180,7 +188,7 @@ export function Shell({children,renderPage,tab,tabs,onTab,profile,onProfile,titl
  };
 
  return <div className="app-shell">
-  <header className="brand-header"><span className="brand">hostelmate<span>.</span></span><button className="avatar" onClick={onProfile} aria-label={`Open ${title.toLowerCase()} profile`}>{profile}</button></header>
+  <header className="brand-header"><span className="brand">hostelmate<span>.</span></span><div className="top-actions">{tabs.includes('inbox')&&<button type="button" className="icon-button" onClick={()=>onTab('inbox')} aria-label={unread>0?`Inbox, ${unread} unread`:'Inbox, no unread'}><Icon name="inbox"/>{unread>0&&<i className="bell-badge" aria-hidden="true">{unread>9?'9+':unread}</i>}</button>}<ThemeToggle/><button className="avatar" onClick={onProfile} aria-label={`Open ${title.toLowerCase()} profile`}>{profile}</button></div></header>
   <div className="shell-body" ref={body}
    onPointerDown={e=>start(e,detail?'detail':'pages')} onPointerMove={move} onPointerUp={e=>end(e)} onPointerCancel={e=>end(e,true)} onLostPointerCapture={captureLost}
    onKeyDownCapture={()=>{suppressClick.current=false;}} onClickCapture={e=>{if(suppressClick.current){e.preventDefault();e.stopPropagation();suppressClick.current=false;}}}>
@@ -193,7 +201,7 @@ export function Shell({children,renderPage,tab,tabs,onTab,profile,onProfile,titl
     <nav ref={nav} className={`dock ${compact?'compact':''}`} aria-label={`${title} navigation`}
      onPointerDown={e=>{e.stopPropagation();start(e,'dock')}} onPointerMove={e=>{e.stopPropagation();move(e)}} onPointerUp={e=>{e.stopPropagation();end(e)}} onPointerCancel={e=>{e.stopPropagation();end(e,true)}} onLostPointerCapture={e=>{e.stopPropagation();captureLost(e)}}>
      <span className="dock-selection" aria-hidden="true" style={{width:`calc((100% - 12px) / ${tabs.length})`}}/>
-     {tabs.map((name,i)=><button key={name} aria-label={name[0].toUpperCase()+name.slice(1)} className={`dock-button ${tab===name?'on':''}`} aria-current={tab===name?'page':undefined} onClick={()=>chooseTab(i)}><Icon name={name}/><span>{name[0].toUpperCase()+name.slice(1)}</span>{name==='inbox'&&unread>0&&<i className="unread-dot"/>}</button>)}
+     {tabs.map((name,i)=><button key={name} aria-label={name[0].toUpperCase()+name.slice(1)} className={`dock-button ${tab===name?'on':''}`} aria-current={tab===name?'page':undefined} onClick={()=>chooseTab(i)}><Icon name={name}/><span>{name[0].toUpperCase()+name.slice(1)}</span></button>)}
     </nav>
    </div>
    {detail&&<div ref={layer} className="detail-layer" onTransitionEnd={e=>{if(e.target===layer.current&&settlingElement.current===layer.current&&e.propertyName==='transform')finish();}}><main className="main-scroll detail-scroll" aria-label={detail}><button className="back" onClick={closeDetail}><Icon name="back"/><span>{detail}</span></button><div className="page">{children}</div></main></div>}
