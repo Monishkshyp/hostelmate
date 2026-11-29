@@ -18,8 +18,10 @@ The AWS plan remains **FREE / ACTIVE**. No upgrade and no merge into main were p
 - Reused the private release bucket, log group and three secrets retained by the first rollback; no duplicates.
   The app role cannot read the RDS-managed owner secret. Migrations run locally through an SSM tunnel;
   the server connects directly to RDS and does not depend on the laptop tunnel.
-- App release: `97f07d1f166f26ba850ef229d0ec6b3299e2309d`, SHA-256
-  `56c7e6f6e22d382519dd077aa9c7c13c4829211c4597e22efe0f4e08c117569e`.
+- App release: `5d3c66736e41ce2e27630e36bad2c1476fb0d951`, SHA-256
+  `7b32f6a48b519720eedc66faaf48bf36ff8ba117a0af81255ee6d366475f0d14`.
+  This release includes the gated client-IP diagnostic endpoint from PR #19. The endpoint is currently
+  disabled because its one-network check did not pass; see the client-IP result below.
   The corrected host installer is from `89ed449`; the edge's explicit cache policy is recorded at `cacf665`.
   Application auth/backend behavior was not relaxed to make hosting work.
 
@@ -46,6 +48,13 @@ configuration does not prove inbox receipt. Normal staging usage also counts tow
   and writes without CSRF were refused. Off-duty guard unlock was refused; on-duty unlock succeeded;
   a different hostel's gate returned 404. SSE stayed open beyond 15 seconds and delivered its heartbeat.
 - The hosted sign-in page rendered in the in-app browser. This is not a physical iPhone compatibility result.
+- The temporary client-IP probe was enabled for one diagnostic request session and then disabled. Its
+  `req.ip` result did not match three independent public-IP services from the Mac's current network.
+  A forged `X-Forwarded-For` value did not change the returned address. This is a **failed/inconclusive
+  client-IP attribution check**, not a pass: the required second-network check was not run, and the
+  CloudFront → ALB → Nginx → app attribution still needs diagnosis. The temporary probe key and upload
+  object were removed; an unkeyed public request now returns 404. Do not rely on per-IP quotas until this
+  mismatch is explained and the test passes from two networks.
 - The real public OTP request returned 200. The SES-configured worker recorded `sent` on its first attempt
   and cleared the encrypted queue payload. This establishes SES acceptance, **not inbox delivery**.
   No OTP value was printed or saved in source. Live password-change notice delivery was not exercised.

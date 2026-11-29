@@ -88,8 +88,11 @@ send queue and announcement correction workflow are still pending.
 3. College source import/connection, hostel/year transfers, graduation and biometric provisioning/deletion.
 4. Real email, Google sign-in, OS push notifications, durable mess queue and announcement corrections.
 5. Real fingerprint/card hardware; PIN remains a shareable demo substitute.
-6. Hosted PostgreSQL verification, AWS hosting, HTTPS, external backups, load tests and full security review.
-7. Encrypted off-device runtime-database backups. The private GitHub remote backs up source only.
+6. Production deployment is not verified. Staging runs on AWS with HTTPS and a private PostgreSQL database,
+   but still needs client-IP attribution diagnosis, SES inbox confirmation, production-equivalent load/recovery
+   checks and a full security review before real students use it.
+7. A staging-only one-day RDS automatic backup is configured. Production backup retention and a restore drill
+   remain to be designed and verified; the private GitHub remote backs up source only.
 
 The old student-generated enrolment-code endpoints remain for compatibility with the inherited test slice;
 they are not exposed by the current UI. Remove them after the new workflow replaces all old callers.
@@ -197,3 +200,14 @@ The public security/stream smoke and live DB TLS/runtime-role checks pass. SES a
 and the worker cleared its encrypted payload; inbox receipt and live password-change notice remain unverified.
 See [full evidence and limits](AWS-STAGING-RESULTS.md) and [cleanup runbook](../infra/aws/staging/README.md).
 Exact operational resource IDs and random demo credentials are saved outside Git in protected files.
+
+## Staging release and client-IP result — 29 November 2026
+
+After PR #19 was merged into staging-readiness PR #18, release `5d3c66736e41ce2e27630e36bad2c1476fb0d951`
+was deployed to the AWS staging URL. Public health returned 200, plain HTTP was refused, and the temporary
+client-IP route returned 404 when disabled. The route was briefly enabled for diagnosis: the app-derived
+client address did not match three independent public-IP services on the Mac's current network, while a
+forged `X-Forwarded-For` did not change the result. The second-network test was not run. The probe key and
+temporary upload object were removed. Treat client-IP attribution as unresolved and do not rely on per-IP
+quotas until the proxy chain is diagnosed and both network checks pass. PR #18 remains open; nothing was
+merged into `main`.
