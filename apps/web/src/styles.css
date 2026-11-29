@@ -82,9 +82,20 @@ h1,.greeting{font-family:var(--serif);font-weight:500;letter-spacing:-.6px}
 .tl-detail{padding:0 12px 14px;font-size:14px;line-height:1.6;color:var(--mute);overflow-wrap:anywhere}
 .tl-detail .text-button{display:block;margin-top:8px;color:var(--ink);text-decoration:underline;text-underline-offset:4px}
 .history-link{display:block;min-height:44px;margin:4px 0 0 24px;padding:10px 0;background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;font-size:13px;font-weight:600;color:var(--ink)}
-.dock-button:not(.on) span{display:none}
-.dock-button.on span{font-size:11px;font-weight:600}
-.dock-selection{background:var(--control)}
+/* Floating glass dock (Instagram-style): a pill with its own border and gap; pages scroll underneath it. */
+.dock-space{position:absolute;left:0;right:0;bottom:0;z-index:2;height:auto;flex:none;background:transparent;pointer-events:none;padding:0 22px calc(12px + env(safe-area-inset-bottom,0px))}
+.dock{pointer-events:auto;width:min(100%,360px);height:58px;padding:6px;gap:0;background:var(--surface);border:1px solid var(--line-strong);box-shadow:0 10px 30px #0000003d}
+@supports((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.dock{background:color-mix(in srgb,var(--surface) 68%,transparent);-webkit-backdrop-filter:blur(22px) saturate(1.5);backdrop-filter:blur(22px) saturate(1.5);border-color:color-mix(in srgb,var(--ink) 16%,transparent);box-shadow:0 10px 30px #0000003d,inset 0 1px 0 color-mix(in srgb,var(--ink) 10%,transparent)}}
+:root[data-theme=light] .dock{box-shadow:0 10px 30px #00000024,inset 0 1px 0 #ffffffb3}
+.dock.compact{width:min(86%,310px);height:58px}
+.dock.compact .dock-button{min-height:44px}
+.dock-button{color:var(--ink);opacity:.72;transition:opacity .15s}
+.dock-button span{display:none}
+.dock-button svg,.dock.compact .dock-button svg{width:24px;height:24px}
+.dock-button.on{opacity:1}
+.dock-button.on svg{color:var(--ink)}
+.dock-selection{background:color-mix(in srgb,var(--ink) 14%,transparent)}
+.pager-panel.main-scroll{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 .admin-sidebar button.selected{background:var(--control)}
 .auth-app .brand{font-size:26px}
 .tl-summary.clamp{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
