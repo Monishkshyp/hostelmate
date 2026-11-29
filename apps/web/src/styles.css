@@ -93,3 +93,6 @@ h1,.greeting{font-family:var(--serif);font-weight:500;letter-spacing:-.6px}
 button.link{min-height:44px;padding:8px 0;border:0;border-radius:0;background:none;color:var(--mute);font-size:13px;text-decoration:underline;text-underline-offset:4px;text-align:left}
 .auth-app form,.auth-app p+button,.auth-app .block{margin-top:14px}
 .auth-app .row{margin-top:18px}
+.auth-app p+p,.auth-app .small+p{margin-top:12px}
+.auth-app .text-button{display:block;margin-top:14px}
+.auth-app details,.auth-app .banner{margin-top:20px}
