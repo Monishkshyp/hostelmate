@@ -476,6 +476,20 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
              gateSetup: (await gateSetupFor(db, [id])).get(id), presence: (await presenceFor(db, [id])).get(id), events: ev.map(eventDto) };
   });
 
+  // Activity by day (IST): the student's own gate records for one day, plus the recent days that have any.
+  app.get('/api/student/activity', { preHandler: need('student') }, async (req, reply) => {
+    const id = req.auth!.studentId!, today = dayAt(await appNow()), q = (req.query as any)?.day;
+    const day = q === undefined || q === '' ? today : q;
+    if (!validDay(day) || day > today) return err(reply, 400, 'bad_day', 'Choose a valid day that is not in the future.');
+    const start = at(day, '00:00'), end = new Date(+start + 86_400_000);
+    const ev = (await db.query(`SELECT e.*, st.name student_name, k.name kiosk_name FROM gate_events e JOIN students st ON st.id=e.student_id JOIN kiosks k ON k.id=e.kiosk_id
+      WHERE e.student_id=$1 AND e.occurred_at>=$2 AND e.occurred_at<$3 ORDER BY e.occurred_at DESC, e.received_at DESC LIMIT 200`, [id, start.toISOString(), end.toISOString()])).rows;
+    const seen = (await db.query(`SELECT to_char(occurred_at AT TIME ZONE 'Asia/Kolkata','YYYY-MM-DD') d, count(*)::int n FROM gate_events
+      WHERE student_id=$1 AND occurred_at>=$2 GROUP BY 1 ORDER BY 1 DESC LIMIT 30`, [id, new Date(+at(today, '00:00') - 30 * 86_400_000).toISOString()])).rows;
+    const days = [{ day: today, count: seen.find((r: any) => r.d === today)?.n ?? 0 }, ...seen.filter((r: any) => r.d !== today && r.d < today).map((r: any) => ({ day: r.d, count: r.n }))];
+    return { today, day, days, events: ev.map(eventDto) };
+  });
+
   // Outpasses are distinct from the college-day verification and paper-leave workflows.
   app.get('/api/student/outpasses', {preHandler:need('student')}, async req=>{
     const now=await appNow();
