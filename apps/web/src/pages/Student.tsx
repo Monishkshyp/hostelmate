@@ -10,7 +10,7 @@ import { StudentActivity } from '../components/StudentActivity';
 import { dateLabel,dayEntries,greetingFor,splitTime } from '../components/homeData';
 export function Student({me,signOut}:{me:Me;signOut:()=>void;refreshMe:()=>void}){
  const {data,error,reload}=useLive<any>('/api/student/dashboard'),inbox=useInbox();
- const [tab,setTab]=useState('home'),[detail,setDetail]=useState<string|null>(null),[msg,setMsg]=useState(''),[reason,setReason]=useState(''),[busy,setBusy]=useState(false),[openId,setOpenId]=useState<string|null>(null);
+ const [tab,setTab]=useState('home'),[detail,setDetail]=useState<string|null>(null),[msg,setMsg]=useState(''),[reason,setReason]=useState(''),[busy,setBusy]=useState(false),[openId,setOpenId]=useState<string|null>(null),[complaintId,setComplaintId]=useState<string|null>(null);
  const unread=(inbox.data?.items??[]).filter((n:any)=>!n.read&&n.visible).length;
  const s=data?.student??me.student, initials=s?.name.split(' ').map((x:string)=>x[0]).slice(0,2).join('')??'ST';
  const daily=data?.daily,r=daily?.student;
@@ -39,7 +39,7 @@ export function Student({me,signOut}:{me:Me;signOut:()=>void;refreshMe:()=>void}
  {r?.declaration&&<p className="status-banner">Already reported · {r.declaration.timely?'On time':'Late; departure remains unverified'}</p>}
  <form onSubmit={async e=>{e.preventDefault();setBusy(true);try{const res=await api('POST','/api/student/declaration',{reason});setMsg(res.timely?'Security notified. Verify at the gate this evening.':'Security notified of your late report. Departure remains unverified; verify at the gate this evening.');await reload();await inbox.reload()}catch(e:any){setMsg(e.message)}finally{setBusy(false)}}}>
  <label htmlFor="reason">Reason</label><textarea id="reason" maxLength={500} required value={reason} onChange={e=>setReason(e.target.value)} placeholder="Tell the guard why you're staying back"/><button className="primary block" disabled={busy||!daily.collegeDay}>{busy?'Sending…':'Notify security'}</button></form>
- </>:openedDetail==='Outpasses'?<StudentOutpasses day={daily.day} email={me.email}/>:openedDetail==='Complaints'?<StudentComplaints student={s} onMessage={setMsg}/>:openedDetail?<><h1>{openedDetail}</h1><p className="mute">This module is next in the implementation plan. The approved design is saved; this screen does not submit a request yet.</p></>:page==='home'?<>
+ </>:openedDetail==='Outpasses'?<StudentOutpasses day={daily.day} email={me.email}/>:openedDetail==='Complaints'?<StudentComplaints key={complaintId??'list'} initialId={complaintId} student={s} onMessage={setMsg}/>:openedDetail?<><h1>{openedDetail}</h1><p className="mute">This module is next in the implementation plan. The approved design is saved; this screen does not submit a request yet.</p></>:page==='home'?<>
  <p className="date-line">{dateLabel(daily.now)}</p>
  <div className="greeting">{greetingFor(daily.now)}, {s.name.split(' ')[0]}.<small>{s.hostel} · Room {s.room}</small></div>
  <section className="verify" aria-label="Verification status"><div className="verify-head"><span>{inProgress?'Outpass':phase==='evening'?'Evening verification':'College departure'}</span><span className={`status-chip ${chip.tone}`}>{chip.text}</span></div>
@@ -48,7 +48,7 @@ export function Student({me,signOut}:{me:Me;signOut:()=>void;refreshMe:()=>void}
  </section>
  <nav className="quick" aria-label="Quick actions">
  <button onClick={()=>setDetail('Outpasses')}><Icon name="exit"/>Outpass</button>
- <button onClick={()=>setDetail('Complaints')}><Icon name="chat"/>Complaint</button>
+ <button onClick={()=>{setComplaintId(null);setDetail('Complaints')}}><Icon name="chat"/>Complaint</button>
  <button onClick={()=>{setDetail('Morning declaration');setReason(r?.declaration?.reason??'')}}><Icon name="calendar"/>Staying back</button>
  <button onClick={()=>setDetail('Profile')}><Icon name="shield"/>Gate PIN</button>
  </nav>
@@ -58,7 +58,7 @@ export function Student({me,signOut}:{me:Me;signOut:()=>void;refreshMe:()=>void}
  <button type="button" className="tl-button" aria-expanded={open} aria-controls={`day-${e.id}`} onClick={()=>setOpenId(open?null:e.id)}><span className="tl-meta"><span>{e.source}</span><span>{stamp(e.at)}</span></span><span className="tl-title"><span>{e.title}</span><Icon name="down"/></span>{!open&&e.summary&&<span className="tl-summary clamp">{e.summary}</span>}</button>
  {open&&<div className="tl-detail" id={`day-${e.id}`}><p>{e.detail||e.summary}</p>{e.fromNotice&&<button className="text-button" onClick={()=>setTab('inbox')}>Open in inbox</button>}</div>}</article></li>})}</ol>}
  <button type="button" className="history-link" onClick={()=>setTab('activity')}>View all activity</button>
- </>:page==='activity'?<StudentActivity/>:page==='services'?<><h1>Services</h1><Row icon="calendar" title="Morning declaration" sub="Not going to college today" onClick={()=>{setDetail('Morning declaration');setReason(r?.declaration?.reason??'')}}/><Row icon="key" title="Gate access" sub={data.gateSetup==='active'?'Demo PIN active':'Finish setup with security'} onClick={()=>setDetail('Profile')}/><Row icon="services" title="Outpasses" sub="Create a personal-trip pass and view gate records" onClick={()=>setDetail('Outpasses')}/><Row icon="settings" title="Complaints" sub="Report an issue and track progress" onClick={()=>setDetail('Complaints')}/><div className="panel"><h2>Today</h2><p className="small mute">College departure 8:15 AM · Staying-back report 8:30 AM · Evening verification 8:30 PM.</p><Badge status={r?.evening??'not_verified'}/></div></>:<Inbox inbox={inbox} onMessage={setMsg}/>}
+ </>:page==='activity'?<StudentActivity/>:page==='services'?<><h1>Services</h1><Row icon="calendar" title="Morning declaration" sub="Not going to college today" onClick={()=>{setDetail('Morning declaration');setReason(r?.declaration?.reason??'')}}/><Row icon="key" title="Gate access" sub={data.gateSetup==='active'?'Demo PIN active':'Finish setup with security'} onClick={()=>setDetail('Profile')}/><Row icon="services" title="Outpasses" sub="Create a personal-trip pass and view gate records" onClick={()=>setDetail('Outpasses')}/><Row icon="settings" title="Complaints" sub="Report an issue and track progress" onClick={()=>{setComplaintId(null);setDetail('Complaints')}}/><div className="panel"><h2>Today</h2><p className="small mute">College departure 8:15 AM · Staying-back report 8:30 AM · Evening verification 8:30 PM.</p><Badge status={r?.evening??'not_verified'}/></div></>:<Inbox inbox={inbox} onMessage={setMsg} onOpen={n=>{if(n.kind==='complaint'||n.complaintId){setComplaintId(n.complaintId??null);setDetail('Complaints')}else if(n.kind==='morning_reminder'||n.kind==='evening_reminder'||n.kind==='followup'||n.kind==='declaration'){setComplaintId(null);setTab('home');setDetail(null)}}}/>}
  </>;
  return <Shell tab={tab} tabs={['home','activity','services','inbox']} onTab={t=>{setTab(t);setDetail(null);setMsg('')}} profile={initials} onProfile={()=>setDetail('Profile')} detail={detail} onBack={()=>{setDetail(null);setMsg('')}} unread={unread} renderPage={page=>renderContent(page,null)}>
  {detail?renderContent(tab,detail):null}

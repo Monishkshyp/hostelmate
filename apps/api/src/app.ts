@@ -978,7 +978,7 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
       WHERE n.audience=$2 AND n.resolved_at IS NULL AND n.created_at<=$5 AND
       (($2='student' AND n.student_id=$3) OR ($2<>'student' AND (n.hostel_id=$4 OR ($2='admin' AND n.hostel_id IS NULL))))
       ORDER BY n.created_at DESC,n.id LIMIT 100`,[a.accountId,a.role,a.studentId,a.hostelId,now.toISOString()])).rows;
-    return {now:now.toISOString(),items:rows.map(n=>({id:n.id,title:n.title,body:n.body,kind:n.kind,createdAt:new Date(n.created_at).toISOString(),dueAt:n.due_at?new Date(n.due_at).toISOString():null,read:!!n.read_at,snoozedUntil:n.snoozed_until?new Date(n.snoozed_until).toISOString():null,visible:!n.snoozed_until||+new Date(n.snoozed_until)<=+now}))};
+    return {now:now.toISOString(),items:rows.map(n=>({id:n.id,title:n.title,body:n.body,kind:n.kind,complaintId:/^complaint:([0-9a-f-]{36}):/.exec(String(n.dedupe_key))?.[1]??null,createdAt:new Date(n.created_at).toISOString(),dueAt:n.due_at?new Date(n.due_at).toISOString():null,read:!!n.read_at,snoozedUntil:n.snoozed_until?new Date(n.snoozed_until).toISOString():null,visible:!n.snoozed_until||+new Date(n.snoozed_until)<=+now}))};
   });
   async function noticeFor(req:FastifyRequest,q:Q=db) {
     const a=req.auth!;return (await q.query(`SELECT * FROM notifications WHERE id=$1 AND audience=$2 AND

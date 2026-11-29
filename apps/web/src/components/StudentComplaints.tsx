@@ -19,12 +19,12 @@ interface StudentComplaintsProps {
   onMessage: (msg: string) => void;
 }
 
-export function StudentComplaints({ student, onMessage }: StudentComplaintsProps) {
+export function StudentComplaints({ student, onMessage, initialId }: StudentComplaintsProps & { initialId?: string | null }) {
   // Complaints are loaded from the server for the signed-in student only; live updates refresh the list.
   const { data, error, reload } = useLive<{ complaints: ComplaintItem[] }>('/api/student/complaints');
   const items = data?.complaints ?? [];
 
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(initialId ?? null);
   const [category, setCategory] = useState<ComplaintCategory>('Plumbing');
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
