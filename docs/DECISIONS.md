@@ -70,3 +70,9 @@
 - A new outpass's planned departure must not precede the current server time. Date/time inputs have minute
   precision: choose a future minute when the current minute has already started. Validate after the student
   lock wait; preserve idempotent retries of an already-created pass, including after its departure time.
+- 2026-11-29: The owner approved "Noir V1.1" as the new UI (supersedes the earlier monochrome/original-font-scale
+  direction). Dark and light themes, Inter + Newsreader served from our own origin (/fonts, SIL OFL), Lucide-style
+  icons, red used only for status. Student Home gets a verification card, quick actions (Outpass, Complaint, Staying
+  back, Gate PIN) and a "Your day" timeline; a header bell opens the Inbox. Guard, Mess, Admin, Gate and login use the
+  same tokens. Appearance follows the device on first use and the choice is remembered when storage is available.
+  Built on branch `ui-playground`; not merged or deployed without the owner's approval. Release 2ff5936 is the fallback.

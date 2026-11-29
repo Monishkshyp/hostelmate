@@ -1,0 +1,28 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { dateLabel, dayEntries, greetingFor, sourceFor, splitTime } from '../src/components/homeData.ts';
+
+test('greeting follows Indian time, not the device time zone',()=>{
+ assert.equal(greetingFor('2026-11-29T03:00:00Z'),'Good morning');   // 08:30 IST
+ assert.equal(greetingFor('2026-11-29T08:00:00Z'),'Good afternoon'); // 13:30 IST
+ assert.equal(greetingFor('2026-11-29T14:00:00Z'),'Good evening');   // 19:30 IST
+ assert.equal(greetingFor('2026-11-29T17:00:00Z'),'Good night');     // 22:30 IST
+ assert.equal(greetingFor('2026-11-29T20:00:00Z'),'Good night');     // 01:30 IST
+ assert.equal(dateLabel('2026-11-29T17:00:00Z'),'Sunday 29 November');
+});
+test('notices map to readable sources',()=>{
+ assert.equal(sourceFor('mess'),'Mess');assert.equal(sourceFor('parcel'),'Security');assert.equal(sourceFor('evening_reminder'),'Reminder');
+ assert.equal(sourceFor('outpass_late'),'Outpass');assert.equal(sourceFor('complaint'),'Complaints');assert.equal(sourceFor('anything'),'Hostel');
+});
+test('Your day merges visible notices with gate events, newest first, limited to three',()=>{
+ const notices=[{id:'a',kind:'mess',title:'Dinner is ready',body:'Now serving',createdAt:'2026-11-29T13:15:00Z',read:false,visible:true},{id:'b',kind:'evening_reminder',title:'Hidden',body:'',createdAt:'2026-11-29T14:00:00Z',read:false,visible:false},{id:'c',kind:'parcel',title:'Parcel',body:'At gate',createdAt:'2026-11-29T05:00:00Z',read:true,visible:true}];
+ const events=[{id:'e1',action:'OUT_COLLEGE',occurredAt:'2026-11-29T03:00:00Z',verificationMethod:'PIN',flags:{}},{id:'e0',action:'IN_HOSTEL',occurredAt:'2026-11-28T15:00:00Z',verificationMethod:'PIN',flags:{reviewRequired:true}}];
+ const out=dayEntries(notices,events,a=>`label:${a}`,3);
+ assert.deepEqual(out.map(e=>e.id),['n-a','n-c','e-e1']);
+ assert.equal(out[0].unread,true);assert.equal(out[1].unread,false);assert.equal(out[2].title,'label:OUT_COLLEGE');assert.equal(out[2].fromNotice,false);
+ assert.ok(!out.some(e=>e.title==='Hidden'));
+ assert.equal(dayEntries([],events,String,3).find(e=>e.id==='e-e0')?.summary,'Needs staff review.');
+});
+test('clock text splits into time and period for the deadline display',()=>{
+ assert.deepEqual(splitTime('8:30 pm'),{clock:'8:30',period:'PM'});assert.deepEqual(splitTime('20:30'),{clock:'20:30',period:''});
+});
