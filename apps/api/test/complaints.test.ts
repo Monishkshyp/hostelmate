@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {openDb,migrate,type Db} from '../src/db.ts';
+import {openDb,migrate,checkProductionDb,type Db} from '../src/db.ts';
 import {loadConfig} from '../src/config.ts';
 import {seedDemo} from '../src/seed.ts';
 import {buildApp} from './helpers/browser.ts';
@@ -214,4 +214,35 @@ test('complaints and guard updates persist across a database restart',async t=>{
  assert.equal(back.length,1);assert.equal(back[0].status,'Acknowledged');assert.equal(back[0].studentUpdate,'Noted');assert.equal((await s.row(c.id)).private_security_note,'Handoff');
  const dupe=await again.post('/api/student/complaints',{...issue(),clientId:(await s.row(c.id)).client_id});assert.equal(dupe.statusCode,200,'request IDs are remembered across restarts');
  await s.app.close();
+});
+
+if(process.env.TEST_POSTGRES_URL)test('complaints upgrade: migration 012 needs grants re-applied, then works under the restricted runtime role',async t=>{
+ const suffix=crypto.randomBytes(8).toString('hex'),name='complaints_rt_'+suffix,role='cruntime_'+suffix,rolePw='fictional-ci-runtime-password';
+ const admin=await openDb({databaseUrl:process.env.TEST_POSTGRES_URL!,dataDir:cfg.dataDir});
+ let owner:Db|undefined,runtime:Db|undefined,app:Awaited<ReturnType<typeof buildApp>>|undefined;
+ t.after(async()=>{await app?.close();await runtime?.close();await owner?.close();try{await admin.exec(`DROP DATABASE IF EXISTS ${name}`);await admin.exec(`DROP ROLE IF EXISTS ${role}`);}finally{await admin.close();}});
+ await admin.exec(`CREATE DATABASE ${name}`);await admin.exec(`CREATE ROLE ${role} LOGIN PASSWORD '${rolePw}'`);
+ const url=new URL(process.env.TEST_POSTGRES_URL!);url.pathname='/'+name;owner=await openDb({databaseUrl:url.href,dataDir:cfg.dataDir});await migrate(owner);await seedDemo(owner,MASTER);
+ await owner.query('INSERT INTO accounts(email,role,student_id,hostel_id,email_verified_at,password_hash) SELECT email,role,student_id,hostel_id,now(),$1 FROM approved_accounts',[await hashPassword(PW)]);
+ const grants=async(withComplaints=true)=>{const lines=fs.readFileSync(new URL('../../../database/runtime-grants.sql',import.meta.url),'utf8').split('\n').map(l=>withComplaints?l:l.replace(',complaints,',',')).filter(s=>s&&!s.startsWith('--')&&!s.startsWith('\\'));
+  for(const line of lines){const statement=line.replaceAll(":'runtime_role'",`'${role}'`);if(statement.endsWith(' \\gexec')){const result=await owner!.query(statement.slice(0,-7));await owner!.exec(result.rows[0].format);}else await owner!.exec(statement);}};
+ // Put the database in the state staging is in today: migrations through 011, grants applied, no complaints table.
+ await owner.exec("DROP TABLE complaints; DELETE FROM schema_migrations WHERE name='012_complaints.sql'");await grants(false);
+ url.username=role;url.password=rolePw;runtime=await openDb({databaseUrl:url.href,dataDir:cfg.dataDir});
+ await assert.rejects(checkProductionDb(runtime),/pending migrations/);
+ assert.deepEqual(await migrate(owner),['012_complaints.sql']);
+ // New table exists but the runtime role has no rights on it until the grants script is re-run by the owner.
+ await assert.rejects(runtime.query('SELECT 1 FROM complaints'),/permission denied/);
+ await grants();await checkProductionDb(runtime);await assert.rejects(checkProductionDb(owner));
+ await assert.rejects(runtime.exec('DROP TABLE complaints'));await assert.rejects(runtime.exec('TRUNCATE complaints'),/permission denied|must be owner/);
+ // The whole student/guard flow runs with only the restricted role.
+ app=await buildApp(cfg,runtime);
+ const login=async(email:string)=>{const c=new Client(app!);assert.equal((await c.post('/api/auth/login',{email,password:PW})).statusCode,200);return c;};
+ const alex=await login(ALEX),guard=await login(ANNA_GUARD);assert.equal((await guard.post('/api/security/start-duty')).statusCode,200);
+ const made=await alex.post('/api/student/complaints',issue());assert.equal(made.statusCode,201);
+ const id=made.json().complaint.id;
+ assert.equal((await guard.post(`/api/security/complaints/${id}/status`,{status:'Acknowledged',privateSecurityNote:'internal'})).statusCode,200);
+ assert.equal((await guard.post(`/api/security/complaints/${id}/status`,{status:'Resolved'})).statusCode,200);
+ assert.equal((await alex.post(`/api/student/complaints/${id}/reopen`,{reason:'Again'})).statusCode,200);
+ assert.equal((await alex.get('/api/student/complaints')).json().complaints[0].status,'Reopen requested');
 });

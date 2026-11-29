@@ -151,7 +151,7 @@ export function StudentComplaints({ student, onMessage }: StudentComplaintsProps
           </div>
         )}
 
-        <button className="block" style={{ marginTop: 14 }} onClick={() => setSelectedId(null)}>
+        <button className="block" style={{ marginTop: 14 }} onClick={() => { onMessage(''); setSelectedId(null); }}>
           Back to all complaints
         </button>
       </>
@@ -242,7 +242,7 @@ export function StudentComplaints({ student, onMessage }: StudentComplaintsProps
             icon="settings"
             title={item.title}
             sub={`${item.category} · ${fmt(item.updatedAt)}`}
-            onClick={() => setSelectedId(item.id)}
+            onClick={() => { onMessage(''); setSelectedId(item.id); }}
           >
             <div style={{ marginTop: 6 }}>
               <span className={`badge ${complaintBadgeTone(item.status)}`}>{item.status}</span>
