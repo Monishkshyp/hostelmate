@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dateLabel, dayEntries, greetingFor, sourceFor, splitTime } from '../src/components/homeData.ts';
+import { dateLabel, dayEntries, greetingFor, sourceFor, splitTime ,dayOptions,dayLabel} from '../src/components/homeData.ts';
 
 test('greeting follows Indian time, not the device time zone',()=>{
  assert.equal(greetingFor('2026-11-29T03:00:00Z'),'Good morning');   // 08:30 IST
@@ -25,4 +25,12 @@ test('Your day merges visible notices with gate events, newest first, limited to
 });
 test('clock text splits into time and period for the deadline display',()=>{
  assert.deepEqual(splitTime('8:30 pm'),{clock:'8:30',period:'PM'});assert.deepEqual(splitTime('20:30'),{clock:'20:30',period:''});
+});
+
+test('day picker lists today, the previous days, then older days that have records',()=>{
+ const o=dayOptions('2026-11-30',[{day:'2026-11-30',count:2},{day:'2026-11-29',count:1},{day:'2026-11-10',count:4},{day:'2026-11-25',count:3}]);
+ assert.deepEqual(o.slice(0,3).map(x=>x.label),['Today','Yesterday','Sat, 28 Nov']);
+ assert.equal(o.length,8);assert.equal(o[7].day,'2026-11-10');assert.equal(o[7].count,4);
+ assert.equal(o[1].count,1);assert.equal(o[2].count,0);assert.equal(o[5].count,3);
+ assert.equal(dayLabel('2026-03-01','2026-03-01'),'Today');assert.equal(dayLabel('2026-02-28','2026-03-01'),'Yesterday');
 });

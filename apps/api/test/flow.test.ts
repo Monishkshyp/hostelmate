@@ -127,6 +127,16 @@ test('full slice: registration -> guard authorisation -> gate PIN -> departure -
   // both dashboards
   const sd = (await student.get('/api/student/dashboard')).body;
   assert.equal(sd.presence.presence, 'outside'); assert.equal(sd.events[0].action, 'OUT_COLLEGE'); assert.equal(sd.gateSetup, 'active');
+  // Activity by day: today shows the record, other days are empty, bad or future days are refused, other students never leak in
+  const act = (await student.get('/api/student/activity')).body;
+  assert.equal(act.day, act.today); assert.equal(act.events.length, 1); assert.equal(act.events[0].action, 'OUT_COLLEGE');
+  assert.deepEqual(act.days[0], { day: act.today, count: 1 });
+  assert.equal((await student.get(`/api/student/activity?day=${act.today}`)).body.events.length, 1);
+  const earlier = new Date(+new Date(act.today + 'T00:00:00+05:30') - 86_400_000).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+  const prev = (await student.get(`/api/student/activity?day=${earlier}`)).body; assert.equal(prev.day, earlier); assert.equal(prev.events.length, 0);
+  assert.equal((await student.get('/api/student/activity?day=not-a-day')).status, 400);
+  assert.equal((await student.get('/api/student/activity?day=2999-01-01')).status, 400);
+  assert.equal((await guard.get('/api/student/activity')).status, 403);
   const gd = (await guard.get('/api/security/dashboard')).body;
   const row = gd.roster.find((r: any) => r.name === 'Alex Morgan');
   assert.equal(row.presence, 'outside'); assert.equal(gd.events[0].studentName, 'Alex Morgan');

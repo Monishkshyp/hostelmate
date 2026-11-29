@@ -23,3 +23,19 @@ export function splitTime(text:string):{clock:string;period:string}{
  const m=/^(\d{1,2}:\d{2})\s*([ap]m)$/i.exec(text.trim());
  return m?{clock:m[1],period:m[2].toUpperCase()}:{clock:text,period:''};
 }
+
+const dayMs=(d:string)=>Date.parse(`${d}T00:00:00Z`);
+const shiftDay=(d:string,by:number)=>new Date(dayMs(d)+by*86_400_000).toISOString().slice(0,10);
+/** "Today", "Yesterday", otherwise "Sun, 29 Nov" (calendar days are IST dates, compared as plain dates). */
+export function dayLabel(day:string,today:string){
+ if(day===today)return 'Today';
+ if(day===shiftDay(today,-1))return 'Yesterday';
+ return new Date(dayMs(day)).toLocaleDateString('en-IN',{timeZone:'UTC',weekday:'short',day:'numeric',month:'short'});
+}
+/** Today first, then each of the previous 6 days, then any older days that have records (newest first). */
+export function dayOptions(today:string,days:{day:string;count:number}[]){
+ const counts=new Map(days.map(d=>[d.day,d.count]));
+ const week=Array.from({length:7},(_,i)=>shiftDay(today,-i));
+ const older=days.map(d=>d.day).filter(d=>d<week[6]&&d<=today).sort().reverse();
+ return [...week,...older].map(day=>({day,label:dayLabel(day,today),count:counts.get(day)??0}));
+}

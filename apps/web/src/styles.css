@@ -112,3 +112,13 @@ button.link{min-height:44px;padding:8px 0;border:0;border-radius:0;background:no
 .auth-app p+p,.auth-app .small+p{margin-top:12px}
 .auth-app .text-button{display:block;margin-top:14px}
 .auth-app details,.auth-app .banner{margin-top:20px}
+
+/* Activity day picker */
+.day-picker{position:relative;margin:0 0 18px}
+.day-trigger{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:190px;min-height:44px;padding:8px 14px;border-radius:999px;background:var(--surface);border:1px solid var(--line-strong);font-size:14px;font-weight:600;color:var(--ink)}
+.day-trigger svg{width:18px;height:18px;color:var(--mute);transition:transform .15s}
+.day-trigger[aria-expanded=true] svg{transform:rotate(180deg)}
+.day-list{list-style:none;margin:8px 0 0;padding:6px;position:absolute;z-index:4;left:0;min-width:240px;max-height:320px;overflow:auto;background:var(--surface);border:1px solid var(--line-strong);border-radius:18px;box-shadow:var(--shadow)}
+.day-list button{display:flex;align-items:center;justify-content:space-between;gap:16px;width:100%;min-height:44px;padding:8px 12px;border:0;border-radius:12px;background:none;text-align:left;font-size:14px}
+.day-list button.on{background:var(--control);font-weight:600}
+.day-list small{color:var(--mute);font-size:12px}
