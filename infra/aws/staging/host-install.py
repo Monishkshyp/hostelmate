@@ -48,6 +48,19 @@ http {
   client_max_body_size 16k;
   map $http_x_hostelmate_origin $origin_ok { default 0; "ORIGIN_SECRET" 1; }
   map $http_cloudfront_forwarded_proto $https_ok { default 0; https 1; }
+  # CloudFront supplies the viewer address; ALB appends a PUBLIC edge IP to XFF.
+  # Only the private ALB peers may supply this header. Nginx validates IP:port
+  # (including bracketed IPv6), then replaces XFF rather than passing viewer input.
+  set_real_ip_from 10.42.10.0/24;
+  set_real_ip_from 10.42.11.0/24;
+  real_ip_header CloudFront-Viewer-Address;
+  real_ip_recursive off;
+  geo $remote_addr $viewer_address_invalid {
+    default 0;
+    10.42.0.0/16 1;
+    127.0.0.0/8 1;
+    ::1 1;
+  }
   upstream hostelmate { server 127.0.0.1:3000; }
   server {
     listen 80 default_server;
@@ -59,11 +72,12 @@ http {
     location / {
       if ($origin_ok = 0) { return 403; }
       if ($https_ok = 0) { return 426; }
+      if ($viewer_address_invalid = 1) { return 403; }
       proxy_pass http://hostelmate;
       proxy_http_version 1.1;
       proxy_set_header Connection "";
       proxy_set_header Host $http_host;
-      proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+      proxy_set_header X-Forwarded-For $remote_addr;
       proxy_set_header X-Forwarded-Proto https;
       proxy_set_header X-Forwarded-Host "";
       proxy_set_header Forwarded "";

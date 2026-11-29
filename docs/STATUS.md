@@ -212,3 +212,12 @@ its iPhone hotspot; on both networks, the independent checks agreed with one ano
 service is healthy, and the unkeyed route returns 404. Treat client-IP attribution as unresolved and do not
 rely on per-IP quotas until the proxy chain is diagnosed and both network checks pass. PR #18 remains open;
 nothing was merged into `main`.
+
+## Client-IP forwarding corrected — 29 November 2026
+
+The ALB appends a public CloudFront edge IP; the former private-only trust traversal stopped there. Staging
+now forwards CloudFront-Viewer-Address, validates it in Nginx realip from ALB peers, and replaces XFF after
+the origin-key/HTTPS checks. No proxy ranges were broadened. Live checks passed from the Mac hotspot and
+an independent AWS-host client, including spoofed headers. Isolated actual-Nginx IPv4/IPv6 and rejection
+tests passed. Home Wi-Fi recheck and shared-campus-IP load remain pending. Probe disabled/keys removed;
+public health/CSRF 200, probe 404. See CLIENT-IP-CHECK.md. Main remains unchanged.

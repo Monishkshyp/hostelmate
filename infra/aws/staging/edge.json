@@ -72,7 +72,8 @@
             "HeaderBehavior": "allViewerAndWhitelistCloudFront",
             "Headers": [
               "CloudFront-Forwarded-Proto",
-              "CloudFront-Viewer-TLS"
+              "CloudFront-Viewer-TLS",
+              "CloudFront-Viewer-Address"
             ]
           }
         }
