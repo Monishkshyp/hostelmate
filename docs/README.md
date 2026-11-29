@@ -10,6 +10,7 @@ Read [SETUP](SETUP.md) first if you are joining the project, then [ARCHITECTURE]
 | [Status](STATUS.md) | What is working, simulated, checked and still missing |
 | [Roadmap](ROADMAP.md) | Ordered milestones and acceptance criteria for future work |
 | [Decisions](DECISIONS.md) | Agreed product behaviour; change this when a decision changes |
+| [Outpasses](OUTPASSES.md) | Personal-trip lifecycle, API and signed gate/retry rules |
 | [Demo](DEMO.md) | Fictional accounts and the end-to-end demo walkthrough |
 | [Data and recovery](DATA-AND-RECOVERY.md) | Storage, backups, restore boundaries and future database connection |
 | [Contributing](../CONTRIBUTING.md) | Branch, issue, PR and review workflow |

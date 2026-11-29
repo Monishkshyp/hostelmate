@@ -16,6 +16,7 @@ import { consumeOtpQuota, lockOtpSubject, clearDemoOtp, cleanupOtpState } from '
 import { devOutbox, type EmailProvider } from './email.ts';
 import { bus, publish, type LiveEvent } from './bus.ts';
 import { clock, dayAt, at, validDay, dailyRoster, processDaily, createNotice } from './daily.ts';
+import { OutpassError, validId, listOutpasses, openOutpass, outpassDto, createOutpass, cancelOutpass, transitionOutpass } from './outpasses.ts';
 import { enrolmentCode, gatePin, hashPassword, passwordNeedsUpgrade, PASSWORD_MAX_LENGTH, hmac, normaliseCode, numericCode, randomToken, verifyPassword } from './crypto.ts';
 
 interface Auth {
@@ -152,7 +153,7 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
     const rows = (await q.query(
       `SELECT DISTINCT ON (student_id) student_id, action, occurred_at FROM gate_events
         WHERE student_id = ANY($1::uuid[]) ORDER BY student_id, occurred_at DESC, received_at DESC`, [ids])).rows;
-    for (const r of rows) out.set(r.student_id, { presence: r.action === 'OUT_COLLEGE' ? 'outside' : 'inside', since: new Date(r.occurred_at).toISOString(), action: r.action });
+    for (const r of rows) out.set(r.student_id, { presence: ['OUT_COLLEGE','OUTPASS_DEPARTURE'].includes(r.action) ? 'outside' : 'inside', since: new Date(r.occurred_at).toISOString(), action: r.action });
     return out;
   }
   async function gateSetupFor(q: Q, ids: string[]) {
@@ -167,7 +168,7 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
     return out;
   }
   const eventDto = (r: any) => ({
-    id: r.id, action: r.action, destination: r.destination, occurredAt: new Date(r.occurred_at).toISOString(),
+    id: r.id, action: r.action, outpassId:r.outpass_id ?? null, destination: r.destination, occurredAt: new Date(r.occurred_at).toISOString(),
     receivedAt: new Date(r.received_at).toISOString(), verificationMethod: r.verification_method, flags: r.flags,
     studentName: r.student_name, hostelId: r.hostel_id, kioskName: r.kiosk_name,
   });
@@ -473,6 +474,26 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
              gateSetup: (await gateSetupFor(db, [id])).get(id), presence: (await presenceFor(db, [id])).get(id), events: ev.map(eventDto) };
   });
 
+  // Outpasses are distinct from the college-day verification and paper-leave workflows.
+  app.get('/api/student/outpasses', {preHandler:need('student')}, async req=>{
+    const now=await appNow();
+    return {now:now.toISOString(),items:await listOutpasses(db,now,{studentId:req.auth!.studentId!})};
+  });
+  app.post('/api/student/outpasses', {preHandler:need('student')}, async(req,reply)=>{
+    try{
+      const result=await createOutpass(db,req.auth!.studentId!,req.auth!.accountId,req.body,await appNow(),q=>clock(q,cfg.env==='production'));
+      publish({type:'outpass',studentId:req.auth!.studentId,hostelId:result.outpass.hostelId});
+      return result;
+    }catch(e){if(e instanceof OutpassError)return err(reply,e.status,e.code,e.message);throw e;}
+  });
+  app.post('/api/student/outpasses/:id/cancel', {preHandler:need('student')}, async(req,reply)=>{
+    try{
+      const result=await cancelOutpass(db,req.auth!.studentId!,req.auth!.accountId,(req.params as any).id,await appNow());
+      publish({type:'outpass',studentId:req.auth!.studentId,hostelId:result.hostelId});
+      return {ok:true};
+    }catch(e){if(e instanceof OutpassError)return err(reply,e.status,e.code,e.message);throw e;}
+  });
+
   app.post('/api/student/enrolment-code', { preHandler: need('student') }, async (req, reply) => {
     const a = req.auth!; if (!a.hasPassword) return err(reply, 403, 'password_needed', 'Create your password first.');
     await expireStale(db);
@@ -560,6 +581,10 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
       enrolments: enrol.map(e => ({ id: e.id, status: e.status, expiresAt: new Date(e.expires_at).toISOString(), kioskId: e.kiosk_id, name: e.name, roll: e.roll_no, room: e.room })),
       roster: studs.map(s => ({ id: s.id, name: s.name, roll: s.roll_no, room: s.room, ...pres.get(s.id)!, gateSetup: gs.get(s.id) })),
       events: ev.map(eventDto),
+      outpasses:await listOutpasses(db,await appNow(),{hostelId:a.hostelId!}),
+      outpassCheckins:(await db.query(`SELECT e.*,st.name student_name,k.name kiosk_name FROM gate_events e
+        JOIN students st ON st.id=e.student_id JOIN kiosks k ON k.id=e.kiosk_id
+        WHERE e.hostel_id=$1 AND e.action='OUTPASS_RETURN' ORDER BY e.occurred_at DESC LIMIT 10`,[a.hostelId])).rows.map(eventDto),
     };
   });
 
@@ -714,8 +739,12 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
     }
     const pr = (await presenceFor(q, [p.student_id])).get(p.student_id)!;
     await q.query('DELETE FROM auth_failure_limits WHERE key_hash=$1',[identKey]); // a correct identification resets only that student's counter
+    const businessNow=await appNow(), outpass=await openOutpass(q,p.student_id,k.hostel_id,businessNow), iat=Date.now();
+    const frozen=cfg.env!=='production' && !!(await q.query('SELECT 1 FROM demo_clock WHERE singleton=true')).rows.length;
     return { mode: 'action', student: { name: p.name, room: p.room, hostel: k.hostel_name }, presence: pr.presence,
-             ticket: signTicket({ m: 'action', s: p.student_id, k: k.id, kv:k.key_epoch, pin: p.id, jti:randomToken(), iat:Date.now(), exp }) };
+             outpass: outpass ? outpassDto(outpass,businessNow) : null,
+             ticket: signTicket({ m: 'action', s: p.student_id, k: k.id, kv:k.key_epoch, pin: p.id, jti:randomToken(), iat, exp,
+               businessAt:+businessNow, businessFrozen:frozen, outpassId:outpass?.id ?? null }) };
     });
     if('blocked' in result)return err(reply.header('Retry-After',String(result.retry)),429,'locked','Too many wrong PINs. Wait before trying again.');
     if('invalid' in result)return notRecognised(reply);
@@ -748,32 +777,61 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
     const k = await kioskFrom(req); if (!k) return err(reply, 401, 'kiosk_unpaired', 'This browser is not paired as a gate.');
     const b = (req.body ?? {}) as any;
     const t = readTicket(b.ticket, true); if (!t || t.m !== 'action' || (t.k !== k.id||t.kv!==k.key_epoch)) return err(reply, 401, 'ticket_invalid', 'Enter the PIN again.');
-    if (!['OUT_COLLEGE', 'IN_HOSTEL'].includes(b.action)) return err(reply, 400, 'bad_action', 'Unsupported action.');
+    const isOutpass = ['OUTPASS_DEPARTURE', 'OUTPASS_RETURN'].includes(b.action);
+    if (!['OUT_COLLEGE', 'IN_HOSTEL', 'OUTPASS_DEPARTURE', 'OUTPASS_RETURN'].includes(b.action)) return err(reply, 400, 'bad_action', 'Unsupported action.');
+    if (isOutpass && (!validId(b.outpassId) || b.outpassId !== t.outpassId)) return err(reply, 409, 'outpass_changed', 'Re-enter your PIN to identify the current outpass.');
     const cid = String(b.clientEventId ?? ''); if (!/^[A-Za-z0-9_-]{8,64}$/.test(cid)) return err(reply, 400, 'bad_event_id', 'Missing event id.');
     const existing = async (q: Q) => (await q.query(`SELECT e.*, st.name student_name, ki.name kiosk_name FROM gate_events e JOIN students st ON st.id=e.student_id JOIN kiosks ki ON ki.id=e.kiosk_id WHERE e.kiosk_id=$1 AND e.client_event_id=$2`, [k.id, cid])).rows[0];
+    const matches = (e: any) => e.student_id === t.s && e.action === b.action && (e.outpass_id ?? null) === (isOutpass ? b.outpassId : null);
     // A queued event is accepted only if captured during the original 60-second identification window.
     // A stale permit cannot be used to identify another student or manufacture a new current scan.
     const capture = b.occurredAt ? Date.parse(b.occurredAt) : Date.now();
     if (!Number.isFinite(capture) || capture < (t.iat ?? t.exp-60_000)-5000 || capture > t.exp || capture > Date.now()+5000 || Date.now()>t.exp+72*3600_000)
       return err(reply,401,'ticket_invalid','Identification expired. Re-enter the PIN; the queued record needs staff review.');
+    // Outpass movements are stamped on the business clock captured at identification (frozen only in development).
+    const occurredAt = new Date(isOutpass ? (t.businessAt ?? t.iat) + (t.businessFrozen ? 0 : Math.max(0, capture - t.iat)) : capture);
+    if (!Number.isFinite(+occurredAt)) return err(reply, 401, 'ticket_invalid', 'Re-enter the PIN.');
 
-    const destination = b.action === 'OUT_COLLEGE' ? String(b.destination || 'College').slice(0, 80) : null;
-    const result=await gateTx(req,k,async q=>{
+    const destinationDefault = b.action === 'OUT_COLLEGE' ? String(b.destination || 'College').slice(0, 80) : null;
+    let result: any;
+    try {
+    result=await gateTx(req,k,async q=>{
       if(Date.now()>t.exp+72*3600_000)throw new SessionFault(401,'ticket_invalid','Queued identification expired.');
       const live=await studentScope(q,t.s,k.hostel_id,true);
       if(!(await q.query("SELECT id FROM gate_pins WHERE id=$1 AND student_id=$2 AND status='active' FOR UPDATE",[t.pin,t.s])).rows.length)throw new SessionFault(401,'ticket_invalid','PIN was revoked. Enter a current PIN.');
       const dup=await existing(q);
-      if(dup){if(dup.student_id!==t.s||dup.action!==b.action)throw new SessionFault(409,'event_conflict','This event ID belongs to a different action.');return {duplicate:true,event:dup};}
-      const cur=(await presenceFor(q,[t.s])).get(t.s)!;
-      const repeat=(b.action==='OUT_COLLEGE'&&cur.presence==='outside')||(b.action==='IN_HOSTEL'&&cur.presence==='inside');
-      if(repeat&&!b.confirmRepeat&&!b.queued)throw new SessionFault(409,'repeat_needs_confirmation',`Already recorded as ${cur.presence==='outside'?'outside':'inside'}. Confirm to record again.`);
+      if(dup){if(!matches(dup))throw new SessionFault(409,'event_conflict','This event ID belongs to a different action.');return {duplicate:true,event:dup};}
+      const grant=H('grant',String(b.ticket));
+      if((await q.query('SELECT id FROM gate_events WHERE kiosk_id=$1 AND identification_id=$2',[k.id,grant])).rows.length)
+        throw new SessionFault(409,'identification_used','This identification already recorded an action. Enter your PIN again.');
       const skew=Math.round((capture-Date.now())/1000),flags:Record<string,unknown>={};
-      if(Math.abs(skew)>300&&!b.queued)flags.clockSkewSeconds=skew;if(repeat)flags.repeatConfirmed=true;
+      if(Math.abs(skew)>300&&!b.queued)flags.clockSkewSeconds=skew;
       if(b.queued){flags.offlineQueued=true;flags.uploadDelaySeconds=Math.max(0,-skew);}
-      await q.query(`INSERT INTO gate_events(client_event_id,kiosk_id,hostel_id,student_id,assigned_hostel_id,action,destination,occurred_at,flags,identification_id)
-        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT DO NOTHING`,[cid,k.id,k.hostel_id,t.s,live.hostel_id,b.action,destination,new Date(capture).toISOString(),JSON.stringify(flags),H('grant',String(b.ticket))]);
-      return {duplicate:false,event:await existing(q)};
+      let destination=destinationDefault;
+      if(isOutpass){
+        const changed=await transitionOutpass(q,{id:b.outpassId,studentId:t.s,hostelId:k.hostel_id,action:b.action,occurred:occurredAt});
+        destination=changed.destination;
+        if(changed.late)flags.lateReturn=true;
+        if(changed.pastExpected)flags.pastExpectedReturn=true;
+      }else{
+        if((await q.query(`SELECT id FROM outpasses WHERE student_id=$1 AND status='departed'`,[t.s])).rows.length)
+          throw new SessionFault(409,'outpass_active','Record the outpass return before another college movement.');
+        const cur=(await presenceFor(q,[t.s])).get(t.s)!;
+        const repeat=(b.action==='OUT_COLLEGE'&&cur.presence==='outside')||(b.action==='IN_HOSTEL'&&cur.presence==='inside');
+        if(repeat&&!b.confirmRepeat&&!b.queued)throw new SessionFault(409,'repeat_needs_confirmation',`Already recorded as ${cur.presence==='outside'?'outside':'inside'}. Confirm to record again.`);
+        if(repeat)flags.repeatConfirmed=true;
+      }
+      await q.query(`INSERT INTO gate_events(client_event_id,kiosk_id,hostel_id,student_id,assigned_hostel_id,action,destination,occurred_at,flags,identification_id,outpass_id)
+        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT DO NOTHING`,[cid,k.id,k.hostel_id,t.s,live.hostel_id,b.action,destination,occurredAt.toISOString(),JSON.stringify(flags),grant,isOutpass?b.outpassId:null]);
+      const ev=await existing(q);
+      if(!ev||!matches(ev))throw new SessionFault(409,'event_conflict','This event ID belongs to a different action.');
+      if(b.action==='OUTPASS_RETURN'){
+        await q.query(`UPDATE notifications SET resolved_at=$2 WHERE dedupe_key IN ($1,$3) AND resolved_at IS NULL`,[`outpass:${b.outpassId}:overdue:student`,occurredAt.toISOString(),`outpass:${b.outpassId}:overdue:security`]);
+        if(flags.lateReturn)await createNotice(q,{audience:'security',hostelId:k.hostel_id,key:`outpass:${b.outpassId}:late`,kind:'outpass_late',title:'Late outpass return recorded',body:'An outpass return after 9 PM needs follow-up. Open Outpasses for the student and recorded time.',now:occurredAt});
+      }
+      return {duplicate:false,event:ev};
     });
+    } catch (e) { if (e instanceof OutpassError) return err(reply, e.status, e.code, e.message); throw e; }
     const ev=result.event;
     if(!ev) return err(reply,409,'identification_used','This identification already recorded an action. Enter your PIN again.');
     publish({ type: 'gate_event', studentId: t.s, hostelId: k.hostel_id });
