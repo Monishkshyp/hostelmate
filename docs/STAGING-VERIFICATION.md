@@ -26,11 +26,11 @@ staging database, host secret and email setup; never copy the laptop's runtime d
   A monthly gross-usage budget has verified US$1/US$5 thresholds and the approved email recipient.
 - Provisioning is complete and the public app is online. See [recorded results](AWS-STAGING-RESULTS.md)
   for the checks that passed and the [deployment runbook](../infra/aws/staging/README.md).
-- **Client-IP attribution through CloudFront, ALB and Nginx is not verified.** The one-network probe returned
-  an address different from three public-IP services; a forged forwarding header did not affect the result.
-  The second-network check was not run, and the temporary key has been removed. Do not rely on per-IP quotas
-  until the proxy chain is diagnosed and the two-network procedure in [CLIENT-IP-CHECK.md](CLIENT-IP-CHECK.md)
-  passes.
+- **Client-IP attribution through CloudFront, ALB and Nginx is not verified.** The two-network probe returned
+  an address different from three public-IP services on both the Mac's original network and its iPhone hotspot;
+  a forged forwarding header did not affect the result. The temporary key has been removed. Do not rely on
+  per-IP quotas until the proxy chain is diagnosed and the two-network procedure in
+  [CLIENT-IP-CHECK.md](CLIENT-IP-CHECK.md) passes.
 
 ## Deployment contract
 

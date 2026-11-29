@@ -48,13 +48,12 @@ configuration does not prove inbox receipt. Normal staging usage also counts tow
   and writes without CSRF were refused. Off-duty guard unlock was refused; on-duty unlock succeeded;
   a different hostel's gate returned 404. SSE stayed open beyond 15 seconds and delivered its heartbeat.
 - The hosted sign-in page rendered in the in-app browser. This is not a physical iPhone compatibility result.
-- The temporary client-IP probe was enabled for one diagnostic request session and then disabled. Its
-  `req.ip` result did not match three independent public-IP services from the Mac's current network.
-  A forged `X-Forwarded-For` value did not change the returned address. This is a **failed/inconclusive
-  client-IP attribution check**, not a pass: the required second-network check was not run, and the
-  CloudFront → ALB → Nginx → app attribution still needs diagnosis. The temporary probe key and upload
-  object were removed; an unkeyed public request now returns 404. Do not rely on per-IP quotas until this
-  mismatch is explained and the test passes from two networks.
+- The temporary client-IP probe was enabled for two diagnostic sessions and then disabled. On both the
+  Mac's original network and its iPhone hotspot, `req.ip` did not match three independent public-IP checks,
+  which agreed with one another on each network. A forged `X-Forwarded-For` value did not change the result.
+  This is a **failed client-IP attribution check**: the CloudFront → ALB → Nginx → app chain still needs
+  diagnosis. The temporary probe key and upload objects were removed; an unkeyed public request now returns
+  404. Do not rely on per-IP quotas until the mismatch is explained and the test passes from both networks.
 - The real public OTP request returned 200. The SES-configured worker recorded `sent` on its first attempt
   and cleared the encrypted queue payload. This establishes SES acceptance, **not inbox delivery**.
   No OTP value was printed or saved in source. Live password-change notice delivery was not exercised.

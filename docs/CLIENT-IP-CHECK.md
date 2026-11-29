@@ -31,3 +31,12 @@ answers 404 for anything else. Automated tests cover this against simulated prox
   itself evidence that a subnet should be added. Do not widen `TRUSTED_PROXIES` blindly. Re-run after a reviewed
   proxy/config fix.
 - Forged value appears: stop and review the proxy chain before the demo.
+
+## Recorded result — 29 November 2026
+
+**FAIL on both the Mac's original network and its iPhone hotspot.** On each network, the three independent
+public-IP checks agreed with one another, but their address did not match the app's `req.ip`. Adding a forged
+`X-Forwarded-For: 198.51.100.77` did not change the app's result and the forged value did not appear. No
+addresses or probe key were retained. The temporary key and upload object were deleted, the service is healthy,
+and an unkeyed request to the probe returns 404. Do not rely on per-IP quotas until the CloudFront → ALB → Nginx
+→ app forwarding chain is diagnosed, corrected and rechecked.

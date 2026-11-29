@@ -206,8 +206,9 @@ Exact operational resource IDs and random demo credentials are saved outside Git
 After PR #19 was merged into staging-readiness PR #18, release `5d3c66736e41ce2e27630e36bad2c1476fb0d951`
 was deployed to the AWS staging URL. Public health returned 200, plain HTTP was refused, and the temporary
 client-IP route returned 404 when disabled. The route was briefly enabled for diagnosis: the app-derived
-client address did not match three independent public-IP services on the Mac's current network, while a
-forged `X-Forwarded-For` did not change the result. The second-network test was not run. The probe key and
-temporary upload object were removed. Treat client-IP attribution as unresolved and do not rely on per-IP
-quotas until the proxy chain is diagnosed and both network checks pass. PR #18 remains open; nothing was
-merged into `main`.
+client address did not match three independent public-IP services on either the Mac's original network or
+its iPhone hotspot; on both networks, the independent checks agreed with one another. A forged
+`X-Forwarded-For` did not change the result. The probe key and temporary upload objects were removed, the
+service is healthy, and the unkeyed route returns 404. Treat client-IP attribution as unresolved and do not
+rely on per-IP quotas until the proxy chain is diagnosed and both network checks pass. PR #18 remains open;
+nothing was merged into `main`.
