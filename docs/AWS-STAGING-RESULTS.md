@@ -97,3 +97,28 @@ forged XFF, absent/malformed/private addresses, origin-key and HTTPS controls. T
 rechecked after correction. Probe key and temporary S3 object were removed; public health/CSRF return 200
 and the disabled probe returns 404. The application release remains 5d3c667; this is an edge/Nginx config fix.
 Shared-campus-IP capacity/load testing remains outstanding.
+
+## Release 6308f02 deployed to staging (29 Nov 2026, evening)
+
+Source: the deployment assistant's final report (Claude Code on the owner's Mac, run with the owner's approval at two "go" points).
+The planning session could not reach AWS and has **not independently verified** these results; the owner's phone check is still pending.
+
+- Commit `6308f025988fac891a47ba46af93c0df19f46ba2` (`chore/staging-readiness`; CI green). Artifact SHA-256
+  `96a7f5c2e154a9d3f160cf5b043afd943f42dbb7b005b1a3823449763fd46270` (48 files).
+- Migrations applied by the owner role: `004_outpasses.sql` and `012_complaints.sql` only (12 of 12 now applied).
+- Previous release `5d3c667` (SHA-256 `7b32f6a4…475f0d14`) remains on the server and in the bucket as the rollback.
+- Live checks reported as passing: student and guard sign-in, guard Start duty, Complaints and Outpasses present (no "implementation pending"),
+  complaint submit → guard status → student sees update, outpass rejects a past time and a past date, mess announcement reaches students,
+  `/api/_ip-probe` and `/api/dev/mailbox` return 404, plain HTTP refused, cross-origin and CSRF-less writes refused, student blocked from admin,
+  off-duty gate unlock refused, live updates stay connected (10/10 earlier smoke checks).
+- Database/host: existing accounts, passwords, students and kiosk keys unchanged and no accounts created; runtime role can read/write the new tables and
+  runtime DDL is still refused; TLS 1.3 with wrong CA/hostname refused; service active, 0 restarts, 127.0.0.1:3000 only; Nginx config and systemd unit
+  byte-identical to before; trusted proxies, public URL and `APP_ENV=production` unchanged; CloudFront unchanged.
+
+Deviations and leftovers:
+- **No manual RDS snapshot** was taken (owner's choice); the one-day automatic backup is the only safety copy.
+- The old host config and S3 `config/host.json` still say `releaseId: 97f07d1` although the live site was on `5d3c667`. They were left alone; this install
+  used a new host copy at `/etc/hostelmate/staging-config-6308f02.json` that differs only in the release ID. Reconcile before the next deployment or rollback.
+- Test data left on staging (fictional): one complaint "Staging check 6308f02" (Resolved) and one extra dinner announcement to the Anna hostel students.
+- Private staging access file in the old Codex folder was rewritten by the migrate step; no accounts were added.
+- Not tested: a valid future-date outpass, the mess queue's offline behaviour, and any physical phone or gate flow.

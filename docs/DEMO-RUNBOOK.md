@@ -21,7 +21,7 @@ the SES sandbox, so mail only goes to **verified** recipients.
 6. Tell me only: "OTP arrived: yes/no (inbox or spam), password notice: yes/no, delay in seconds".
    If no, I will check the outbox status fields (`sent`/`failed`/`expired`), which hold no email text.
 
-## 2. Staging deployment plan (Prepared; needs your written go-ahead)
+## 2. Staging deployment plan (EXECUTED 29 Nov 2026 evening; see `AWS-STAGING-RESULTS.md`; exact steps in `DEPLOY-STAGING-6308f02.md`)
 
 Decision needed first: merge order into `chore/staging-readiness` (PR #18's branch): #23 (outpasses, migration 004),
 then #21 (complaints, migration 012). Both edit the Security screen, so the second needs a small conflict fix
@@ -74,5 +74,10 @@ Use Node 24.22.3. Use the fallback if the staging check in section 2 step 4 fail
   forgot password?" (the notice is sent only when an account that already has a password sets a new one).
 - [ ] Home Wi-Fi client-IP recheck and campus load test.
 - [ ] Phone test (iPhone) of gate, outpass form, complaints.
-- [ ] Merge order decided; migrations 004/012 applied; release deployed (needs owner approval).
+- [x] Release `6308f02` deployed to staging with migrations 004 and 012 (owner-approved; reported by the deployment assistant, not independently verified). Rollback target: `5d3c667`.
+- [ ] Owner phone check of complaints, outpasses and mess on the live site (end of `DEPLOY-STAGING-6308f02.md`).
 - [ ] Rehearsal run twice; known-good commit recorded and frozen.
+
+
+## Update after deployment
+Live staging now runs `6308f02`, so complaints, outpasses and the mess queue can be shown on the live site as well as on the laptop fallback. The laptop copy stays as the backup if the live site misbehaves.
