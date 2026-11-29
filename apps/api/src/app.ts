@@ -27,6 +27,7 @@ interface Auth {
 declare module 'fastify' { interface FastifyRequest { auth?: Auth } }
 
 const IST = 'Asia/Kolkata';
+const MESS_CORRECTION_WINDOW_MS = 3 * 3600_000;
 const err = (reply: FastifyReply, status: number, code: string, message: string) => reply.code(status).send({ error: code, message });
 const cryptoSafeEqual=(a:string,b:string)=>/^[a-f0-9]{64}$/.test(a) && crypto.timingSafeEqual(Buffer.from(a,'hex'),Buffer.from(b,'hex'));
 const normEmail = (s: unknown) => String(s ?? '').trim().toLowerCase();
@@ -1024,8 +1025,9 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
   app.get('/api/mess/dashboard',{preHandler:need('mess')},async req=>{
     const a=req.auth!,now=await appNow(),day=dayAt(now),start=new Date(+at(day,'00:00')-86400_000);
     const hostel=(await db.query('SELECT name FROM hostels WHERE id=$1',[a.hostelId])).rows[0];
-    const announcements=(await db.query('SELECT id,meal,created_at FROM mess_announcements WHERE hostel_id=$1 AND created_at >=$2 AND created_at<=$3 ORDER BY created_at DESC',[a.hostelId,start.toISOString(),now.toISOString()])).rows;
-    return {hostel:hostel.name,now:now.toISOString(),announcements:announcements.map(n=>({id:n.id,meal:n.meal,at:new Date(n.created_at).toISOString()}))};
+    const announcements=(await db.query(`SELECT m.id,m.meal,m.kind,m.corrects_id,m.created_at,(SELECT c.id FROM mess_announcements c WHERE c.corrects_id=m.id) superseded_by
+      FROM mess_announcements m WHERE m.hostel_id=$1 AND m.created_at >=$2 AND m.created_at<=$3 ORDER BY m.created_at DESC`,[a.hostelId,start.toISOString(),now.toISOString()])).rows;
+    return {hostel:hostel.name,now:now.toISOString(),correctionWindowMinutes:MESS_CORRECTION_WINDOW_MS/60_000,announcements:announcements.map(n=>({id:n.id,meal:n.meal,kind:n.kind,correctsId:n.corrects_id,supersededBy:n.superseded_by,at:new Date(n.created_at).toISOString()}))};
   });
   app.post('/api/mess/announce',{preHandler:need('mess')},async(req,reply)=>{
     const a=req.auth!,b=req.body as any,now=await appNow();
@@ -1043,6 +1045,44 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
     });
     if(result.conflict)return err(reply,409,'event_conflict','This request ID was used for a different meal.');
     if(result.confirm)return err(reply,409,'confirm_again','This meal was announced in the last ten minutes. Send again?');
+    publish({type:'mess',hostelId:a.hostelId});return result;
+  });
+  // A correction or withdrawal never edits the original: it adds a new row that points at it, so history is kept.
+  // Recipients are the students assigned to the hostel at the moment of the correction.
+  app.post('/api/mess/announcements/:id/correct',{preHandler:need('mess')},async(req,reply)=>{
+    const a=req.auth!,b=(req.body??{}) as any,id=(req.params as any).id,now=await appNow(),kind=b.kind;
+    if(!['correct','withdraw'].includes(kind)||!/^[-\w]{8,64}$/.test(b.clientId??'')||(kind==='correct'&&!['breakfast','lunch','dinner'].includes(b.meal)))
+      return err(reply,400,'bad_correction','Choose a correction or withdrawal and a valid request ID.');
+    const cap=(m:string)=>m[0].toUpperCase()+m.slice(1);
+    const result=await authTx(req,async q=>{
+      const orig=(await q.query('SELECT * FROM mess_announcements WHERE id=$1 AND hostel_id=$2 FOR UPDATE',[id,a.hostelId])).rows[0];
+      if(!orig)return {notFound:true};
+      const existing=(await q.query('SELECT * FROM mess_announcements WHERE hostel_id=$1 AND client_id=$2',[a.hostelId,b.clientId])).rows[0];
+      if(existing){
+        if(existing.corrects_id===id&&existing.kind===kind&&(kind==='withdraw'||existing.meal===b.meal))return {duplicate:true,id:existing.id};
+        return {conflict:true};
+      }
+      if(orig.kind==='withdraw')return {state:'already_withdrawn'};
+      if((await q.query('SELECT id FROM mess_announcements WHERE corrects_id=$1',[id])).rows.length)return {state:'already_corrected'};
+      if(+now-+new Date(orig.created_at)>MESS_CORRECTION_WINDOW_MS)return {state:'too_old'};
+      if(kind==='correct'&&b.meal===orig.meal)return {state:'same_meal'};
+      const meal=kind==='correct'?b.meal:orig.meal;
+      const item=(await q.query(`INSERT INTO mess_announcements(hostel_id,meal,client_id,created_at,created_by,kind,corrects_id) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
+        [a.hostelId,meal,b.clientId,now.toISOString(),a.accountId,kind,id])).rows[0];
+      const students=(await q.query(`SELECT st.id FROM students st JOIN student_assignments sa ON sa.student_id=st.id AND sa.effective_to IS NULL WHERE sa.hostel_id=$1 AND st.status='active'`,[a.hostelId])).rows;
+      const earlier=orig.kind==='correct'?`Correction: ${cap(orig.meal)} is ready`:`${cap(orig.meal)} is ready`;
+      const title=kind==='correct'?`Correction: ${cap(meal)} is ready`:'Mess notice withdrawn';
+      const body=kind==='correct'?`Please ignore the earlier “${earlier}” notice. ${cap(meal)} is being served.`:`Please ignore the earlier “${earlier}” notice. It was sent by mistake.`;
+      for(const student of students)await createNotice(q,{audience:'student',studentId:student.id,hostelId:a.hostelId!,key:`mess:${item.id}:${student.id}`,kind:'mess',title,body,now});
+      await audit(q,a,'mess.corrected',{kind,meal,correctsId:id,recipients:students.length});
+      return {id:item.id,recipients:students.length};
+    });
+    if(result.notFound)return err(reply,404,'not_found','Announcement not found.');
+    if(result.conflict)return err(reply,409,'event_conflict','This request ID was used for a different correction.');
+    if(result.state==='already_withdrawn')return err(reply,409,'already_withdrawn','That notice was already withdrawn.');
+    if(result.state==='already_corrected')return err(reply,409,'already_corrected','That announcement was already corrected or withdrawn.');
+    if(result.state==='too_old')return err(reply,409,'correction_window_closed',`Announcements can be corrected for ${MESS_CORRECTION_WINDOW_MS/3600_000} hours. Send a new announcement instead.`);
+    if(result.state==='same_meal')return err(reply,400,'bad_correction','Choose a different meal, or withdraw the notice.');
     publish({type:'mess',hostelId:a.hostelId});return result;
   });
   app.post('/api/security/students/:id/parcel',{preHandler:[security,requireDuty]},async(req,reply)=>{

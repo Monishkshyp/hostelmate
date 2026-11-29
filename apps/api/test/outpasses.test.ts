@@ -216,3 +216,19 @@ test('new backdated departures are rejected at creation, including stale request
  ok(await people.isha.client.post(`/api/student/outpasses/${created.outpass.id}/cancel`));
  const tomorrow=await create('isha',{day:'2026-11-29',timeOut:'15:14'});ok(await people.isha.client.post(`/api/student/outpasses/${tomorrow.id}/cancel`));
 });
+
+test('upgrading a staging-shaped database (through 012) keeps existing mess announcements as originals',async()=>{
+ const legacy=await openDb({memory:true,dataDir:'/tmp/hostelmate-legacy-mess-upgrade-test'});
+ try{
+  await legacy.exec('CREATE TABLE schema_migrations(name text PRIMARY KEY,applied_at timestamptz NOT NULL DEFAULT now())');
+  for(const name of (await fs.readdir(path.join(ROOT,'database/migrations'))).filter(n=>n.endsWith('.sql')&&n<'013').sort()){
+   await legacy.exec(await fs.readFile(path.join(ROOT,'database/migrations',name),'utf8'));
+   await legacy.query('INSERT INTO schema_migrations(name) VALUES($1)',[name]);
+  }
+  await seedDemo(legacy,SECRET);
+  const acct=(await legacy.query("INSERT INTO accounts(email,role,hostel_id,email_verified_at) VALUES('legacy.mess@example.com','mess','anna',now()) RETURNING id")).rows[0].id;
+  await legacy.query("INSERT INTO mess_announcements(hostel_id,meal,client_id,created_at,created_by) VALUES('anna','lunch','legacy-mess-0001',now(),$1)",[acct]);
+  assert.deepEqual(await migrate(legacy),['013_mess_corrections.sql']);
+  const row=(await legacy.query("SELECT kind,corrects_id FROM mess_announcements WHERE client_id='legacy-mess-0001'")).rows[0];assert.equal(row.kind,'announce');assert.equal(row.corrects_id,null);
+ }finally{await legacy.close()}
+});
