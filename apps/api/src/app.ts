@@ -148,13 +148,14 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
       publish({ type: 'enrolment', studentId: r.student_id, hostelId: r.hostel_id });
     }
   }
-  /** "Going to college" is allowed once per IST day: after one is recorded it stays locked until 00:01 the next day. */
-  async function goingOutLockedUntil(q: Q, studentId: string, when: Date): Promise<Date | null> {
-    const last = (await q.query(`SELECT max(occurred_at) last FROM gate_events WHERE student_id=$1 AND action='OUT_COLLEGE'`, [studentId])).rows[0]?.last;
+  /** "Going to college" and "Return to hostel" are each allowed once per IST day: after one is recorded it stays locked until 00:01 the next day. */
+  async function movementLockedUntil(q: Q, studentId: string, action: 'OUT_COLLEGE' | 'IN_HOSTEL', when: Date): Promise<Date | null> {
+    const last = (await q.query(`SELECT max(occurred_at) last FROM gate_events WHERE student_id=$1 AND action=$2`, [studentId, action])).rows[0]?.last;
     if (!last) return null;
     const dayStart = at(dayAt(new Date(last)), '00:00'), until = new Date(+dayStart + 86_400_000 + 60_000);
     return +when >= +dayStart && +when < +until ? until : null;
   }
+  const goingOutLockedUntil = (q: Q, studentId: string, when: Date) => movementLockedUntil(q, studentId, 'OUT_COLLEGE', when);
   async function presenceFor(q: Q, ids: string[]) {
     const out = new Map<string, { presence: 'inside' | 'outside' | 'unknown'; since: string | null; action: string | null }>();
     ids.forEach(i => out.set(i, { presence: 'unknown', since: null, action: null }));
@@ -771,7 +772,8 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
     const businessNow=await appNow(q), outpass=await openOutpass(q,p.student_id,k.hostel_id,businessNow), iat=Date.now();
     const frozen=cfg.env!=='production' && !!(await q.query('SELECT 1 FROM demo_clock WHERE singleton=true')).rows.length;
     const outLock=await goingOutLockedUntil(q,p.student_id,new Date());
-    return { mode: 'action', student: { name: p.name, room: p.room, hostel: k.hostel_name }, presence: pr.presence, goingOutLockedUntil: outLock?outLock.toISOString():null,
+    const inLock=await movementLockedUntil(q,p.student_id,'IN_HOSTEL',new Date());
+    return { mode: 'action', student: { name: p.name, room: p.room, hostel: k.hostel_name }, presence: pr.presence, goingOutLockedUntil: outLock?outLock.toISOString():null, returningLockedUntil: inLock?inLock.toISOString():null,
              outpass: outpass ? outpassDto(outpass,businessNow) : null,
              ticket: signTicket({ m: 'action', s: p.student_id, k: k.id, kv:k.key_epoch, pin: p.id, jti:randomToken(), iat, exp,
                businessAt:+businessNow, businessFrozen:frozen, outpassId:outpass?.id ?? null }) };
@@ -849,6 +851,10 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
         if(b.action==='OUT_COLLEGE'){
           const lock=await goingOutLockedUntil(q,t.s,occurredAt);
           if(lock)throw new SessionFault(409,'already_out_today','Already marked going to college today. This is available again from 00:01 tomorrow.');
+        }
+        if(b.action==='IN_HOSTEL'){
+          const lock=await movementLockedUntil(q,t.s,'IN_HOSTEL',occurredAt);
+          if(lock)throw new SessionFault(409,'already_in_today','Already marked return to hostel today. This is available again from 00:01 tomorrow.');
         }
         const cur=(await presenceFor(q,[t.s])).get(t.s)!;
         const repeat=(b.action==='OUT_COLLEGE'&&cur.presence==='outside')||(b.action==='IN_HOSTEL'&&cur.presence==='inside');

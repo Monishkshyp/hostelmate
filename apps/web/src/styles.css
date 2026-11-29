@@ -125,3 +125,29 @@ button.link{min-height:44px;padding:8px 0;border:0;border-radius:0;background:no
 
 .cchip{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;margin-top:8px;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:550;line-height:1.4;color:var(--cc);background:color-mix(in srgb,var(--cc) 14%,transparent);border:1px solid color-mix(in srgb,var(--cc) 35%,transparent)}.cchip i{width:7px;height:7px;border-radius:50%;background:var(--cc);display:inline-block}.cchip i.blink{animation:cblink 1.3s ease-in-out infinite}.cchip.amber{--cc:#b7791f}.cchip.green{--cc:var(--ok)}.cchip.blue{--cc:#2b6cb0}.cchip.red{--cc:var(--bad)}.cchip.grey{--cc:var(--mute)}:root[data-theme=dark] .cchip.amber,:root:not([data-theme=light]) .cchip.amber{--cc:#f0c040}@keyframes cblink{0%,100%{opacity:1}50%{opacity:.2}}
 .gate-links{display:flex;gap:12px;margin-top:16px}.gate-links button{flex:1}.gate-app .pad{margin-bottom:24px}.gate-app .actions{gap:16px;margin:24px 0 8px}.gate-cancel{margin-top:20px}.gate-note{margin:4px 0 0;text-align:center}
+/* Spacing fallback: text directly followed by a control, empty state or button row always gets breathing room.
+   :where() keeps this at zero specificity so any component that sets its own margin still wins. */
+:where(p,small,.small,label,dl,h1,h2,h3,.item)+:where(button,.empty,.row,form,details){margin-top:14px}
+:where(p,small,.small)+:where(.text-button){margin-top:6px}
+:where(.item)+:where(.link,.text-button){margin-top:10px}
+:where(.panel)>:where(button,.row,form):not(:first-child){margin-top:14px}
+
+/* Dropdowns: one finished look everywhere (student, guard, mess, admin). The native arrows are replaced by a single chevron. */
+select{-webkit-appearance:none;appearance:none;display:block;width:100%;max-width:100%;min-width:0;min-height:48px;padding:12px 44px 12px 14px;border:1px solid var(--line-strong);border-radius:12px;background-color:var(--field);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23A8A8AF' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 16px center;background-size:16px;color:var(--ink);font-size:16px;line-height:1.3;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;cursor:pointer;box-shadow:none}
+:root[data-theme=light] select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%235E5E66' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")}
+select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+select:disabled{opacity:.5;cursor:default}
+select option{font-size:16px;color:#171719;background:#fff}
+/* Nav bar: every tab is named, and when the bar is collapsed the page you are on stays named. */
+.dock{height:64px}
+.dock-button{gap:3px}
+.dock-button span{display:block;font-size:10.5px;line-height:1.1;letter-spacing:0}
+.dock-button.on span{font-weight:650}
+.dock-button svg,.dock.compact .dock-button svg{width:22px;height:22px}
+.dock.compact{width:84px;height:64px}
+.dock.compact .dock-button{min-height:48px}
+
+/* The app box is pinned to the visible area (follows the iPhone keyboard) instead of sitting in the page flow. */
+.app-shell{position:fixed;top:var(--app-top,0px);left:0;right:0;margin:0 auto}
+.gate-app .actions>div>.gate-note{margin:8px 0 0}
+.dock.compact .dock-button span{display:block}

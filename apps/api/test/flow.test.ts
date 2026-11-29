@@ -159,6 +159,11 @@ test('full slice: registration -> guard authorisation -> gate PIN -> departure -
   const returnId = (await student.post('/api/gate/identify', { pin , identifier:'102'}, kiosk('anna-gate-1'))).body;
   const inn = (await student.post('/api/gate/action', { ticket: returnId.ticket, action: 'IN_HOSTEL', clientEventId: cid() }, kiosk('anna-gate-1'))).body;
   assert.equal(inn.event.action, 'IN_HOSTEL');
+  // "Return to hostel" is also once per day: identify reports the lock and a second return (even confirmed) is refused
+  const id4 = (await student.post('/api/gate/identify', { pin , identifier:'102'}, kiosk('anna-gate-1'))).body;
+  assert.ok(id4.returningLockedUntil, 'identify reports the return lock');
+  const secondReturn = await student.post('/api/gate/action', { ticket: id4.ticket, action: 'IN_HOSTEL', clientEventId: cid(), confirmRepeat: true }, kiosk('anna-gate-1'));
+  assert.equal(secondReturn.status, 409); assert.equal(secondReturn.body.error, 'already_in_today');
   assert.equal((await student.get('/api/student/dashboard')).body.presence.presence, 'inside');
 
   // events are append-only
