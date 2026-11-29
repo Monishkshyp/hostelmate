@@ -174,6 +174,17 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
 
   // ---------- health + dev mailbox ----------
   app.get('/api/health', async () => ({ ok: true }));
+  // Temporary staging diagnostic: returns only the effective client address the app derived. Registered only
+  // when STAGING_IP_PROBE_KEY is set; needs the private key in a header; never echoes forwarding headers.
+  if(cfg.ipProbeKey){
+    const want=crypto.createHash('sha256').update(cfg.ipProbeKey).digest();
+    app.get('/api/_ip-probe',async(req,reply)=>{
+      const got=crypto.createHash('sha256').update(String(req.headers['x-probe-key']??'')).digest();
+      reply.header('Cache-Control','no-store');
+      if(!crypto.timingSafeEqual(want,got))return reply.code(404).send({error:'Not found'});
+      return {ip:req.ip};
+    });
+  }
   app.get('/api/ready',async(_req,reply)=>{
     try{await db.query('SELECT 1');if(!emailAvailable)return reply.code(503).send({ok:false});return {ok:true};}
     catch{return reply.code(503).send({ok:false});}

@@ -544,7 +544,7 @@
       "Metadata": {
         "com.aws.cloudformation.Context": {
           "why": "Durable PostgreSQL separate from the API host.",
-          "must": "Free-plan staging only, fictional data, one-day automatic backups pending live maximum check; production requires separately reviewed longer retention. Never expose owner credentials to app."
+          "must": "Free-plan staging only, fictional data, one-day automatic backups (AWS Free plan accepted 1 day and rejected 2, confirmed live); production requires separately reviewed longer retention. Never expose owner credentials to app."
         }
       },
       "Properties": {
@@ -591,14 +591,6 @@
             "Value": {
               "Fn::Sub": "${AWS::StackName}-database"
             }
-          },
-          {
-            "Key": "created_by",
-            "Value": "rds-oss-skill"
-          },
-          {
-            "Key": "generation_model",
-            "Value": "gpt-6"
           }
         ]
       },
