@@ -150,3 +150,4 @@ select option{font-size:16px;color:#171719;background:#fff}
 /* The app box is pinned to the visible area (follows the iPhone keyboard) instead of sitting in the page flow. */
 .app-shell{position:fixed;top:var(--app-top,0px);left:0;right:0;margin:0 auto}
 .gate-app .actions>div>.gate-note{margin:8px 0 0}
+.dock.compact .dock-button span{display:block}
