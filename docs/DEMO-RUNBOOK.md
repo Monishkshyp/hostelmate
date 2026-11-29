@@ -75,7 +75,7 @@ Use Node 24.22.3. Use the fallback if the staging check in section 2 step 4 fail
 - [ ] Home Wi-Fi client-IP recheck and campus load test.
 - [ ] Phone test (iPhone) of gate, outpass form, complaints.
 - [x] Release `6308f02` deployed to staging with migrations 004 and 012 (owner-approved; reported by the deployment assistant, not independently verified). Rollback target: `5d3c667`.
-- [ ] Owner phone check of complaints, outpasses and mess on the live site (end of `DEPLOY-STAGING-6308f02.md`).
+- [x] Owner phone check of the live site on 29 Nov 2026, 22:34 IST: owner reported "everything is working" (no per-screen detail recorded; gate/kiosk flow and valid future-date outpass not individually confirmed).
 - [ ] Rehearsal run twice; known-good commit recorded and frozen.
 
 
