@@ -7,9 +7,9 @@ import { StudentOutpasses } from '../components/Outpasses';
 import { Inbox,useInbox } from '../components/Inbox';
 import { StudentComplaints } from '../components/StudentComplaints';
 import { StudentActivity } from '../components/StudentActivity';
-import { dateLabel,dayEntries,greetingFor,splitTime } from '../components/homeData';
+import { complaintChip,dateLabel,dayEntries,greetingFor,splitTime } from '../components/homeData';
 export function Student({me,signOut}:{me:Me;signOut:()=>void;refreshMe:()=>void}){
- const {data,error,reload}=useLive<any>('/api/student/dashboard'),inbox=useInbox();
+ const {data,error,reload}=useLive<any>('/api/student/dashboard'),inbox=useInbox(),cmp=useLive<any>('/api/student/complaints');
  const [tab,setTab]=useState('home'),[detail,setDetail]=useState<string|null>(null),[msg,setMsg]=useState(''),[reason,setReason]=useState(''),[busy,setBusy]=useState(false),[openId,setOpenId]=useState<string|null>(null),[complaintId,setComplaintId]=useState<string|null>(null);
  const unread=(inbox.data?.items??[]).filter((n:any)=>!n.read&&n.visible).length;
  const s=data?.student??me.student, initials=s?.name.split(' ').map((x:string)=>x[0]).slice(0,2).join('')??'ST';
@@ -25,7 +25,7 @@ export function Student({me,signOut}:{me:Me;signOut:()=>void;refreshMe:()=>void}
  const context=inProgress?'Verify your outpass return at the gate.':r?.onLeave?'No daily verification is due during this approved leave.':phase==='morning'&&r?.morning==='not_required'?'No morning scan is due on this non-college day.':done?(r?.returnAt||r?.departureAt?'Recorded at the hostel gate.':'Evening verification is due by 8:30 PM.'):'Verify at the hostel gate.';
  const deadline=inProgress?{label:'Return by',text:time(r.outpass.dueAt)}:pending?{label:phase==='evening'?'Return by':'Leave by',text:phase==='evening'?'8:30 PM':'8:15 AM'}:done&&(r?.returnAt||r?.departureAt)?{label:'Recorded',text:time(r.returnAt||r.departureAt)}:null;
  const clock=deadline?splitTime(deadline.text):null;
- const entries=dayEntries(inbox.data?.items??[],data?.events??[],actionLabel,3);
+ const entries=dayEntries(inbox.data?.items??[],data?.events??[],actionLabel,3,cmp.data?.complaints??[],inbox.data?.now??data?.now);
  const stamp=(iso:string)=>new Date(iso).toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'})===daily?.day?time(iso):fmt(iso);
  const renderContent=(page:string,openedDetail:string|null)=><>
  {msg&&<p className="status-banner" role="status">{msg}</p>}{error&&<p className="status-banner error-banner">Connection interrupted. Displaying the last loaded data.</p>}
@@ -55,8 +55,8 @@ export function Student({me,signOut}:{me:Me;signOut:()=>void;refreshMe:()=>void}
  {data.gateSetup!=='active'&&<div className="panel"><h2>Finish gate setup</h2><p className="small mute">Visit the guard with your ID, receive a setup code and enter it at the gate. Your phone is not needed for daily gate actions.</p><button className="text-button" onClick={()=>setDetail('Profile')}>View setup details</button></div>}
  <div className="section-title"><h2>Your day.</h2></div>
  {!entries.length?<Empty title="Nothing yet today" copy="Gate records and messages from your hostel and mess will appear here."/>:<ol className="timeline">{entries.map(e=>{const open=openId===e.id;return <li key={e.id} className={`tl-item ${open?'open':''}`} data-unread={String(e.unread)}><article>
- <button type="button" className="tl-button" aria-expanded={open} aria-controls={`day-${e.id}`} onClick={()=>setOpenId(open?null:e.id)}><span className="tl-meta"><span>{e.source}</span><span>{stamp(e.at)}</span></span><span className="tl-title"><span>{e.title}</span><Icon name="down"/></span>{!open&&e.summary&&<span className="tl-summary clamp">{e.summary}</span>}</button>
- {open&&<div className="tl-detail" id={`day-${e.id}`}><p>{e.detail||e.summary}</p>{e.fromNotice&&<button className="text-button" onClick={()=>setTab('inbox')}>Open in inbox</button>}</div>}</article></li>})}</ol>}
+ <button type="button" className="tl-button" aria-expanded={open} aria-controls={`day-${e.id}`} onClick={()=>setOpenId(open?null:e.id)}><span className="tl-meta"><span>{e.source}</span><span>{stamp(e.at)}</span></span><span className="tl-title"><span>{e.title}</span><Icon name="down"/></span>{e.complaint&&(()=>{const c=complaintChip(e.complaint.status);return <span className={`cchip ${c.tone}`} role="status"><i className={c.live?'blink':''}/>{c.label}</span>})()}{!open&&e.summary&&<span className="tl-summary clamp">{e.summary}</span>}</button>
+ {open&&<div className="tl-detail" id={`day-${e.id}`}><p>{e.detail||e.summary}</p>{e.fromNotice&&<button className="text-button" onClick={()=>setTab('inbox')}>Open in inbox</button>}{e.complaint&&<button className="text-button" onClick={()=>{setComplaintId(e.complaint!.id);setDetail('Complaints')}}>Open complaint</button>}</div>}</article></li>})}</ol>}
  <button type="button" className="history-link" onClick={()=>setTab('activity')}>View all activity</button>
  </>:page==='activity'?<StudentActivity/>:page==='services'?<><h1>Services</h1><Row icon="calendar" title="Morning declaration" sub="Not going to college today" onClick={()=>{setDetail('Morning declaration');setReason(r?.declaration?.reason??'')}}/><Row icon="key" title="Gate access" sub={data.gateSetup==='active'?'Demo PIN active':'Finish setup with security'} onClick={()=>setDetail('Profile')}/><Row icon="services" title="Outpasses" sub="Create a personal-trip pass and view gate records" onClick={()=>setDetail('Outpasses')}/><Row icon="settings" title="Complaints" sub="Report an issue and track progress" onClick={()=>{setComplaintId(null);setDetail('Complaints')}}/><div className="panel"><h2>Today</h2><p className="small mute">College departure 8:15 AM · Staying-back report 8:30 AM · Evening verification 8:30 PM.</p><Badge status={r?.evening??'not_verified'}/></div></>:<Inbox inbox={inbox} onMessage={setMsg} onOpen={n=>{if(n.kind==='complaint'||n.complaintId){setComplaintId(n.complaintId??null);setDetail('Complaints')}else if(n.kind==='morning_reminder'||n.kind==='evening_reminder'||n.kind==='followup'||n.kind==='declaration'){setComplaintId(null);setTab('home');setDetail(null)}}}/>}
  </>;

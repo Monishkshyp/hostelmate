@@ -122,3 +122,5 @@ button.link{min-height:44px;padding:8px 0;border:0;border-radius:0;background:no
 .day-list button{display:flex;align-items:center;justify-content:space-between;gap:16px;width:100%;min-height:44px;padding:8px 12px;border:0;border-radius:12px;background:none;text-align:left;font-size:14px}
 .day-list button.on{background:var(--control);font-weight:600}
 .day-list small{color:var(--mute);font-size:12px}
+
+.cchip{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;margin-top:8px;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:550;line-height:1.4;color:var(--cc);background:color-mix(in srgb,var(--cc) 14%,transparent);border:1px solid color-mix(in srgb,var(--cc) 35%,transparent)}.cchip i{width:7px;height:7px;border-radius:50%;background:var(--cc);display:inline-block}.cchip i.blink{animation:cblink 1.3s ease-in-out infinite}.cchip.amber{--cc:#b7791f}.cchip.green{--cc:var(--ok)}.cchip.blue{--cc:#2b6cb0}.cchip.red{--cc:var(--bad)}.cchip.grey{--cc:var(--mute)}:root[data-theme=dark] .cchip.amber,:root:not([data-theme=light]) .cchip.amber{--cc:#f0c040}@keyframes cblink{0%,100%{opacity:1}50%{opacity:.2}}

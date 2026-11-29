@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dateLabel, dayEntries, greetingFor, sourceFor, splitTime ,dayOptions,dayLabel} from '../src/components/homeData.ts';
+import { dateLabel, dayEntries, greetingFor, sourceFor, splitTime ,dayOptions,dayLabel,complaintChip} from '../src/components/homeData.ts';
 
 test('greeting follows Indian time, not the device time zone',()=>{
  assert.equal(greetingFor('2026-11-29T03:00:00Z'),'Good morning');   // 08:30 IST
@@ -33,4 +33,19 @@ test('day picker lists today, the previous days, then older days that have recor
  assert.equal(o.length,8);assert.equal(o[7].day,'2026-11-10');assert.equal(o[7].count,4);
  assert.equal(o[1].count,1);assert.equal(o[2].count,0);assert.equal(o[5].count,3);
  assert.equal(dayLabel('2026-03-01','2026-03-01'),'Today');assert.equal(dayLabel('2026-02-28','2026-03-01'),'Yesterday');
+});
+
+test('complaints appear in Your day with a status chip; their inbox notices are not repeated', () => {
+  const now = '2026-11-30T05:00:00.000Z';
+  const complaints = [
+    { id: 'c1', title: 'Tap leaking', status: 'Submitted', createdAt: now, updatedAt: now, description: 'Drips', studentUpdate: null },
+    { id: 'c2', title: 'Old fan', status: 'Resolved', createdAt: '2026-11-20T05:00:00.000Z', updatedAt: '2026-11-21T05:00:00.000Z', description: 'x' },
+  ];
+  const notices = [{ id: 'n1', kind: 'complaint', visible: true, title: 'Complaint received', body: 'b', createdAt: now, read: false }];
+  const out = dayEntries(notices, [], a => a, 3, complaints, now);
+  assert.equal(out.length, 1);
+  assert.equal(out[0].complaint?.status, 'Submitted');
+  assert.deepEqual(complaintChip('Submitted'), { label: 'Sent', tone: 'amber', live: true });
+  assert.equal(complaintChip('Acknowledged').tone, 'green');
+  assert.equal(complaintChip('Resolved').live, false);
 });
