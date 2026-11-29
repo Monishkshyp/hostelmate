@@ -27,7 +27,7 @@ export function Row({icon='chevron',title,sub,onClick,children,notice=false}:{ic
  return onClick?<button className={`item ${notice?'notice':''}`} onClick={onClick}>{content}</button>:<div className={`item ${notice?'notice':''}`}>{content}</div>;
 }
 export function Empty({title,copy}:{title:string;copy:string}){return <div className="empty"><Icon name="check"/><h2>{title}</h2><p className="mute">{copy}</p></div>}
-export function Badge({status}:{status:string}){const good=['returned','returned_late','verified','verified_late'].includes(status);return <span className={`badge ${good?'green':status==='not_verified'?'red':'grey'}`}>{({returned:'Returned',returned_late:'Returned late',verified:'Verified',verified_late:'Verified late',not_verified:'Return not verified',on_leave:'On leave',staying_back:'Staying back',not_required:'Not required'} as any)[status]??status}</span>}
+export function Badge({status}:{status:string}){const good=['returned','returned_late','verified','verified_late'].includes(status);return <span className={`badge ${good?'green':status==='not_verified'?'red':'grey'}`}>{({returned:'Returned',returned_late:'Returned late',verified:'Verified',verified_late:'Verified late',not_verified:'Return not verified',on_leave:'On leave',staying_back:'Staying back',not_required:'Not required',outpass:'Outpass'} as any)[status]??status}</span>}
 type Gesture={id:number;kind:'pages'|'detail'|'dock';x:number;y:number;lastX:number;lastAt:number;velocity:number;axis:'pending'|'x'|'y';base:number;anchor:number;width:number;position:number};
 type ShellProps={children?:ReactNode;renderPage:(page:string)=>ReactNode;tab:string;tabs:string[];onTab:(t:string)=>void;profile:string;onProfile:()=>void;title?:string;detail?:string|null;onBack?:()=>void;unread?:number};
 
@@ -193,7 +193,7 @@ export function Shell({children,renderPage,tab,tabs,onTab,profile,onProfile,titl
     <nav ref={nav} className={`dock ${compact?'compact':''}`} aria-label={`${title} navigation`}
      onPointerDown={e=>{e.stopPropagation();start(e,'dock')}} onPointerMove={e=>{e.stopPropagation();move(e)}} onPointerUp={e=>{e.stopPropagation();end(e)}} onPointerCancel={e=>{e.stopPropagation();end(e,true)}} onLostPointerCapture={e=>{e.stopPropagation();captureLost(e)}}>
      <span className="dock-selection" aria-hidden="true" style={{width:`calc((100% - 12px) / ${tabs.length})`}}/>
-     {tabs.map((name,i)=><button key={name} className={`dock-button ${tab===name?'on':''}`} aria-current={tab===name?'page':undefined} onClick={()=>chooseTab(i)}><Icon name={name}/><span>{name[0].toUpperCase()+name.slice(1)}</span>{name==='inbox'&&unread>0&&<i className="unread-dot"/>}</button>)}
+     {tabs.map((name,i)=><button key={name} aria-label={name[0].toUpperCase()+name.slice(1)} className={`dock-button ${tab===name?'on':''}`} aria-current={tab===name?'page':undefined} onClick={()=>chooseTab(i)}><Icon name={name}/><span>{name[0].toUpperCase()+name.slice(1)}</span>{name==='inbox'&&unread>0&&<i className="unread-dot"/>}</button>)}
     </nav>
    </div>
    {detail&&<div ref={layer} className="detail-layer" onTransitionEnd={e=>{if(e.target===layer.current&&settlingElement.current===layer.current&&e.propertyName==='transform')finish();}}><main className="main-scroll detail-scroll" aria-label={detail}><button className="back" onClick={closeDetail}><Icon name="back"/><span>{detail}</span></button><div className="page">{children}</div></main></div>}

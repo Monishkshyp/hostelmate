@@ -3,7 +3,7 @@
 The target is a convincing working demo before **16 December 2026**. Keep the accepted mobile layout and
 finger-swipe behaviour as the baseline. [STATUS](STATUS.md) records working functionality; this file defines
 future scope. Use [repository Issues](https://github.com/Monishkshyp/hostelmate/issues) for ownership and PR links,
-with one person leading each issue. The initial backlog is unassigned:
+with one person leading each issue. Consult Issues for current assignments:
 
 | Issue | Work |
 | --- | --- |
@@ -14,10 +14,10 @@ with one person leading each issue. The initial backlog is unassigned:
 | [#5](https://github.com/Monishkshyp/hostelmate/issues/5) | Hosted deployment, recovery and validation |
 | [#6](https://github.com/Monishkshyp/hostelmate/issues/6) | Gate hardware and offline identification |
 
-## Next: outpass workflow
+## Outpass demo implemented; review and device testing
 
-Implement as a feature branch spanning UI, server, gate and database. Agree the API/data shape before
-splitting the frontend and backend work.
+The PIN-based demo is implemented on the outpass feature branch. Review its PR and test the new form on
+physical devices before merging. [API and lifecycle](OUTPASSES.md). Hardware/card replacement remains separate.
 
 Done when:
 
