@@ -93,9 +93,11 @@ export function Shell({children,renderPage,tab,tabs,onTab,profile,onProfile,titl
   const fit=()=>{
    document.documentElement.style.setProperty('--app-h',`${Math.min(innerHeight,visualViewport?.height??Infinity)}px`);
    document.documentElement.style.setProperty('--app-w',`${Math.min(innerWidth,visualViewport?.width??Infinity)}px`);
+   // iPhone keyboard: Safari slides the visible area down inside the page. Follow it so no black gap opens under the form.
+   document.documentElement.style.setProperty('--app-top',`${Math.max(0,visualViewport?.offsetTop??0)}px`);
   };
-  fit();window.addEventListener('resize',fit);window.addEventListener('pageshow',fit);visualViewport?.addEventListener('resize',fit);
-  return()=>{window.removeEventListener('resize',fit);window.removeEventListener('pageshow',fit);visualViewport?.removeEventListener('resize',fit)};
+  fit();window.addEventListener('resize',fit);window.addEventListener('pageshow',fit);visualViewport?.addEventListener('resize',fit);visualViewport?.addEventListener('scroll',fit);
+  return()=>{window.removeEventListener('resize',fit);window.removeEventListener('pageshow',fit);visualViewport?.removeEventListener('resize',fit);visualViewport?.removeEventListener('scroll',fit)};
  },[]);
  useLayoutEffect(()=>{
   setCompact(false);snapTo(index);
