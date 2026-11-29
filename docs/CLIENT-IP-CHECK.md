@@ -1,9 +1,9 @@
 # Client-IP attribution check (staging, temporary)
 
 **Why:** every per-IP quota (300 logins, 60 OTP requests, 200 OTP verifications per 10 minutes, MFA) keys on
-Fastify's `req.ip`. Behind CloudFront → internal ALB → Nginx the app trusts loopback plus the two ALB subnets.
+Fastify's `req.ip`. Behind CloudFront → internal ALB → Nginx the app trusts loopback plus the two ALB subnets. Nginx now replaces XFF with the CloudFront-generated viewer address.
 If CloudFront's private-origin hop is *not* inside those subnets, `req.ip` is that hop and every visitor shares
-one quota. If a forged `X-Forwarded-For` could win, quotas can be dodged. Neither has been measured live.
+one quota. If a forged `X-Forwarded-For` could win, quotas can be dodged. The original chain failed the live check; see the recorded result below.
 
 The probe is `GET /api/_ip-probe`. It exists **only** when `STAGING_IP_PROBE_KEY` (32–128 random letters/digits)
 is set, requires that key in an `X-Probe-Key` header, returns only `{"ip": "<req.ip>"}` with `no-store`, and
@@ -40,3 +40,20 @@ public-IP checks agreed with one another, but their address did not match the ap
 addresses or probe key were retained. The temporary key and upload object were deleted, the service is healthy,
 and an unkeyed request to the probe returns 404. Do not rely on per-IP quotas until the CloudFront → ALB → Nginx
 → app forwarding chain is diagnosed, corrected and rechecked.
+
+## Correction under verification
+
+The ALB appends a public CloudFront edge address to XFF, even with a private VPC origin. The original
+private-subnet-only traversal stops there. The edge origin request policy now requests CloudFront-Viewer-Address;
+Nginx realip parses its IP:port only from the ALB subnets, and overwrites XFF with that address after the
+existing origin-key and HTTPS checks. Missing or malformed viewer addresses fall back to a private peer and
+are refused. Public CloudFront ranges are not added to TRUSTED_PROXIES.
+
+`sudo python3 infra/aws/staging/test-proxy.py` exercises the actual installer template on isolated loopback
+ports with Nginx: IPv4/IPv6, forged XFF, absent/malformed/private address, origin-key and HTTPS controls.
+These tests passed on the staging host without replacing its running configuration. Live verification passed from the Mac on iPhone hotspot and independently from the AWS host: each app IP
+matched its public-IP check; spoofed XFF and CloudFront-Viewer-Address did not substitute an address. The
+Mac hotspot check additionally forged X-Real-IP and Forwarded. The home Wi-Fi has not been rechecked after
+this correction. The probe key and temporary S3 object were deleted, health and CSRF return 200, and the
+disabled probe returns 404. AWS header reference:
+https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/adding-cloudfront-headers.html

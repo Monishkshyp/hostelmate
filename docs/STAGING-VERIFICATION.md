@@ -26,11 +26,10 @@ staging database, host secret and email setup; never copy the laptop's runtime d
   A monthly gross-usage budget has verified US$1/US$5 thresholds and the approved email recipient.
 - Provisioning is complete and the public app is online. See [recorded results](AWS-STAGING-RESULTS.md)
   for the checks that passed and the [deployment runbook](../infra/aws/staging/README.md).
-- **Client-IP attribution through CloudFront, ALB and Nginx is not verified.** The two-network probe returned
-  an address different from three public-IP services on both the Mac's original network and its iPhone hotspot;
-  a forged forwarding header did not affect the result. The temporary key has been removed. Do not rely on
-  per-IP quotas until the proxy chain is diagnosed and the two-network procedure in
-  [CLIENT-IP-CHECK.md](CLIENT-IP-CHECK.md) passes.
+- Client-IP attribution initially failed because ALB appended a public edge address. The corrected Nginx
+  realip/CloudFront viewer-address configuration passes from the Mac hotspot and an independent AWS-host
+  client, including forged headers. The original home Wi-Fi has not been rechecked after correction. The
+  temporary probe is disabled. See [recorded results](AWS-STAGING-RESULTS.md) and [procedure](CLIENT-IP-CHECK.md).
 
 ## Deployment contract
 
