@@ -30,7 +30,7 @@ export function dayEntries(notices:any[],events:any[],label:(action:string)=>str
  const today=istDay(nowIso);
  // Complaints get their own rows (with a status chip), so their inbox notices are not repeated here.
  const fromComplaints:DayEntry[]=complaints.filter(c=>c.status!=='Resolved'||istDay(c.updatedAt)===today).slice(0,3).map(c=>({id:`c-${c.id}`,source:'Complaint',at:c.updatedAt??c.createdAt,title:c.title,summary:c.studentUpdate||c.description||'',detail:c.studentUpdate||c.description||'',unread:false,fromNotice:false,complaint:{id:c.id,status:c.status}}));
- const fromNotices:DayEntry[]=notices.filter(n=>n.visible&&n.kind!=='complaint').map(n=>({id:`n-${n.id}`,source:sourceFor(String(n.kind??'')),at:n.createdAt,title:n.title,summary:n.body??'',detail:n.body??'',unread:!n.read,fromNotice:true}));
+ const fromNotices:DayEntry[]=notices.filter(n=>n.visible&&n.kind!=='complaint'&&n.kind!=='mess').map(n=>({id:`n-${n.id}`,source:sourceFor(String(n.kind??'')),at:n.createdAt,title:n.title,summary:n.body??'',detail:n.body??'',unread:!n.read,fromNotice:true}));
  const fromEvents:DayEntry[]=events.slice(0,limit).map(e=>({id:`e-${e.id}`,source:'Security',at:e.occurredAt,title:label(e.action),summary:e.flags?.reviewRequired?'Needs staff review.':`Verified by ${String(e.verificationMethod??'gate').toLowerCase()}.`,detail:`Recorded at the hostel gate.${e.flags?.reviewRequired?' Staff will review this record.':''}`,unread:false,fromNotice:false}));
  const others=[...fromNotices,...fromEvents].sort((a,b)=>+new Date(b.at)-+new Date(a.at)).slice(0,limit);
  return [...others,...fromComplaints].sort((a,b)=>+new Date(b.at)-+new Date(a.at));

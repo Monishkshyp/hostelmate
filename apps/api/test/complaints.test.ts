@@ -246,3 +246,15 @@ if(process.env.TEST_POSTGRES_URL)test('complaints upgrade: migration 012 needs g
  assert.equal((await alex.post(`/api/student/complaints/${id}/reopen`,{reason:'Again'})).statusCode,200);
  assert.equal((await alex.get('/api/student/complaints')).json().complaints[0].status,'Reopen requested');
 });
+
+test('Activity lists a complaint only once acknowledged, never the private note, and only for its owner',async t=>{
+ const {login,onDuty}=await setup(t);const alex=await login(ALEX),sam=await login(SAM),anna=await onDuty(ANNA_GUARD);
+ const c=(await alex.post('/api/student/complaints',issue())).json().complaint;
+ let act=(await alex.get('/api/student/activity')).json();
+ assert.equal(act.complaints.length,0);assert.equal(act.days[0].count,0);
+ assert.equal((await anna.post(`/api/security/complaints/${c.id}/status`,{status:'Acknowledged',studentUpdate:'Seen',privateSecurityNote:'secret note'})).statusCode,200);
+ act=(await alex.get('/api/student/activity')).json();
+ assert.deepEqual(act.complaints.map((x:any)=>[x.id,x.status]),[[c.id,'Acknowledged']]);
+ assert.equal(act.days[0].count,1);assert.ok(!JSON.stringify(act).includes('secret note'));
+ assert.equal((await sam.get('/api/student/activity')).json().complaints.length,0);
+});

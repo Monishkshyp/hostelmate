@@ -486,8 +486,14 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
       WHERE e.student_id=$1 AND e.occurred_at>=$2 AND e.occurred_at<$3 ORDER BY e.occurred_at DESC, e.received_at DESC LIMIT 200`, [id, start.toISOString(), end.toISOString()])).rows;
     const seen = (await db.query(`SELECT to_char(occurred_at AT TIME ZONE 'Asia/Kolkata','YYYY-MM-DD') d, count(*)::int n FROM gate_events
       WHERE student_id=$1 AND occurred_at>=$2 GROUP BY 1 ORDER BY 1 DESC LIMIT 30`, [id, new Date(+at(today, '00:00') - 30 * 86_400_000).toISOString()])).rows;
-    const days = [{ day: today, count: seen.find((r: any) => r.d === today)?.n ?? 0 }, ...seen.filter((r: any) => r.d !== today && r.d < today).map((r: any) => ({ day: r.d, count: r.n }))];
-    return { today, day, days, events: ev.map(eventDto) };
+    // Complaints join the activity only once security has acknowledged them (a plain "Submitted" one is not activity yet).
+    const cmp = (await db.query(`${COMPLAINT_SELECT} WHERE c.student_id=$1 AND c.status<>'Submitted' AND c.updated_at>=$2 AND c.updated_at<$3 ORDER BY c.updated_at DESC LIMIT 100`, [id, start.toISOString(), end.toISOString()])).rows;
+    const cseen = (await db.query(`SELECT to_char(updated_at AT TIME ZONE 'Asia/Kolkata','YYYY-MM-DD') d, count(*)::int n FROM complaints
+      WHERE student_id=$1 AND status<>'Submitted' AND updated_at>=$2 GROUP BY 1`, [id, new Date(+at(today, '00:00') - 30 * 86_400_000).toISOString()])).rows;
+    const counts = new Map<string, number>();
+    for (const r of [...seen, ...cseen]) counts.set(r.d, (counts.get(r.d) ?? 0) + r.n);
+    const days = [{ day: today, count: counts.get(today) ?? 0 }, ...[...counts.keys()].filter(d => d < today).sort().reverse().map(d => ({ day: d, count: counts.get(d)! }))];
+    return { today, day, days, events: ev.map(eventDto), complaints: cmp.map(studentView) };
   });
 
   // Outpasses are distinct from the college-day verification and paper-leave workflows.
