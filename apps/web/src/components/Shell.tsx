@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type PointerEvent as ReactPointerEvent } from 'react';
-import { boundedPosition, captureLossCancels, dockTarget, pageTarget } from './gesture';
+import { boundedPosition, captureLossCancels, dockCompactState, dockTarget, pageTarget } from './gesture';
 import { currentTheme, setTheme, type Theme } from '../theme';
 
 const paths:Record<string,ReactNode>={
@@ -42,7 +42,7 @@ type ShellProps={children?:ReactNode;renderPage:(page:string)=>ReactNode;tab:str
 export function Shell({children,renderPage,tab,tabs,onTab,profile,onProfile,title='Student',detail,onBack,unread=0}:ShellProps){
  const [compact,setCompact]=useState(false);
  const body=useRef<HTMLDivElement>(null),viewport=useRef<HTMLDivElement>(null),track=useRef<HTMLDivElement>(null),layer=useRef<HTMLDivElement>(null),nav=useRef<HTMLElement>(null);
- const gesture=useRef<Gesture|null>(null),suppressClick=useRef(false),scrolls=useRef(new Map<string,number>());
+ const gesture=useRef<Gesture|null>(null),suppressClick=useRef(false),scrolls=useRef(new Map<string,number>()),anchors=useRef(new Map<string,number>());
  const frame=useRef<number>(0),finishTimer=useRef<number>(0),pendingFinish=useRef<(()=>void)|null>(null),settlingElement=useRef<HTMLElement|null>(null),previousDetail=useRef<string|null>(null),painted=useRef(0);
  const current=useRef({tab,tabs,detail,onTab,onBack});current.current={tab,tabs,detail,onTab,onBack};
  const index=Math.max(0,tabs.indexOf(tab));
@@ -183,9 +183,10 @@ export function Shell({children,renderPage,tab,tabs,onTab,profile,onProfile,titl
   if(captureLossCancels(e.target,e.currentTarget,e.pointerId,gesture.current?.id,e.currentTarget.hasPointerCapture(e.pointerId)))end(e,true);
  };
  const scroll=(name:string,el:HTMLElement)=>{
-  const y=el.scrollTop,previous=scrolls.current.get(name)??0;scrolls.current.set(name,y);
+  const next=dockCompactState(compact,el.scrollTop,scrolls.current.get(name)??0,anchors.current.get(name)??0,el.scrollHeight-el.clientHeight);
+  scrolls.current.set(name,next.y);anchors.current.set(name,next.anchor);
   if(name!==tab||detail||gesture.current?.axis==='x')return;
-  if(y<24)setCompact(false);else if(Math.abs(y-previous)>5)setCompact(y>previous);
+  if(next.compact!==compact)setCompact(next.compact);
  };
 
  return <div className="app-shell">
