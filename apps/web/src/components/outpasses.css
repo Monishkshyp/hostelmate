@@ -1,0 +1,20 @@
+.outpass-times{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+.outpass-form,.outpass-form fieldset,.outpass-form label{min-width:0;max-width:100%}
+.outpass-form fieldset{border:0;padding:0;margin:0;width:100%}
+.outpass-form input,.outpass-form textarea{display:block;box-sizing:border-box;width:100%;min-width:0;max-width:100%}
+.outpass-form input[type=date],.outpass-form input[type=time]{appearance:none;-webkit-appearance:none;min-inline-size:0;inline-size:100%;max-inline-size:100%;text-align:left}
+.outpass-form input::-webkit-date-and-time-value{min-width:0;text-align:left}
+.outpass-form input::-webkit-datetime-edit{min-width:0;padding:0}
+.outpass-form [aria-invalid=true]{border-color:#d68e8e}
+.outpass-field-error{display:block;color:#f2b4b4;font-size:12px;line-height:1.5;margin:-4px 0 12px;overflow-wrap:anywhere}
+.outpass-errors{border:1px solid #734f4f;border-radius:12px;padding:14px;margin:14px 0;color:#f2b4b4;font-size:13px}
+.outpass-errors .text-button{display:block;text-align:left;font-size:12px;line-height:1.5;color:inherit;white-space:normal;padding:8px 0;min-height:36px}
+.outpass-form .error-banner{margin:14px 0}
+@media(max-width:380px){.outpass-times{grid-template-columns:minmax(0,1fr);gap:0}}
+.outpass-card{margin-top:18px;overflow-wrap:anywhere}
+.outpass-card h2{min-width:0}
+.outpass-card>.row{gap:12px;align-items:flex-start}
+.outpass-card .badge{flex-shrink:0}
+.outpass-warning{margin-top:14px;color:#f2b4b4;font-size:13px}
+.outpass-details summary{cursor:pointer;color:var(--muted,#aaa)}
+.outpass-card a{color:inherit;text-decoration:underline}

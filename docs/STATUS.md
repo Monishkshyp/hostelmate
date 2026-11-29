@@ -232,3 +232,8 @@ the origin-key/HTTPS checks. No proxy ranges were broadened. Live checks passed 
 an independent AWS-host client, including spoofed headers. Isolated actual-Nginx IPv4/IPv6 and rejection
 tests passed. Home Wi-Fi recheck and shared-campus-IP load remain pending. Probe disabled/keys removed;
 public health/CSRF 200, probe 404. See CLIENT-IP-CHECK.md. Main remains unchanged.
+
+## Outpasses (integration branch `feat/outpasses-integration`)
+
+- PRs #7/#14 merged onto the secured staging-readiness base locally; migration `004_outpasses.sql` must apply after 011 and grants must be re-applied (`outpasses` is in `runtime-grants.sql`).
+- Not deployed, not applied to staging, not independently reviewed. See `docs/OUTPASSES.md`.

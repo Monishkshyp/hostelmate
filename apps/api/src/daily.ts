@@ -22,21 +22,27 @@ export async function dailyRoster(db: Q, now: Date, hostel?: string, student?: s
     WHERE st.status='active' AND ($2::text IS NULL OR sa.hostel_id=$2) AND ($3::uuid IS NULL OR st.id=$3)
     ORDER BY sa.hostel_id, sa.room, st.name`, [day, hostel ?? null, student ?? null])).rows;
   const ids = rows.map(r => r.id);
-  const events = ids.length ? (await db.query(`SELECT student_id, action, occurred_at, flags FROM gate_events
-    WHERE student_id=ANY($1::uuid[]) AND occurred_at >= $2 AND occurred_at < $3 ORDER BY occurred_at, received_at`, [ids, start.toISOString(), end.toISOString()])).rows : [];
+  const events = ids.length ? (await db.query(`SELECT e.student_id,e.action,e.outpass_id,e.occurred_at,e.flags,p.planned_out FROM gate_events e LEFT JOIN outpasses p ON p.id=e.outpass_id
+    WHERE e.student_id=ANY($1::uuid[]) AND e.occurred_at >= $2 AND e.occurred_at < $3 ORDER BY e.occurred_at,e.received_at`, [ids, start.toISOString(), end.toISOString()])).rows : [];
   const notes = ids.length ? (await db.query(`SELECT student_id, note, created_at FROM followup_notes WHERE student_id=ANY($1::uuid[]) AND day=$2 ORDER BY created_at DESC`, [ids, day])).rows : [];
+  const away = ids.length ? (await db.query(`SELECT id,student_id,planned_in,destination FROM outpasses
+    WHERE student_id=ANY($1::uuid[]) AND departed_at<=$2 AND (returned_at IS NULL OR returned_at>$2)`,[ids,now.toISOString()])).rows:[];
   const roster = rows.map(r => {
     // Skewed offline/device events stay visible in activity but cannot close an obligation automatically.
     const ev = events.filter(e => e.student_id === r.id && !e.flags?.clockSkewSeconds && !e.flags?.reviewRequired);
     const departures = ev.filter(e => e.action === 'OUT_COLLEGE' && +new Date(e.occurred_at) <= +now);
     const departure = departures[0];
-    const lastOut = departures.at(-1);
-    const returned = ev.filter(e => e.action === 'IN_HOSTEL' && +new Date(e.occurred_at) <= +now && (!lastOut || +new Date(e.occurred_at) > +new Date(lastOut.occurred_at))).at(-1);
+    const lastOut = ev.filter(e=>['OUT_COLLEGE','OUTPASS_DEPARTURE'].includes(e.action) && +new Date(e.occurred_at)<=+now).at(-1);
+    const pass=away.find(p=>p.student_id===r.id);
+    const returned = ev.filter(e => ['IN_HOSTEL','OUTPASS_RETURN'].includes(e.action) && +new Date(e.occurred_at) <= +now && (!lastOut || +new Date(e.occurred_at) > +new Date(lastOut.occurred_at) || e.action==='OUTPASS_RETURN' && e.outpass_id===lastOut.outpass_id && +new Date(e.occurred_at)===+new Date(lastOut.occurred_at))).at(-1);
     const morning = r.on_leave ? 'on_leave' : !collegeDay ? 'not_required' : departure ? (+new Date(departure.occurred_at) <= +at(day,'08:15') ? 'verified' : 'verified_late') : r.declaration_timely ? 'staying_back' : 'not_verified';
-    const evening = r.on_leave ? 'on_leave' : returned ? (+new Date(returned.occurred_at) <= +at(day,'20:30') ? 'returned' : 'returned_late') : 'not_verified';
+    const returnDeadline=returned?.action==='OUTPASS_RETURN' ? at(dayAt(new Date(returned.planned_out)),'21:00'):at(day,'20:30');
+    const evening = r.on_leave ? 'on_leave' : pass ? 'outpass' : returned ? (+new Date(returned.occurred_at) <= +returnDeadline ? 'returned' : 'returned_late') : 'not_verified';
     return { id:r.id, name:r.name, roll:r.roll_no, email:r.email, room:r.room, hostelId:r.hostel_id, hostel:r.hostel,
       morning, evening, departureAt:departure ? new Date(departure.occurred_at).toISOString():null,
       returnAt:returned ? new Date(returned.occurred_at).toISOString():null, onLeave:r.on_leave,
+      outpass:pass ? {id:pass.id,destination:pass.destination,dueAt:new Date(pass.planned_in).toISOString()}:null,
+      needsOutpassFollowup:!!pass && +now>+new Date(pass.planned_in),
       declaration:r.declaration_at ? { reason:r.declaration_reason, timely:r.declaration_timely, at:new Date(r.declaration_at).toISOString() }:null,
       note:notes.find(n=>n.student_id===r.id)?.note ?? null,
       needsMorningFollowup:collegeDay && +now >= +at(day,'08:30') && morning === 'not_verified' && !returned,
@@ -55,6 +61,11 @@ export async function createNotice(db: Q, p: { audience:string; studentId?:strin
 export async function processDaily(db: Db, now: Date) {
   const data = await dailyRoster(db, now), {day} = data;
   for (const r of data.roster) {
+    if(r.needsOutpassFollowup && r.outpass){
+      for(const audience of ['student','security'])await createNotice(db,{audience,studentId:audience==='student'?r.id:undefined,hostelId:r.hostelId,
+        key:`outpass:${r.outpass.id}:overdue:${audience}`,kind:'outpass_overdue',title:'Outpass return is overdue',
+        body:audience==='student'?'Your planned return time has passed. Verify your outpass return at the gate.':`${r.name} · Room ${r.room}: planned outpass return time has passed.`,now});
+    }
     const resolvedMorning = r.morning !== 'not_verified' || !!r.returnAt, resolvedEvening = r.evening !== 'not_verified';
     if (resolvedMorning || resolvedEvening) await db.query(`UPDATE notifications SET resolved_at=$2 WHERE student_id=$1 AND resolved_at IS NULL AND
       ((kind IN ('morning_reminder','departure_missing') AND $3) OR (kind='evening_reminder' AND $4)) AND dedupe_key LIKE $5`, [r.id,now.toISOString(),resolvedMorning,resolvedEvening,`daily:${day}:%`]);
