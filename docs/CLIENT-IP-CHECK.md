@@ -25,7 +25,9 @@ answers 404 for anything else. Automated tests cover this against simulated prox
    returns 404, and discard the key.
 
 ## If it fails
-- `ip` is a `10.x` address on both networks: the CloudFront hop is outside `TRUSTED_PROXIES`. Find the hop's
-  subnet (it is the address that appears) and review adding exactly that range, or use a CloudFront-supplied
-  viewer-address header with explicit trust rules. Re-run this check after any change.
+- A private address, the same address from both networks, or any mismatch means **fail**. Inspect the actual
+  proxy chain and trust configuration before changing anything. The current inventory places the CloudFront
+  origin ENIs in `10.42.10.0/24` and `10.42.11.0/24`, which are already trusted; a failed result is not by
+  itself evidence that a subnet should be added. Do not widen `TRUSTED_PROXIES` blindly. Re-run after a reviewed
+  proxy/config fix.
 - Forged value appears: stop and review the proxy chain before the demo.
