@@ -1,7 +1,8 @@
 import {before,after,test} from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
-import {buildApp} from '../src/app.ts';
+import {authorizeFixtureAdmin} from './helpers/admin.ts';
+import {buildApp} from './helpers/browser.ts';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {loadConfig,ROOT} from '../src/config.ts';
@@ -14,7 +15,7 @@ import {at,dailyRoster,processDaily} from '../src/daily.ts';
 
 const SECRET='outpass-test-only-secret',DAY='2026-11-27';
 let db:Db,app:Awaited<ReturnType<typeof buildApp>>,keys:Record<string,string>,admin:Client,guard:Client,other:Client;
-const people:Record<string,{client:Client;id:string;pin:string}>={};
+const people:Record<string,{client:Client;id:string;pin:string;roll:string}>={};
 class Client{
  cookie='';
  async call(method:string,url:string,payload:any={},headers:any={}){
@@ -30,14 +31,15 @@ async function register(email:string){
  const c=new Client();ok(await c.post('/api/auth/otp/request',{email}));
  const mail=(await db.query('SELECT body FROM dev_outbox WHERE to_email=$1 ORDER BY id DESC LIMIT 1',[email])).rows[0].body;
  ok(await c.post('/api/auth/otp/verify',{email,code:mail.match(/code is (\d{6})/)[1]}));
- ok(await c.post('/api/auth/password',{password:'An outpass demo password'}));return c;
+ ok(await c.post('/api/auth/password',{password:'An outpass demo password'}));await authorizeFixtureAdmin(db,SECRET,c.cookie);return c;
 }
 const clock=async(time:string,day=DAY)=>ok(await admin.post('/api/admin/demo-clock',{instant:`${day}T${time}+05:30`}));
 const details=(more:any={})=>({clientId:randomUUID(),day:DAY,timeOut:'17:00',timeIn:'21:00',contactPhone:'0000000000',destination:'Demo town',purpose:'Shopping',companionName:'',companionPhone:'',...more});
 const create=async(name:string,more:any={})=>ok(await people[name].client.post('/api/student/outpasses',details(more))).outpass;
 const gate=(hostel='anna')=>({'x-kiosk-key':keys[`${hostel}-gate-1`]});
+const ident=(name:string)=>people[name].roll;
 async function identify(name:string,hostel='anna'){
- return ok(await new Client().post('/api/gate/identify',{pin:people[name].pin},gate(hostel)));
+ return ok(await new Client().post('/api/gate/identify',{pin:people[name].pin,identifier:ident(name)},gate(hostel)));
 }
 async function movement(name:string,action:string,outpassId:string,hostel='anna',captureOffset=0){
  const who=await identify(name,hostel),payload=JSON.parse(Buffer.from(who.ticket.split('.')[0],'base64url').toString());
@@ -49,8 +51,8 @@ before(async()=>{
  db=await openDb({memory:true,dataDir:cfg.dataDir});await migrate(db);keys=(await seedDemo(db,SECRET)).kioskKeys;app=await buildApp(cfg,db);
  admin=await register('admin@example.com');guard=await register('anna.security@example.com');other=await register('ktm.security@example.com');
  let n=0;for(const name of ['alex','sam','isha','mira','noah','leo','ava','ben']){
-  const client=await register(`${name}@example.com`),id=(await db.query('SELECT id FROM students WHERE email=$1',[`${name}@example.com`])).rows[0].id,pin=String(100001+n++);
-  await db.query(`INSERT INTO gate_pins(student_id,pin_hmac,status) VALUES($1,$2,'active')`,[id,hmac(SECRET,'pin',pin)]);people[name]={client,id,pin};
+  const client=await register(`${name}@example.com`),id=(await db.query('SELECT id FROM students WHERE email=$1',[`${name}@example.com`])).rows[0].id,roll=(await db.query('SELECT roll_no FROM students WHERE email=$1',[`${name}@example.com`])).rows[0].roll_no,pin=String(100001+n++);
+  await db.query(`INSERT INTO gate_pins(student_id,pin_hmac,status) VALUES($1,$2,'active')`,[id,hmac(SECRET,'pin',pin)]);people[name]={client,id,pin,roll};
  }
  await guard.post('/api/security/start-duty');await other.post('/api/security/start-duty');await clock('16:00:00');
 });
@@ -125,7 +127,7 @@ test('two concurrent identifications cannot create two departures; a forged or w
  const call=(ticket:string)=>new Client().post('/api/gate/action',{ticket,action:'OUTPASS_DEPARTURE',outpassId:p.id,clientEventId:randomUUID()},gate());
  const results=await Promise.all([call(one.ticket),call(two.ticket)]);assert.deepEqual(results.map(r=>r.status).sort(),[200,409]);
  assert.equal((await db.query('SELECT count(*)::int n FROM gate_events WHERE outpass_id=$1',[p.id])).rows[0].n,1);
- assert.equal((await new Client().post('/api/gate/identify',{pin:people.leo.pin},gate('ktm'))).status,401);
+ assert.equal((await new Client().post('/api/gate/identify',{pin:people.leo.pin,identifier:people.leo.roll},gate('ktm'))).status,401);
  const changed=one.ticket.split('.');const payload=JSON.parse(Buffer.from(changed[0],'base64url').toString());payload.outpassId=randomUUID();
  assert.equal((await call(Buffer.from(JSON.stringify(payload)).toString('base64url')+'.'+changed[1])).status,401);
  // A return the following day still records entry and is late; no cutoff blocks return.
@@ -164,11 +166,11 @@ test('an old queued departure cannot overwrite a later gate movement',async()=>{
 });
 
 
-test('upgrading a three-migration database preserves its existing immutable gate records',async()=>{
+test('upgrading a staging-shaped database (001-003 and 005-011, without 004) preserves its existing immutable gate records',async()=>{
  const legacy=await openDb({memory:true,dataDir:'/tmp/hostelmate-legacy-upgrade-test'});
  try{
   await legacy.exec('CREATE TABLE schema_migrations(name text PRIMARY KEY,applied_at timestamptz NOT NULL DEFAULT now())');
-  for(const name of ['001_init.sql','002_daily_loop.sql','003_gate_replay.sql']){
+  for(const name of (await fs.readdir(path.join(ROOT,'database/migrations'))).filter(n=>n.endsWith('.sql')&&n!=='004_outpasses.sql').sort()){
    await legacy.exec(await fs.readFile(path.join(ROOT,'database/migrations',name),'utf8'));
    await legacy.query('INSERT INTO schema_migrations(name) VALUES($1)',[name]);
   }

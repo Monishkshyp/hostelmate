@@ -739,7 +739,7 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
     }
     const pr = (await presenceFor(q, [p.student_id])).get(p.student_id)!;
     await q.query('DELETE FROM auth_failure_limits WHERE key_hash=$1',[identKey]); // a correct identification resets only that student's counter
-    const businessNow=await appNow(), outpass=await openOutpass(q,p.student_id,k.hostel_id,businessNow), iat=Date.now();
+    const businessNow=await appNow(q), outpass=await openOutpass(q,p.student_id,k.hostel_id,businessNow), iat=Date.now();
     const frozen=cfg.env!=='production' && !!(await q.query('SELECT 1 FROM demo_clock WHERE singleton=true')).rows.length;
     return { mode: 'action', student: { name: p.name, room: p.room, hostel: k.hostel_name }, presence: pr.presence,
              outpass: outpass ? outpassDto(outpass,businessNow) : null,
