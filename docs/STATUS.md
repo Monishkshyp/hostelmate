@@ -99,6 +99,17 @@ they are not exposed by the current UI. Remove them after the new workflow repla
 Authentication, OTP and gate failure budgets are persisted in the database and shared across API processes. Live event delivery remains in-process and therefore supports one API instance only. This is a local demonstration, not a tested
 1,000–2,000-user production deployment. The subsequent AWS preparation status is recorded below.
 
+## Complaints integration — 29 November 2026
+
+Persistent complaints replace the PR #15 prototype's local demo data: migration `012_complaints.sql`, student
+submission/history/reopening, guard status and notes, and live updates through the existing event stream. The
+server derives student, hostel and room from the session, scopes guards to their hostel, and requires the
+active duty phone for guard writes. Duplicate and retried submissions are de-duplicated and capped. Evidence:
+`apps/api/test/complaints.test.ts` (14 tests, also run against a real PostgreSQL 16) plus the existing suite.
+Limits and decisions are listed in [COMPLAINTS-CONTRACT.md](COMPLAINTS-CONTRACT.md). **Not deployed:** staging
+needs migration 012 applied by the migration role; the UI has not been tried on a physical phone or on staging.
+Outpasses are untouched.
+
 ## Touch capture regression — corrected 27 November
 
 The iPhone recording showed swipes stalling while tab taps worked. The parent handler incorrectly cancelled

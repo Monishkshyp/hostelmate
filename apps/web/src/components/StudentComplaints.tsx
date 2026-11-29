@@ -1,22 +1,12 @@
-import { useState, type FormEvent } from 'react';
-import { fmt } from '../api';
+import { useRef, useState, type FormEvent } from 'react';
+import { api, fmt, requestId, useLive } from '../api';
 import { Empty, Icon, Row } from './Shell';
 import {
-  INITIAL_DEMO_COMPLAINTS,
+  COMPLAINT_CATEGORIES as CATEGORIES,
   complaintBadgeTone,
-  normalizeHostelId,
   type ComplaintCategory,
   type ComplaintItem,
 } from './complaintsData';
-
-const CATEGORIES: ComplaintCategory[] = [
-  'Plumbing',
-  'Electrical',
-  'Wi-Fi / Network',
-  'Furniture / Door',
-  'Cleanliness',
-  'Other',
-];
 
 /** Matches `data.student` from GET /api/student/dashboard (`{ name, roll, room, hostel }`). */
 interface StudentComplaintsProps {
@@ -30,82 +20,64 @@ interface StudentComplaintsProps {
 }
 
 export function StudentComplaints({ student, onMessage }: StudentComplaintsProps) {
-  const hostelId = normalizeHostelId(student?.hostel);
-  const [items, setItems] = useState<ComplaintItem[]>(() => {
-    // Strictly scope to this student's own roll number (never another student in the same hostel/room).
-    return INITIAL_DEMO_COMPLAINTS.filter(
-      c => c.hostelId === hostelId && c.studentRoll === student.roll
-    );
-  });
+  // Complaints are loaded from the server for the signed-in student only; live updates refresh the list.
+  const { data, error, reload } = useLive<{ complaints: ComplaintItem[] }>('/api/student/complaints');
+  const items = data?.complaints ?? [];
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [category, setCategory] = useState<ComplaintCategory>('Plumbing');
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [reopenReason, setReopenReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  // One request ID per distinct draft: a retry after a dropped connection reuses it (server de-duplicates),
+  // while an edited draft gets a fresh one.
+  const attempt = useRef<{ id: string; sig: string } | null>(null);
 
   const selected = items.find(c => c.id === selectedId) ?? null;
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     const cleanTitle = title.trim();
     const cleanDesc = description.trim();
-    if (!cleanTitle || !cleanDesc) return;
-
-    const duplicate = items.some(
-      c =>
-        c.status !== 'Resolved' &&
-        c.category === category &&
-        c.title.toLowerCase() === cleanTitle.toLowerCase()
-    );
-    if (duplicate) {
-      onMessage('An open complaint with the same category and summary already exists for your room.');
-      return;
+    if (busy || !cleanTitle || !cleanDesc) return;
+    const sig = JSON.stringify([category, cleanTitle, cleanDesc]);
+    if (!attempt.current || attempt.current.sig !== sig) attempt.current = { id: requestId(), sig };
+    setBusy(true);
+    try {
+      const r = await api<{ complaint: ComplaintItem; duplicate: boolean }>('POST', '/api/student/complaints', {
+        clientId: attempt.current.id,
+        category,
+        title: cleanTitle,
+        description: cleanDesc,
+      });
+      attempt.current = null;
+      setTitle('');
+      setDescription('');
+      setSelectedId(r.complaint.id);
+      onMessage(r.duplicate ? 'That complaint was already recorded.' : 'Complaint sent to hostel security.');
+      await reload();
+    } catch (err: any) {
+      onMessage(err?.status ? err.message : 'Could not reach the server. Nothing was lost on your side; try again when you are connected.');
+    } finally {
+      setBusy(false);
     }
-
-    const now = new Date().toISOString();
-    const created: ComplaintItem = {
-      id: `cmp-demo-${Date.now()}`,
-      hostelId,
-      hostelName: student.hostel,
-      room: student.room,
-      studentId: 'demo-student',
-      studentName: student.name,
-      studentRoll: student.roll,
-      category,
-      title: cleanTitle,
-      description: cleanDesc,
-      status: 'Submitted',
-      createdAt: now,
-      updatedAt: now,
-      isDemo: true,
-    };
-
-    setItems(prev => [created, ...prev]);
-    setTitle('');
-    setDescription('');
-    setSelectedId(created.id);
-    onMessage('Demo complaint recorded locally. Hostel security will update progress once backend wiring lands.');
   };
 
-  const handleReopen = (e: FormEvent) => {
+  const handleReopen = async (e: FormEvent) => {
     e.preventDefault();
-    if (!selected || !reopenReason.trim()) return;
-    const now = new Date().toISOString();
-    setItems(prev =>
-      prev.map(c =>
-        c.id === selected.id
-          ? {
-              ...c,
-              status: 'Reopen requested',
-              reopenReason: reopenReason.trim(),
-              updatedAt: now,
-            }
-          : c
-      )
-    );
-    setReopenReason('');
-    onMessage('Reopen request recorded in demo state. Security will review the issue.');
+    if (busy || !selected || !reopenReason.trim()) return;
+    setBusy(true);
+    try {
+      await api('POST', `/api/student/complaints/${selected.id}/reopen`, { reason: reopenReason.trim() });
+      setReopenReason('');
+      onMessage('Reopen request sent. Security will review the issue.');
+      await reload();
+    } catch (err: any) {
+      onMessage(err?.status ? err.message : 'Could not reach the server. Try again when you are connected.');
+    } finally {
+      setBusy(false);
+    }
   };
 
   if (selected) {
@@ -122,7 +94,6 @@ export function StudentComplaints({ student, onMessage }: StudentComplaintsProps
 
         <div className="row" style={{ marginBottom: 16 }}>
           <span className={`badge ${complaintBadgeTone(selected.status)}`}>{selected.status}</span>
-          <span className="badge grey">Demo data</span>
         </div>
 
         <div className="panel">
@@ -173,7 +144,7 @@ export function StudentComplaints({ student, onMessage }: StudentComplaintsProps
                 onChange={e => setReopenReason(e.target.value)}
                 placeholder="Describe why the issue needs another look"
               />
-              <button className="block" type="submit">
+              <button className="block" type="submit" disabled={busy}>
                 Request reopening
               </button>
             </form>
@@ -191,7 +162,7 @@ export function StudentComplaints({ student, onMessage }: StudentComplaintsProps
     <>
       <div className="kicker">
         <Icon name="settings" />
-        DEMO PREVIEW · LOCAL STATE ONLY
+        HOSTEL MAINTENANCE
       </div>
       <h1 style={{ marginTop: 12, marginBottom: 8 }}>Complaints</h1>
       <p className="mute">
@@ -245,18 +216,21 @@ export function StudentComplaints({ student, onMessage }: StudentComplaintsProps
             placeholder="Describe the problem and where it is in your room"
           />
 
-          <button className="primary block" type="submit">
-            Submit complaint (Demo)
+          <button className="primary block" type="submit" disabled={busy}>
+            Submit complaint
           </button>
         </form>
       </div>
 
       <div className="section-title">
         <h2>Your complaints</h2>
-        <span>{items.length} demo records</span>
+        <span>{items.length} total</span>
       </div>
 
-      {!items.length ? (
+      {error && <p className="status-banner error-banner">Connection interrupted. The list may be out of date.</p>}
+      {!data ? (
+        <p className="mute">Loading your complaints…</p>
+      ) : !items.length ? (
         <Empty
           title="No complaints submitted"
           copy="Issues you report for your room will appear here with security status updates."

@@ -15,6 +15,7 @@ import { SESSION_POLICY,eligibleAccount,SessionFault,lockAccounts,readSession,to
 import { consumeOtpQuota, lockOtpSubject, clearDemoOtp, cleanupOtpState } from './otpSecurity.ts';
 import { devOutbox, type EmailProvider } from './email.ts';
 import { bus, publish, type LiveEvent } from './bus.ts';
+import { STATUSES, GUARD_TRANSITIONS, MAX_REOPENS, MAX_OPEN_PER_STUDENT, MAX_NEW_PER_HOUR, UUID, SERVICE_CONTACTS, COMPLAINT_SELECT, parseNew, parseOptionalText, clean, studentView, securityView } from './complaints.ts';
 import { clock, dayAt, at, validDay, dailyRoster, processDaily, createNotice } from './daily.ts';
 import { enrolmentCode, gatePin, hashPassword, passwordNeedsUpgrade, PASSWORD_MAX_LENGTH, hmac, normaliseCode, numericCode, randomToken, verifyPassword } from './crypto.ts';
 
@@ -1032,6 +1033,102 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
     const cleanup=()=>{if(closed)return;closed=true;clearInterval(ping);bus.off('live',on);closeStreams.delete(close);const left=(streamCounts.get(a.sessionId)??1)-1;if(left<=0)streamCounts.delete(a.sessionId);else streamCounts.set(a.sessionId,left);const acct=(accountStreams.get(a.accountId)??1)-1;if(acct<=0)accountStreams.delete(a.accountId);else accountStreams.set(a.accountId,acct);};
     const close=()=>{cleanup();reply.raw.end();};
     closeStreams.add(close);req.raw.on('close',cleanup);
+  });
+
+  // ---------- complaints (see docs/COMPLAINTS-CONTRACT.md) ----------
+  // Student identity, hostel and room come from the session and the current assignment, never from the body.
+  app.get('/api/student/complaints', { preHandler: need('student') }, async (req) => {
+    const rows = (await db.query(`${COMPLAINT_SELECT} WHERE c.student_id=$1 ORDER BY c.created_at DESC, c.id LIMIT 100`, [req.auth!.studentId])).rows;
+    return { complaints: rows.map(studentView) };
+  });
+  app.post('/api/student/complaints', { preHandler: need('student') }, async (req, reply) => {
+    const v = parseNew(req.body);
+    if ('error' in v) return err(reply, 400, 'bad_complaint', v.error);
+    const now = await appNow();
+    let result: any;
+    try {
+      result = await authTx(req, async (q, a) => {
+        const asg = (await q.query('SELECT hostel_id, room FROM student_assignments WHERE student_id=$1 AND effective_to IS NULL', [a.studentId])).rows[0];
+        if (!asg) throw new SessionFault(403, 'forbidden', 'No active hostel assignment.');
+        const same = (await q.query(`${COMPLAINT_SELECT} WHERE c.student_id=$1 AND c.client_id=$2`, [a.studentId, v.clientId])).rows[0];
+        if (same) {
+          const identical = same.category === v.category && same.title === v.title && same.description === v.description;
+          return identical ? { duplicate: true, row: same } : { conflict: true };
+        }
+        const dup = (await q.query(`SELECT 1 FROM complaints WHERE student_id=$1 AND category=$2 AND lower(title)=lower($3) AND status<>'Resolved'`, [a.studentId, v.category, v.title])).rows.length;
+        if (dup) return { openDuplicate: true };
+        const counts = (await q.query(`SELECT count(*) FILTER (WHERE status<>'Resolved')::int open, count(*) FILTER (WHERE created_at>$2)::int recent FROM complaints WHERE student_id=$1`,
+          [a.studentId, new Date(+now - 3_600_000).toISOString()])).rows[0];
+        if (counts.open >= MAX_OPEN_PER_STUDENT || counts.recent >= MAX_NEW_PER_HOUR) return { limited: true };
+        const id = (await q.query(`INSERT INTO complaints(student_id,hostel_id,room,client_id,category,title,description,created_at,updated_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$8) RETURNING id`,
+          [a.studentId, asg.hostel_id, asg.room, v.clientId, v.category, v.title, v.description, now.toISOString()])).rows[0].id;
+        await audit(q, { ...a, hostelId: asg.hostel_id }, 'complaint.submitted', { complaintId: id, category: v.category });
+        await createNotice(q, { audience: 'security', hostelId: asg.hostel_id, key: `complaint:${id}:new`, kind: 'complaint', title: `New complaint: ${v.category}`, body: `Room ${asg.room}. ${v.title}`, now });
+        return { row: (await q.query(`${COMPLAINT_SELECT} WHERE c.id=$1`, [id])).rows[0], hostelId: asg.hostel_id, created: true };
+      }, ['student']);
+    } catch (e: any) { if (e?.code === '23505') return err(reply, 409, 'duplicate_open', 'You already have an open complaint with this title and category.'); throw e; }
+    if (result.conflict) return err(reply, 409, 'request_conflict', 'This request ID was already used for a different complaint.');
+    if (result.openDuplicate) return err(reply, 409, 'duplicate_open', 'You already have an open complaint with this title and category.');
+    if (result.limited) return err(reply, 429, 'complaint_limit', 'Too many open or recent complaints. Please wait or ask security.');
+    if (result.created) publish({ type: 'complaint', studentId: req.auth!.studentId, hostelId: result.hostelId });
+    return reply.code(result.created ? 201 : 200).send({ complaint: studentView(result.row), duplicate: !!result.duplicate });
+  });
+  app.post('/api/student/complaints/:id/reopen', { preHandler: need('student') }, async (req, reply) => {
+    const id = String((req.params as any).id), reason = clean((req.body as any)?.reason, true);
+    if (!UUID.test(id)) return err(reply, 404, 'not_found', 'Complaint not found.');
+    if (!reason || reason.length > 500) return err(reply, 400, 'bad_reason', 'Explain why it needs reopening (up to 500 characters).');
+    const now = await appNow();
+    let result: any;
+    try {
+      result = await authTx(req, async (q, a) => {
+        const c = (await q.query('SELECT * FROM complaints WHERE id=$1 AND student_id=$2 FOR UPDATE', [id, a.studentId])).rows[0];
+        if (!c) return { missing: true };
+        if (c.status === 'Reopen requested' && c.reopen_reason === reason) return { duplicate: true, hostelId: c.hostel_id };
+        if (c.status !== 'Resolved') return { invalid: c.status };
+        if (c.reopen_count >= MAX_REOPENS) return { limit: true };
+        await q.query(`UPDATE complaints SET status='Reopen requested', reopen_reason=$2, reopen_count=reopen_count+1, resolved_at=NULL, updated_at=$3 WHERE id=$1`, [id, reason, now.toISOString()]);
+        await audit(q, { ...a, hostelId: c.hostel_id }, 'complaint.reopen_requested', { complaintId: id });
+        await createNotice(q, { audience: 'security', hostelId: c.hostel_id, key: `complaint:${id}:reopen:${c.reopen_count + 1}`, kind: 'complaint', title: 'Complaint reopen requested', body: `Room ${c.room}. ${c.title}`, now });
+        return { hostelId: c.hostel_id, changed: true };
+      }, ['student']);
+    } catch (e: any) { if (e?.code === '23505') return err(reply, 409, 'duplicate_open', 'You already have an open complaint with this title and category.'); throw e; }
+    if (result.missing) return err(reply, 404, 'not_found', 'Complaint not found.');
+    if (result.invalid) return err(reply, 409, 'invalid_transition', `A ${result.invalid} complaint cannot be reopened.`);
+    if (result.limit) return err(reply, 409, 'reopen_limit', 'This complaint has been reopened too many times. Ask security in person.');
+    if (result.changed) publish({ type: 'complaint', studentId: req.auth!.studentId, hostelId: result.hostelId });
+    const row = (await db.query(`${COMPLAINT_SELECT} WHERE c.id=$1 AND c.student_id=$2`, [id, req.auth!.studentId])).rows[0];
+    return { complaint: studentView(row), duplicate: !!result.duplicate };
+  });
+  // Reading is hostel-scoped for any security account; writing needs the active duty phone (see below).
+  app.get('/api/security/complaints', { preHandler: need('security') }, async (req) => {
+    const rows = (await db.query(`${COMPLAINT_SELECT} WHERE c.hostel_id=$1 ORDER BY (c.status='Resolved'), c.updated_at DESC, c.id LIMIT 200`, [req.auth!.hostelId])).rows;
+    return { complaints: rows.map(securityView), serviceContacts: SERVICE_CONTACTS };
+  });
+  app.post('/api/security/complaints/:id/status', { preHandler: [security, requireDuty] }, async (req, reply) => {
+    const id = String((req.params as any).id), b = ((req.body && typeof req.body === 'object') ? req.body : {}) as any;
+    if (!UUID.test(id)) return err(reply, 404, 'not_found', 'Complaint not found in this hostel.');
+    if (!STATUSES.includes(b.status)) return err(reply, 400, 'bad_status', 'Choose a valid status.');
+    const studentUpdate = parseOptionalText(b.studentUpdate, 500), privateNote = parseOptionalText(b.privateSecurityNote, 1000);
+    if (typeof studentUpdate === 'object' && studentUpdate && 'error' in studentUpdate || typeof privateNote === 'object' && privateNote && 'error' in privateNote)
+      return err(reply, 400, 'bad_note', 'Student update up to 500 characters; private note up to 1000.');
+    const now = await appNow();
+    const result = await dutyTx(req, async q => {
+      const a = req.auth!;
+      const c = (await q.query('SELECT * FROM complaints WHERE id=$1 AND hostel_id=$2 FOR UPDATE', [id, a.hostelId])).rows[0];
+      if (!c) return { missing: true };
+      if (!(GUARD_TRANSITIONS as any)[c.status]?.includes(b.status)) return { invalid: c.status };
+      const su = studentUpdate === undefined ? c.student_update : studentUpdate, pn = privateNote === undefined ? c.private_security_note : privateNote;
+      await q.query(`UPDATE complaints SET status=$2, student_update=$3, private_security_note=$4, last_updated_by=$5, updated_at=$6, resolved_at=CASE WHEN $2='Resolved' THEN $6::timestamptz ELSE NULL END WHERE id=$1`,
+        [id, b.status, su, pn, a.accountId, now.toISOString()]);
+      await audit(q, { ...a, studentId: c.student_id }, 'complaint.status', { complaintId: id, from: c.status, to: b.status });
+      await createNotice(q, { audience: 'student', studentId: c.student_id, hostelId: c.hostel_id, key: `complaint:${id}:${b.status}:${+now}`, kind: 'complaint', title: `Complaint ${b.status.toLowerCase()}`, body: su ? `${c.title}. ${su}` : c.title, now });
+      return { studentId: c.student_id, hostelId: c.hostel_id };
+    });
+    if (result.missing) return err(reply, 404, 'not_found', 'Complaint not found in this hostel.');
+    if (result.invalid) return err(reply, 409, 'invalid_transition', `A ${result.invalid} complaint cannot move to ${b.status}.`);
+    publish({ type: 'complaint', studentId: result.studentId, hostelId: result.hostelId });
+    const row = (await db.query(`${COMPLAINT_SELECT} WHERE c.id=$1`, [id])).rows[0];
+    return { complaint: securityView(row) };
   });
 
   // ---------- built frontend (same origin) ----------

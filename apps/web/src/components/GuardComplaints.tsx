@@ -1,44 +1,33 @@
 import { useState, type FormEvent } from 'react';
-import { fmt } from '../api';
+import { api, fmt, useLive } from '../api';
 import { Empty, Icon, Row } from './Shell';
 import {
-  INITIAL_DEMO_COMPLAINTS,
+  GUARD_NEXT,
   complaintBadgeTone,
   contactForCategory,
   type ComplaintItem,
   type ComplaintStatus,
+  type ServiceContact,
 } from './complaintsData';
 
-const GUARD_STATUS_OPTIONS: ComplaintStatus[] = [
-  'Submitted',
-  'Acknowledged',
-  'Work in progress',
-  'Resolved',
-];
-
 interface GuardComplaintsProps {
-  hostelId: 'anna' | 'ktm';
   hostelName: string;
   dutyActive: boolean;
   onMessage: (msg: string) => void;
 }
 
-export function GuardComplaints({
-  hostelId,
-  hostelName,
-  dutyActive,
-  onMessage,
-}: GuardComplaintsProps) {
-  const [items, setItems] = useState<ComplaintItem[]>(() =>
-    INITIAL_DEMO_COMPLAINTS.filter(c => c.hostelId === hostelId)
-  );
+/** Hostel scope is enforced by the server from the signed-in guard account; nothing here selects a hostel. */
+export function GuardComplaints({ hostelName, dutyActive, onMessage }: GuardComplaintsProps) {
+  const { data, error, reload } = useLive<{ complaints: ComplaintItem[]; serviceContacts: ServiceContact[] }>('/api/security/complaints');
+  const scopedItems = data?.complaints ?? [];
+  const contacts = data?.serviceContacts ?? [];
   const [filter, setFilter] = useState<'Open' | 'All' | 'Resolved'>('Open');
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [draftStatus, setDraftStatus] = useState<ComplaintStatus>('Submitted');
+  const [draftStatus, setDraftStatus] = useState<ComplaintStatus>('Acknowledged');
   const [draftStudentUpdate, setDraftStudentUpdate] = useState('');
   const [draftPrivateNote, setDraftPrivateNote] = useState('');
+  const [busy, setBusy] = useState(false);
 
-  const scopedItems = items.filter(c => c.hostelId === hostelId);
   const openCount = scopedItems.filter(c => c.status !== 'Resolved').length;
   const visibleItems = scopedItems.filter(c => {
     if (filter === 'Open') return c.status !== 'Resolved';
@@ -47,47 +36,49 @@ export function GuardComplaints({
   });
 
   const selected = scopedItems.find(c => c.id === selectedId) ?? null;
+  const nextOptions = selected ? GUARD_NEXT[selected.status] : [];
 
   const openComplaint = (item: ComplaintItem) => {
     setSelectedId(item.id);
-    setDraftStatus(item.status === 'Reopen requested' ? 'Acknowledged' : item.status);
+    setDraftStatus(GUARD_NEXT[item.status][0] ?? item.status);
     setDraftStudentUpdate(item.studentUpdate ?? '');
     setDraftPrivateNote(item.privateSecurityNote ?? '');
   };
 
-  const handleUpdate = (e: FormEvent) => {
+  const handleUpdate = async (e: FormEvent) => {
     e.preventDefault();
-    if (!selected) return;
+    if (!selected || busy) return;
     if (!dutyActive) {
       onMessage('Start duty on this phone before updating complaint status.');
       return;
     }
-    const now = new Date().toISOString();
-    setItems(prev =>
-      prev.map(c =>
-        c.id === selected.id
-          ? {
-              ...c,
-              status: draftStatus,
-              studentUpdate: draftStudentUpdate.trim() || undefined,
-              privateSecurityNote: draftPrivateNote.trim() || undefined,
-              updatedAt: now,
-            }
-          : c
-      )
-    );
-    onMessage(`Demo complaint updated to "${draftStatus}".`);
+    setBusy(true);
+    try {
+      await api('POST', `/api/security/complaints/${selected.id}/status`, {
+        status: draftStatus,
+        studentUpdate: draftStudentUpdate,
+        privateSecurityNote: draftPrivateNote,
+      });
+      onMessage(`Complaint updated to "${draftStatus}".`);
+      setSelectedId(null);
+      await reload();
+    } catch (err: any) {
+      onMessage(err?.status ? err.message : 'Could not reach the server. The update was not saved; try again.');
+      await reload();
+    } finally {
+      setBusy(false);
+    }
   };
 
   if (selected) {
-    const contact = contactForCategory(selected.category);
-    const telHref = `tel:${contact.phone.replace(/[^+\d]/g, '')}`;
+    const contact = contactForCategory(contacts, selected.category);
+    const telHref = contact ? `tel:${contact.phone.replace(/[^+\d]/g, '')}` : '#';
 
     return (
       <>
         <div className="kicker">
           <Icon name="shield" />
-          {hostelName} · DEMO COMPLAINT
+          {hostelName} · COMPLAINT
         </div>
         <h1 style={{ marginTop: 12, marginBottom: 6 }}>{selected.title}</h1>
         <p className="small mute" style={{ marginBottom: 14 }}>
@@ -114,7 +105,7 @@ export function GuardComplaints({
           </div>
         )}
 
-        <div className="panel">
+        {contact && <div className="panel">
           <h2>Relevant service contact</h2>
           <p className="small mute">
             Fictional demo contact for {selected.category.toLowerCase()} issues. Official college numbers will replace demo contacts once supplied.
@@ -150,18 +141,18 @@ export function GuardComplaints({
             <Icon name="shield" />
             <span>Call {contact.role.toLowerCase()} (Demo)</span>
           </a>
-        </div>
+        </div>}
 
         <div className="panel">
           <h2>Update progress</h2>
-          <form onSubmit={handleUpdate}>
+          {!nextOptions.length ? <p className="small mute">Resolved complaints can only be reopened by the student.</p> : <form onSubmit={handleUpdate}>
             <label htmlFor="guard-cmp-status">Status</label>
             <select
               id="guard-cmp-status"
               value={draftStatus}
               onChange={e => setDraftStatus(e.target.value as ComplaintStatus)}
             >
-              {GUARD_STATUS_OPTIONS.map(st => (
+              {nextOptions.map(st => (
                 <option key={st} value={st}>
                   {st}
                 </option>
@@ -171,7 +162,7 @@ export function GuardComplaints({
             <label htmlFor="guard-cmp-public">Student-visible update (optional)</label>
             <textarea
               id="guard-cmp-public"
-              maxLength={300}
+              maxLength={500}
               value={draftStudentUpdate}
               onChange={e => setDraftStudentUpdate(e.target.value)}
               placeholder="Visible to the student, e.g. Plumber scheduled for 10 AM"
@@ -180,16 +171,16 @@ export function GuardComplaints({
             <label htmlFor="guard-cmp-private">Private security note (guards only)</label>
             <textarea
               id="guard-cmp-private"
-              maxLength={300}
+              maxLength={1000}
               value={draftPrivateNote}
               onChange={e => setDraftPrivateNote(e.target.value)}
               placeholder="Internal handoff note; never shown to students"
             />
 
-            <button className="primary block" type="submit" disabled={!dutyActive}>
-              Save status update (Demo)
+            <button className="primary block" type="submit" disabled={!dutyActive || busy}>
+              Save status update
             </button>
-          </form>
+          </form>}
           {!dutyActive && (
             <p className="status-banner" style={{ marginTop: 12 }}>
               Start duty on this phone before making changes.
@@ -208,7 +199,7 @@ export function GuardComplaints({
     <>
       <div className="kicker">
         <Icon name="shield" />
-        {hostelName} · DEMO DATA
+        {hostelName}
       </div>
       <h1 style={{ marginTop: 12, marginBottom: 8 }}>Complaints</h1>
       <p className="mute">
@@ -222,7 +213,7 @@ export function GuardComplaints({
         </div>
         <div className="stat">
           <strong>{scopedItems.length}</strong>
-          <span>Total demo items</span>
+          <span>Total complaints</span>
         </div>
       </div>
 
@@ -238,7 +229,10 @@ export function GuardComplaints({
         ))}
       </div>
 
-      {!visibleItems.length ? (
+      {error && <p className="status-banner error-banner">Connection interrupted. The list may be out of date.</p>}
+      {!data ? (
+        <p className="mute">Loading complaints…</p>
+      ) : !visibleItems.length ? (
         <Empty
           title="No complaints in this view"
           copy="Switch filters or check back when students report an issue."
