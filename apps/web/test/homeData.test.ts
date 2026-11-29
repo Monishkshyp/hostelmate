@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dateLabel, dayEntries, greetingFor, sourceFor, splitTime ,dayOptions,dayLabel,complaintChip} from '../src/components/homeData.ts';
+import { dateLabel, dayEntries, greetingFor, sourceFor, splitTime ,dayOptions,dayLabel,complaintChip,noticeCategory,istDayOf} from '../src/components/homeData.ts';
 
 test('greeting follows Indian time, not the device time zone',()=>{
  assert.equal(greetingFor('2026-11-29T03:00:00Z'),'Good morning');   // 08:30 IST
@@ -50,4 +50,15 @@ test('complaints appear in Your day with a status chip; their inbox notices are 
   assert.deepEqual(complaintChip('Submitted'), { label: 'Sent', tone: 'amber', live: true });
   assert.equal(complaintChip('Acknowledged').tone, 'green');
   assert.equal(complaintChip('Resolved').live, false);
+});
+
+test('every notice kind maps to a labelled, coloured category the inbox can show', () => {
+  assert.deepEqual(noticeCategory('complaint'), { label: 'Complaint', tone: 'blue', icon: 'chat' });
+  assert.equal(noticeCategory('mess').label, 'Mess');
+  assert.equal(noticeCategory('parcel').label, 'Parcel');
+  assert.equal(noticeCategory('declaration').label, 'Staying back');
+  assert.equal(noticeCategory('outpass_overdue').label, 'Outpass');
+  assert.equal(noticeCategory('morning_reminder').label, 'Reminder');
+  assert.equal(noticeCategory('something_new').label, 'Update');
+  assert.equal(istDayOf('2026-11-29T19:00:00Z'), '2026-11-30');
 });
