@@ -1,4 +1,39 @@
-# Implementation status — 27 November 2026
+# Implementation status
+
+## Current state — 30 November 2026 (showcase day)
+
+Live staging runs release `a89b6cb` (tip of `chore/staging-readiness` at deploy time) on the AWS Free plan.
+Database migrations 001–013 are all applied; none were added on 30 November. Automated tests: 160 pass.
+The sections below are a dated log; where they disagree with this section, this section wins.
+
+Delivered since 29 November (PRs #28–#37, all merged into `chore/staging-readiness`, deployed by hand):
+
+- **Student:** confirm-password box on sign-up; Home "Your day" shows complaint chips (Sent, blinking yellow, then
+  Acknowledged in green and so on); Activity shows a complaint only after the guard acknowledges it; mess notices
+  are not shown in Activity or Your day; tapping an inbox item opens the right page (including the right complaint).
+- **Inbox:** category icon, colour and label per notice, Today/Yesterday day groups, filter chips, unread emphasis.
+- **Gate:** "Roll number" label, Reset PIN, "Going to college" and "Return to hostel" each usable once per IST day
+  (server-enforced; the API answers 409 `already_out_today` or `already_in_today`, lock lifts at 00:01 next day),
+  plus "Outpass going out" and "Outpass coming in" buttons that follow the same once-a-day rule. Cancel on the
+  repeat-confirmation page returns to the actions.
+- **Navigation and layout:** floating dock with page labels (collapsed bar shows the current page), consistent
+  spacing, restyled dropdowns everywhere, and an iPhone keyboard fix that pins the app to the visual viewport
+  (confirmed on a phone by the owner).
+- **Admin:** reworked into coloured icon tiles, hostel cards with progress, short Recent activity, People search and
+  filters, gate cards with on-demand key management, and collapsible Settings sections. All admin API calls unchanged.
+- **Repository:** prepared for public release (cloud identifiers and the live address replaced with placeholders,
+  MIT licence added). `main` is unchanged and still lacks the security series and staging work.
+
+Checked: CI on every PR, 160 automated tests, deployed files byte-identical to local builds, health and ready
+endpoints, no crash restarts after install. Reviewed by the owner on a phone: dropdowns, inbox, admin screens and the keyboard fix.
+Not checked: behaviour under real load, real fingerprint/card hardware, SES delivery to arbitrary recipients
+(sandbox mode), mobile-data access (a 403 seen on one mobile network is unexplained; use Wi-Fi or a hotspot).
+
+Known follow-ups (not blockers for the demo): foundation template IAM follow-up, SES recipient verification, manual
+RDS snapshot, proper sender domain, closing stale stacked PRs, removing old local deploy worktrees, roster sync (#4),
+hosted deployment hardening (#5) and gate hardware (#6).
+
+## Historical log below (27 November onward)
 
 ## Working local application
 

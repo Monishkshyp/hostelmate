@@ -1,5 +1,9 @@
 # Demo handoff — 29 November 2026 (Asia/Kolkata)
 
+> **Updated 30 November 2026.** The parts below describing open PRs, heads and "pending review" were true on
+> 29 November and are kept only as history. For the current state see [STATUS](STATUS.md) and the release list in
+> [AWS-STAGING-RESULTS](AWS-STAGING-RESULTS.md). Current staging release: `a89b6cb`. Migrations: 13 of 13 applied.
+
 ## Goal and boundaries
 
 Prepare a repeatable fictional-data showcase for 30 November. Original broader demo date was 16 December;
@@ -13,7 +17,7 @@ Prepare a repeatable fictional-data showcase for 30 November. Original broader d
   prepare precise operator commands for the owner to run. Do not claim a live test passed from code inspection.
 - Preserve local edits and existing worktrees. Do not reset, clean or force-push to reconcile shallow history.
 
-## Exact GitHub state checked for this handoff
+## GitHub state on 29 November (historical; see STATUS for today)
 
 Repository: https://github.com/Monishkshyp/hostelmate
 
@@ -62,7 +66,7 @@ Active stacks:
 
 EC2: <ec2-instance-id>; one t3.small API host, Node 24.22.3.
 RDS: <rds-instance-id>; private/encrypted Single-AZ, retention one day,
-deletion protection enabled. Migrations through 011 applied; 012 is NOT deployed.
+deletion protection enabled. Migrations 001–013 are applied (updated 30 Nov).
 CloudFront: <cloudfront-distribution-id>. VPC origin: <vpc-origin-id>.
 Release bucket: hostelmate-staging-foundation-releases-bdpi6fdvlc78.
 Old foundation/edge rollback records remain; first foundation retained some bucket/log/secret resources.

@@ -76,3 +76,16 @@
   back, Gate PIN) and a "Your day" timeline; a header bell opens the Inbox. Guard, Mess, Admin, Gate and login use the
   same tokens. Appearance follows the device on first use and the choice is remembered when storage is available.
   Built on branch `ui-playground`; not merged or deployed without the owner's approval. Release 2ff5936 is the fallback.
+
+## Gate, activity and UI decisions (30 November 2026)
+
+- "Going to college" and "Return to hostel" are each allowed once per Indian-Standard-Time day per student. The server
+  enforces it (409 `already_out_today` / `already_in_today`); the lock lifts at 00:01 the next day. Outpass going out
+  and coming in are separate gate actions with their own once-per-outpass transitions.
+- Activity shows gate events and complaints. A complaint appears in Activity only after the guard acknowledges it;
+  Home "Your day" shows its live status chip from the moment it is sent. Mess announcements stay out of both lists.
+- Tapping an inbox item opens the related page (for a complaint, that complaint).
+- Admin work is read-mostly: overview, search and filters first; destructive actions (revoke PIN, rotate/revoke gate key,
+  sign out all devices) stay behind an explicit tap and always require a reason that goes to the audit log.
+- Dropdowns, spacing and navigation labels follow one shared style across student, guard, mess and admin screens.
+

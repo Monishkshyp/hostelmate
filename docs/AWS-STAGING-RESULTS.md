@@ -153,3 +153,21 @@ Deviations and leftovers:
 - Test data left on staging (fictional): the breakfast announcement, its lunch correction and the withdrawal, with their notices to the six Anna students.
 - Rollback targets on the host and in the bucket: `6308f02` and `5d3c667`. Rolling back the app does not require dropping the 013 columns.
 - Not tested: the mess correction screens on a physical phone, the 3-hour correction-window expiry, and the guard/complaints/outpass flows (unchanged code, not re-run).
+
+## Releases deployed on 30 November 2026
+
+Each release was packaged from a clean copy of `chore/staging-readiness`, checked (install, repo check, typecheck,
+build, tests), checked for pending migrations (read-only; 13 of 13 applied, none applied), uploaded to S3 and installed
+with `host-install.py`; the release ID was updated in the three config places with the old version backed up first.
+Account remained on the Free plan; no other AWS changes.
+
+| Release | PR | What changed | Checked live |
+| --- | --- | --- | --- |
+| `9b9ae53` | #33 | Complaint chips, inbox navigation, activity rules, gate once-per-day (out), Reset PIN | Health/ready 200, served files match build |
+| `abccacf` | #34 | Spacing, dropdown restyle, nav labels, keyboard fix, return-once-per-day, outpass gate buttons | Same; dropdown fix confirmed by owner on a phone |
+| `e286d3c` | #35 | Inbox redesign, last spacing fixes | Same; confirmed by owner on a phone |
+| `a89b6cb` | #36 | Admin dashboard rework | Same; 0 crash restarts, up after 84 s; owner checked admin tabs |
+
+Previous release IDs stay in the release bucket for rollback. Not checked in any of these: behaviour under real
+load or on real gate hardware.
+
