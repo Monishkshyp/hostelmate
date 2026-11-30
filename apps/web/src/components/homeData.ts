@@ -55,3 +55,18 @@ export function dayOptions(today:string,days:{day:string;count:number}[]){
  const older=days.map(d=>d.day).filter(d=>d<week[6]&&d<=today).sort().reverse();
  return [...week,...older].map(day=>({day,label:dayLabel(day,today),count:counts.get(day)??0}));
 }
+
+export type Tone='blue'|'amber'|'purple'|'teal'|'red'|'grey';
+/** What kind of notice this is, in plain words, with an icon and colour so the inbox can be scanned without reading. */
+export function noticeCategory(kind:string):{label:string;tone:Tone;icon:string}{
+ if(kind==='complaint')return {label:'Complaint',tone:'blue',icon:'chat'};
+ if(kind==='mess')return {label:'Mess',tone:'amber',icon:'meal'};
+ if(kind==='parcel')return {label:'Parcel',tone:'purple',icon:'parcel'};
+ if(kind==='declaration')return {label:'Staying back',tone:'teal',icon:'calendar'};
+ if(kind==='followup')return {label:'Follow-up',tone:'red',icon:'warning'};
+ if(kind.startsWith('outpass'))return {label:'Outpass',tone:'red',icon:'exit'};
+ if(kind.endsWith('_reminder'))return {label:'Reminder',tone:'grey',icon:'clock'};
+ return {label:'Update',tone:'grey',icon:'inbox'};
+}
+/** IST calendar day (YYYY-MM-DD) of an instant. */
+export const istDayOf=(iso:string)=>new Intl.DateTimeFormat('en-CA',{timeZone:IST}).format(new Date(iso));
