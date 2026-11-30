@@ -81,4 +81,4 @@ Use Node 24.22.3. Use the fallback if the staging check in section 2 step 4 fail
 
 
 ## Update after deployment
-Live staging now runs `2ff5936` (29 Nov 2026, ~23:10 IST), so complaints, outpasses, the mess queue and mess corrections/withdrawals can be shown on the live site as well as on the laptop fallback. The laptop copy stays as the backup if the live site misbehaves.
+Live staging now runs `a89b6cb` (30 Nov 2026, ~06:10 IST), so complaints, outpasses (including the gate's "Outpass going out/coming in" buttons), the mess queue, mess corrections, the redesigned inbox and the reworked admin dashboard can be shown on the live site as well as on the laptop fallback. Use Wi-Fi or a phone hotspot rather than mobile data. The laptop copy stays as the backup if the live site misbehaves.

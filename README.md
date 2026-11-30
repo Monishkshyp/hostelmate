@@ -7,9 +7,22 @@
 A college-hostel web app for students, security, mess staff and administration. It replaces daily gate
 register entries with a verified digital record and keeps hostel updates in one place.
 
-**Current stage:** working local demo with fictional data. Daily verification, gate PIN setup, reminders and
-snooze, mess announcements, parcel notices and demo outpasses are implemented. Complaints, official college
-sync, real email/push, hardware and cloud deployment are still pending. See [current status](docs/STATUS.md).
+**Current stage (30 November 2026):** a working, tested staging deployment on the AWS Free plan, built for the
+college showcase with fictional data. Implemented: sign-up and sign-in with email OTP, administrator MFA, daily
+gate verification with PIN, outpasses (going out and coming in), complaints with live status, the mess queue with
+corrections, an in-app inbox, and student, guard, mess and admin dashboards. Still pending: official college roster
+sync, real push notifications, real fingerprint/card hardware and production readiness. See
+[current status](docs/STATUS.md).
+
+## What it does
+
+| Role | Main things they can do |
+| --- | --- |
+| Student | Daily verification and gate PIN, create outpasses, report complaints and track them, see activity and the inbox |
+| Guard (security) | Start duty, set up student gate PINs, handle outpasses and complaints, follow up unverified students |
+| Mess staff | Send breakfast/lunch/dinner announcements, correct or withdraw them |
+| Administrator | Overview, people search, gate key management, college calendar, security checks (MFA required) |
+| Gate (kiosk) | Public gate screen that identifies a student by PIN and records going out, return and outpasses once per day |
 
 ## Start here
 
@@ -61,7 +74,7 @@ hostelmate/
 ├── docs/                      Setup, architecture, decisions, roadmap and verification
 ├── scripts/                   Project commands, HTTP smoke test, server and backup helpers
 ├── .github/                   CI, issue forms, PR template and default code reviewer
-├── infra/                     Hosting notes; no provisioned infrastructure yet
+├── infra/                     AWS Free-plan staging templates and operator scripts
 └── packages/shared/           Reserved for shared contracts; not a built package yet
 ```
 
@@ -77,14 +90,16 @@ npm run build       # TypeScript checks and web bundle
 npm run test:http   # Disposable database, actual HTTP/SSE and graceful restart check
 ```
 
-GitHub Actions runs these checks for pull requests and pushes to `main`. It does not deploy anything.
+GitHub Actions runs these checks for every pull request. It does not deploy anything; staging is deployed by hand from a tested commit.
 Desktop/browser checks do not replace physical iPhone/Android testing for gestures. The latest swipe fix
 was confirmed by the project owner on an iPhone; preserve that behaviour when refining the UI.
 
 ## Working together
 
-Use one short-lived branch per issue, agree on the API/data shape when a task spans frontend and backend,
-then open a PR for review. Keep `main` as the working demo. [Detailed workflow](CONTRIBUTING.md).
+Use one short-lived branch per task and open a PR for review. The integrated, deployed work currently lives on
+`chore/staging-readiness`; `main` is older and has not received the security series or the staging work yet.
+Never merge into `main` without the owner's approval. [Detailed workflow](CONTRIBUTING.md) ·
+[Handoff for the showcase](docs/DEMO-HANDOFF.md).
 
 Secrets, pairing keys, runtime databases, backups and real student/biometric records stay outside Git.
 Read [security boundaries](SECURITY.md) and [data and recovery](docs/DATA-AND-RECOVERY.md) before integrating
