@@ -174,3 +174,39 @@ select option{font-size:16px;color:#171719;background:#fff}
 :where(p,small,.small)+:where(.badge,.cchip){margin-top:12px}
 :where(form)>:where(button.block,button.primary):not(:first-child){margin-top:16px}
 :where(fieldset)+:where(button,.outpass-errors,.status-banner){margin-top:16px}
+
+/* Admin rework: colour + icon per area, short lists, collapsed forms */
+.atiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:20px}
+.atile,.afold,.arow,.astudent,.agate,.ahostel{--tc:var(--mute)}
+.tone-blue{--tc:#2b6cb0}.tone-amber{--tc:#b7791f}.tone-purple{--tc:#6b46c1}.tone-teal{--tc:#0f766e}.tone-red{--tc:var(--bad)}.tone-green{--tc:var(--ok)}.tone-grey{--tc:var(--mute)}
+:root:not([data-theme=light]) .tone-blue{--tc:#7ab7ff}:root:not([data-theme=light]) .tone-amber{--tc:#f0c040}:root:not([data-theme=light]) .tone-purple{--tc:#b79bff}:root:not([data-theme=light]) .tone-teal{--tc:#4fd1c5}
+.atile{display:flex;flex-direction:column;gap:6px;padding:16px;border-radius:18px;background:var(--surface);border:1px solid var(--line)}
+.atile strong{font:500 34px/1 var(--serif)}.atile>span:last-child{font-size:13px;color:var(--mute)}
+.atile-ico{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:12px;color:var(--tc);background:color-mix(in srgb,var(--tc) 16%,transparent)}
+.atile-ico svg{width:20px;height:20px}
+.ahostels{display:grid;gap:10px}
+.ahostel{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:14px;border-radius:18px;background:var(--surface);border:1px solid var(--line);--tc:#7ab7ff}
+.ahostel-main{display:flex;flex-direction:column;gap:5px;flex:1;min-width:0}.ahostel-main small{color:var(--mute);font-size:13px}
+.ahostel>svg:last-child{width:17px;color:var(--mute)}
+.abar{display:block;height:6px;border-radius:99px;background:var(--control);overflow:hidden}.abar i{display:block;height:100%;background:var(--ok);border-radius:99px}
+.arow{display:flex;align-items:center;gap:14px;padding:12px 14px;margin-bottom:8px;border-radius:16px;background:var(--surface);border:1px solid var(--line)}
+.arow-text{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}.arow-text small{color:var(--mute);font-size:12.5px}.arow-text strong{font-size:15px;font-weight:600;overflow-wrap:anywhere}
+.arow-cat{font-size:11px;font-weight:650;letter-spacing:.05em;text-transform:uppercase;color:var(--tc)}
+.asearch{display:flex;align-items:center;gap:10px;margin-top:20px;padding:0 14px;border-radius:14px;background:var(--field);border:1px solid var(--line)}
+.asearch svg{width:18px;color:var(--mute);flex:none}.asearch input{border:0;background:none;flex:1;min-height:46px;outline:none}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 16px}
+.fchip{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:6px 14px;border-radius:999px;background:var(--control);border:1px solid transparent;font-size:13px}
+.fchip.on{background:var(--primary-bg);color:var(--primary-ink)}.fchip b{font-weight:650;opacity:.75}
+.astudent,.agate{padding:14px;margin-bottom:10px;border-radius:18px;background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--tc)}
+.astudent-top{display:flex;align-items:center;gap:12px}
+.avatar-lg{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;font-size:13px;font-weight:650;color:var(--tc);background:color-mix(in srgb,var(--tc) 16%,transparent)}
+.astudent-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.apin{display:grid;gap:12px;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.agate>.text-button{margin-top:10px}
+.ahint{margin-top:18px}
+.afolds{display:grid;gap:12px;margin-top:20px}
+.afold{border-radius:18px;background:var(--surface);border:1px solid var(--line);overflow:hidden}
+.afold-head{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:14px;background:none;border:0;border-radius:0;min-height:0}
+.afold-text{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}.afold-text small{color:var(--mute);font-size:13px}
+.afold-head>svg{width:18px;color:var(--mute);transition:transform .15s}.afold.open .afold-head>svg{transform:rotate(180deg)}
+.afold-body{display:grid;gap:12px;padding:2px 16px 18px}
