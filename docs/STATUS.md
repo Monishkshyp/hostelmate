@@ -204,7 +204,7 @@ cfn-guard 3.4.0 with twelve negative probes. Evidence of the live checks is in t
 
 ## AWS Free-plan staging is online — 29 November 2026
 
-Public URL: https://dsl442alyrkha.cloudfront.net. Account remains FREE/ACTIVE; no upgrade or main merge.
+Public URL: https://<staging-domain>.cloudfront.net. Account remains FREE/ACTIVE; no upgrade or main merge.
 Fictional records only. RDS accepts one-day automatic backups and rejects two days; this is a staging-only
 recovery exception. US$1/US$5 gross-usage email budget alerts are configured and API-readback verified.
 The public security/stream smoke and live DB TLS/runtime-role checks pass. SES accepted the test OTP

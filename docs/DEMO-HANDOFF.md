@@ -41,29 +41,29 @@ No need to merge into main merely to demonstrate the reviewed staging version.
 ## Local paths and preservation
 
 Current source worktree:
-`/Users/monishkashyap/Documents/Codex/2026-11-24/i-w/hostelmate-staging-candidate`
+`<local-folder>`
 
 It was used to build staging and later to prepare #20. This handoff is on its own docs branch.
-The desktop chat's declared cwd is `/Users/monishkashyap/Documents/ChatGPT/HostelMate`; do not assume it is
+The desktop chat's declared cwd is `<local-folder>`; do not assume it is
 on the same branch. Run `git worktree list`, `git status --short --branch`, `git remote -v` before edits.
 
-Older security worktree `/Users/monishkashyap/Documents/Codex/2026-11-24/i-w/hostelmate-security` has
+Older security worktree `<local-folder>` has
 preserved local edits/untracked docs from earlier work. Do not overwrite them. Its existing HANDOFF.md may be stale.
 
 ## Live AWS state and resources
 
-URL: https://dsl442alyrkha.cloudfront.net
-Region ap-southeast-2; account 988768297412. CloudFront is global.
+URL: https://<staging-domain>.cloudfront.net
+Region ap-southeast-2; account <aws-account-id>. CloudFront is global.
 
 Active stacks:
 - hostelmate-staging-free
 - hostelmate-staging-origin
 - hostelmate-staging-edge-v2
 
-EC2: i-0a7953643a890b961; one t3.small API host, Node 24.22.3.
-RDS: hostelmate-staging-free-database-7ojpeho4uaxp; private/encrypted Single-AZ, retention one day,
+EC2: <ec2-instance-id>; one t3.small API host, Node 24.22.3.
+RDS: <rds-instance-id>; private/encrypted Single-AZ, retention one day,
 deletion protection enabled. Migrations through 011 applied; 012 is NOT deployed.
-CloudFront: E394T22333VQM3. VPC origin: vo_KqXAka428v1FqtHtPpv9vk.
+CloudFront: <cloudfront-distribution-id>. VPC origin: <vpc-origin-id>.
 Release bucket: hostelmate-staging-foundation-releases-bdpi6fdvlc78.
 Old foundation/edge rollback records remain; first foundation retained some bucket/log/secret resources.
 Refresh inventory before cleanup, and read infra/aws/staging/README.md for exact deletion order.
@@ -159,8 +159,8 @@ npm test
 npm run typecheck
 npm run build
 npm run test:http
-curl -sS -o /dev/null -w '%{http_code}\n' https://dsl442alyrkha.cloudfront.net/api/health
-curl -sS -o /dev/null -w '%{http_code}\n' https://dsl442alyrkha.cloudfront.net/api/_ip-probe
+curl -sS -o /dev/null -w '%{http_code}\n' https://<staging-domain>.cloudfront.net/api/health
+curl -sS -o /dev/null -w '%{http_code}\n' https://<staging-domain>.cloudfront.net/api/_ip-probe
 ```
 
 Run persistence tests from the REPO ROOT; prior 'Crash fixture did not start' report was from running in apps/api.

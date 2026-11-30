@@ -16,7 +16,7 @@ answers 404 for anything else. Automated tests cover this against simulated prox
    Keep it in a protected file. Add `STAGING_IP_PROBE_KEY=<key>` to `/etc/hostelmate/app.env` over SSM
    (mode 0600, never on a command line that is logged), then `systemctl restart hostelmate`.
 3. **Network A** (e.g. home Wi-Fi): `curl -sS https://checkip.amazonaws.com`, then
-   `curl -sS -H "X-Probe-Key: $KEY" https://dsl442alyrkha.cloudfront.net/api/_ip-probe` and again with
+   `curl -sS -H "X-Probe-Key: $KEY" https://<staging-domain>.cloudfront.net/api/_ip-probe` and again with
    `-H "X-Forwarded-For: 198.51.100.77"` added.
 4. **Network B** (e.g. phone on mobile data): repeat step 3.
 5. **Pass only if:** each `ip` equals that network's `checkip` address; the forged `198.51.100.77` never appears;
