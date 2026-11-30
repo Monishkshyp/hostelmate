@@ -127,6 +127,16 @@ test('full slice: registration -> guard authorisation -> gate PIN -> departure -
   // both dashboards
   const sd = (await student.get('/api/student/dashboard')).body;
   assert.equal(sd.presence.presence, 'outside'); assert.equal(sd.events[0].action, 'OUT_COLLEGE'); assert.equal(sd.gateSetup, 'active');
+  // Activity by day: today shows the record, other days are empty, bad or future days are refused, other students never leak in
+  const act = (await student.get('/api/student/activity')).body;
+  assert.equal(act.day, act.today); assert.equal(act.events.length, 1); assert.equal(act.events[0].action, 'OUT_COLLEGE');
+  assert.deepEqual(act.days[0], { day: act.today, count: 1 });
+  assert.equal((await student.get(`/api/student/activity?day=${act.today}`)).body.events.length, 1);
+  const earlier = new Date(+new Date(act.today + 'T00:00:00+05:30') - 86_400_000).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+  const prev = (await student.get(`/api/student/activity?day=${earlier}`)).body; assert.equal(prev.day, earlier); assert.equal(prev.events.length, 0);
+  assert.equal((await student.get('/api/student/activity?day=not-a-day')).status, 400);
+  assert.equal((await student.get('/api/student/activity?day=2999-01-01')).status, 400);
+  assert.equal((await guard.get('/api/student/activity')).status, 403);
   const gd = (await guard.get('/api/security/dashboard')).body;
   const row = gd.roster.find((r: any) => r.name === 'Alex Morgan');
   assert.equal(row.presence, 'outside'); assert.equal(gd.events[0].studentName, 'Alex Morgan');
@@ -135,14 +145,25 @@ test('full slice: registration -> guard authorisation -> gate PIN -> departure -
   assert.ok(!ktm.roster.some((r: any) => r.name === 'Alex Morgan'));                          // scope enforced
   assert.equal(ktm.events.length, 0);
 
-  // repeat OUT needs explicit confirmation rather than silently toggling
+  // "Going to college" is once per day: the gate is told it is locked, and even a confirmed repeat is refused
   const id2 = (await student.post('/api/gate/identify', { pin , identifier:'102'}, kiosk('anna-gate-1'))).body;
+  assert.ok(id2.goingOutLockedUntil, 'identify reports the lock');
+  const lockedUntil = new Date(id2.goingOutLockedUntil);
+  assert.equal(lockedUntil.toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata' }), '00:01:00');
   const rep = await student.post('/api/gate/action', { ticket: id2.ticket, action: 'OUT_COLLEGE', clientEventId: cid() }, kiosk('anna-gate-1'));
-  assert.equal(rep.status, 409); assert.equal(rep.body.error, 'repeat_needs_confirmation');
+  assert.equal(rep.status, 409); assert.equal(rep.body.error, 'already_out_today');
+  const id3 = (await student.post('/api/gate/identify', { pin , identifier:'102'}, kiosk('anna-gate-1'))).body;
+  const forced = await student.post('/api/gate/action', { ticket: id3.ticket, action: 'OUT_COLLEGE', clientEventId: cid(), confirmRepeat: true }, kiosk('anna-gate-1'));
+  assert.equal(forced.status, 409); assert.equal(forced.body.error, 'already_out_today');
   // return
   const returnId = (await student.post('/api/gate/identify', { pin , identifier:'102'}, kiosk('anna-gate-1'))).body;
   const inn = (await student.post('/api/gate/action', { ticket: returnId.ticket, action: 'IN_HOSTEL', clientEventId: cid() }, kiosk('anna-gate-1'))).body;
   assert.equal(inn.event.action, 'IN_HOSTEL');
+  // "Return to hostel" is also once per day: identify reports the lock and a second return (even confirmed) is refused
+  const id4 = (await student.post('/api/gate/identify', { pin , identifier:'102'}, kiosk('anna-gate-1'))).body;
+  assert.ok(id4.returningLockedUntil, 'identify reports the return lock');
+  const secondReturn = await student.post('/api/gate/action', { ticket: id4.ticket, action: 'IN_HOSTEL', clientEventId: cid(), confirmRepeat: true }, kiosk('anna-gate-1'));
+  assert.equal(secondReturn.status, 409); assert.equal(secondReturn.body.error, 'already_in_today');
   assert.equal((await student.get('/api/student/dashboard')).body.presence.presence, 'inside');
 
   // events are append-only

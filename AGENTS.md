@@ -1,8 +1,8 @@
 # Hostel Mate project guidance
 
 - This folder is the canonical local app. `docs/STATUS.md` distinguishes working functionality from remaining work.
-- Preserve the approved design references in `design/previews/`. Keep the dark/list direction and original font
-  scale; avoid replacing the accepted phone layout or forcing a viewport taller than the drawable screen.
+- Design: Noir V1.1 (see docs/DECISIONS.md, 2026-11-29) replaces the earlier dark/list direction on branch `ui-playground`. Older references live in `design/previews/`.
+  Do not force a viewport taller than the drawable screen.
 - Keep real college contacts, secrets, runtime databases, pairing keys and biometric data outside Git/source archives.
   Checked-in demo identities use example.com only.
 - Run `node scripts/project.mjs test` for behavioural changes and `node scripts/project.mjs build` for source changes.

@@ -15,7 +15,9 @@ import { SESSION_POLICY,eligibleAccount,SessionFault,lockAccounts,readSession,to
 import { consumeOtpQuota, lockOtpSubject, clearDemoOtp, cleanupOtpState } from './otpSecurity.ts';
 import { devOutbox, type EmailProvider } from './email.ts';
 import { bus, publish, type LiveEvent } from './bus.ts';
+import { STATUSES, GUARD_TRANSITIONS, MAX_REOPENS, MAX_OPEN_PER_STUDENT, MAX_NEW_PER_HOUR, UUID, SERVICE_CONTACTS, COMPLAINT_SELECT, parseNew, parseOptionalText, clean, studentView, securityView } from './complaints.ts';
 import { clock, dayAt, at, validDay, dailyRoster, processDaily, createNotice } from './daily.ts';
+import { OutpassError, validId, listOutpasses, openOutpass, outpassDto, createOutpass, cancelOutpass, transitionOutpass } from './outpasses.ts';
 import { enrolmentCode, gatePin, hashPassword, passwordNeedsUpgrade, PASSWORD_MAX_LENGTH, hmac, normaliseCode, numericCode, randomToken, verifyPassword } from './crypto.ts';
 
 interface Auth {
@@ -25,6 +27,7 @@ interface Auth {
 declare module 'fastify' { interface FastifyRequest { auth?: Auth } }
 
 const IST = 'Asia/Kolkata';
+const MESS_CORRECTION_WINDOW_MS = 3 * 3600_000;
 const err = (reply: FastifyReply, status: number, code: string, message: string) => reply.code(status).send({ error: code, message });
 const cryptoSafeEqual=(a:string,b:string)=>/^[a-f0-9]{64}$/.test(a) && crypto.timingSafeEqual(Buffer.from(a,'hex'),Buffer.from(b,'hex'));
 const normEmail = (s: unknown) => String(s ?? '').trim().toLowerCase();
@@ -145,6 +148,14 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
       publish({ type: 'enrolment', studentId: r.student_id, hostelId: r.hostel_id });
     }
   }
+  /** "Going to college" and "Return to hostel" are each allowed once per IST day: after one is recorded it stays locked until 00:01 the next day. */
+  async function movementLockedUntil(q: Q, studentId: string, action: 'OUT_COLLEGE' | 'IN_HOSTEL', when: Date): Promise<Date | null> {
+    const last = (await q.query(`SELECT max(occurred_at) last FROM gate_events WHERE student_id=$1 AND action=$2`, [studentId, action])).rows[0]?.last;
+    if (!last) return null;
+    const dayStart = at(dayAt(new Date(last)), '00:00'), until = new Date(+dayStart + 86_400_000 + 60_000);
+    return +when >= +dayStart && +when < +until ? until : null;
+  }
+  const goingOutLockedUntil = (q: Q, studentId: string, when: Date) => movementLockedUntil(q, studentId, 'OUT_COLLEGE', when);
   async function presenceFor(q: Q, ids: string[]) {
     const out = new Map<string, { presence: 'inside' | 'outside' | 'unknown'; since: string | null; action: string | null }>();
     ids.forEach(i => out.set(i, { presence: 'unknown', since: null, action: null }));
@@ -152,7 +163,7 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
     const rows = (await q.query(
       `SELECT DISTINCT ON (student_id) student_id, action, occurred_at FROM gate_events
         WHERE student_id = ANY($1::uuid[]) ORDER BY student_id, occurred_at DESC, received_at DESC`, [ids])).rows;
-    for (const r of rows) out.set(r.student_id, { presence: r.action === 'OUT_COLLEGE' ? 'outside' : 'inside', since: new Date(r.occurred_at).toISOString(), action: r.action });
+    for (const r of rows) out.set(r.student_id, { presence: ['OUT_COLLEGE','OUTPASS_DEPARTURE'].includes(r.action) ? 'outside' : 'inside', since: new Date(r.occurred_at).toISOString(), action: r.action });
     return out;
   }
   async function gateSetupFor(q: Q, ids: string[]) {
@@ -167,13 +178,24 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
     return out;
   }
   const eventDto = (r: any) => ({
-    id: r.id, action: r.action, destination: r.destination, occurredAt: new Date(r.occurred_at).toISOString(),
+    id: r.id, action: r.action, outpassId:r.outpass_id ?? null, destination: r.destination, occurredAt: new Date(r.occurred_at).toISOString(),
     receivedAt: new Date(r.received_at).toISOString(), verificationMethod: r.verification_method, flags: r.flags,
     studentName: r.student_name, hostelId: r.hostel_id, kioskName: r.kiosk_name,
   });
 
   // ---------- health + dev mailbox ----------
   app.get('/api/health', async () => ({ ok: true }));
+  // Temporary staging diagnostic: returns only the effective client address the app derived. Registered only
+  // when STAGING_IP_PROBE_KEY is set; needs the private key in a header; never echoes forwarding headers.
+  if(cfg.ipProbeKey){
+    const want=crypto.createHash('sha256').update(cfg.ipProbeKey).digest();
+    app.get('/api/_ip-probe',async(req,reply)=>{
+      const got=crypto.createHash('sha256').update(String(req.headers['x-probe-key']??'')).digest();
+      reply.header('Cache-Control','no-store');
+      if(!crypto.timingSafeEqual(want,got))return reply.code(404).send({error:'Not found'});
+      return {ip:req.ip};
+    });
+  }
   app.get('/api/ready',async(_req,reply)=>{
     try{await db.query('SELECT 1');if(!emailAvailable)return reply.code(503).send({ok:false});return {ok:true};}
     catch{return reply.code(503).send({ok:false});}
@@ -462,6 +484,46 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
              gateSetup: (await gateSetupFor(db, [id])).get(id), presence: (await presenceFor(db, [id])).get(id), events: ev.map(eventDto) };
   });
 
+  // Activity by day (IST): the student's own gate records for one day, plus the recent days that have any.
+  app.get('/api/student/activity', { preHandler: need('student') }, async (req, reply) => {
+    const id = req.auth!.studentId!, today = dayAt(await appNow()), q = (req.query as any)?.day;
+    const day = q === undefined || q === '' ? today : q;
+    if (!validDay(day) || day > today) return err(reply, 400, 'bad_day', 'Choose a valid day that is not in the future.');
+    const start = at(day, '00:00'), end = new Date(+start + 86_400_000);
+    const ev = (await db.query(`SELECT e.*, st.name student_name, k.name kiosk_name FROM gate_events e JOIN students st ON st.id=e.student_id JOIN kiosks k ON k.id=e.kiosk_id
+      WHERE e.student_id=$1 AND e.occurred_at>=$2 AND e.occurred_at<$3 ORDER BY e.occurred_at DESC, e.received_at DESC LIMIT 200`, [id, start.toISOString(), end.toISOString()])).rows;
+    const seen = (await db.query(`SELECT to_char(occurred_at AT TIME ZONE 'Asia/Kolkata','YYYY-MM-DD') d, count(*)::int n FROM gate_events
+      WHERE student_id=$1 AND occurred_at>=$2 GROUP BY 1 ORDER BY 1 DESC LIMIT 30`, [id, new Date(+at(today, '00:00') - 30 * 86_400_000).toISOString()])).rows;
+    // Complaints join the activity only once security has acknowledged them (a plain "Submitted" one is not activity yet).
+    const cmp = (await db.query(`${COMPLAINT_SELECT} WHERE c.student_id=$1 AND c.status<>'Submitted' AND c.updated_at>=$2 AND c.updated_at<$3 ORDER BY c.updated_at DESC LIMIT 100`, [id, start.toISOString(), end.toISOString()])).rows;
+    const cseen = (await db.query(`SELECT to_char(updated_at AT TIME ZONE 'Asia/Kolkata','YYYY-MM-DD') d, count(*)::int n FROM complaints
+      WHERE student_id=$1 AND status<>'Submitted' AND updated_at>=$2 GROUP BY 1`, [id, new Date(+at(today, '00:00') - 30 * 86_400_000).toISOString()])).rows;
+    const counts = new Map<string, number>();
+    for (const r of [...seen, ...cseen]) counts.set(r.d, (counts.get(r.d) ?? 0) + r.n);
+    const days = [{ day: today, count: counts.get(today) ?? 0 }, ...[...counts.keys()].filter(d => d < today).sort().reverse().map(d => ({ day: d, count: counts.get(d)! }))];
+    return { today, day, days, events: ev.map(eventDto), complaints: cmp.map(studentView) };
+  });
+
+  // Outpasses are distinct from the college-day verification and paper-leave workflows.
+  app.get('/api/student/outpasses', {preHandler:need('student')}, async req=>{
+    const now=await appNow();
+    return {now:now.toISOString(),items:await listOutpasses(db,now,{studentId:req.auth!.studentId!})};
+  });
+  app.post('/api/student/outpasses', {preHandler:need('student')}, async(req,reply)=>{
+    try{
+      const result=await createOutpass(db,req.auth!.studentId!,req.auth!.accountId,req.body,await appNow(),q=>clock(q,cfg.env==='production'));
+      publish({type:'outpass',studentId:req.auth!.studentId,hostelId:result.outpass.hostelId});
+      return result;
+    }catch(e){if(e instanceof OutpassError)return err(reply,e.status,e.code,e.message);throw e;}
+  });
+  app.post('/api/student/outpasses/:id/cancel', {preHandler:need('student')}, async(req,reply)=>{
+    try{
+      const result=await cancelOutpass(db,req.auth!.studentId!,req.auth!.accountId,(req.params as any).id,await appNow());
+      publish({type:'outpass',studentId:req.auth!.studentId,hostelId:result.hostelId});
+      return {ok:true};
+    }catch(e){if(e instanceof OutpassError)return err(reply,e.status,e.code,e.message);throw e;}
+  });
+
   app.post('/api/student/enrolment-code', { preHandler: need('student') }, async (req, reply) => {
     const a = req.auth!; if (!a.hasPassword) return err(reply, 403, 'password_needed', 'Create your password first.');
     await expireStale(db);
@@ -549,6 +611,10 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
       enrolments: enrol.map(e => ({ id: e.id, status: e.status, expiresAt: new Date(e.expires_at).toISOString(), kioskId: e.kiosk_id, name: e.name, roll: e.roll_no, room: e.room })),
       roster: studs.map(s => ({ id: s.id, name: s.name, roll: s.roll_no, room: s.room, ...pres.get(s.id)!, gateSetup: gs.get(s.id) })),
       events: ev.map(eventDto),
+      outpasses:await listOutpasses(db,await appNow(),{hostelId:a.hostelId!}),
+      outpassCheckins:(await db.query(`SELECT e.*,st.name student_name,k.name kiosk_name FROM gate_events e
+        JOIN students st ON st.id=e.student_id JOIN kiosks k ON k.id=e.kiosk_id
+        WHERE e.hostel_id=$1 AND e.action='OUTPASS_RETURN' ORDER BY e.occurred_at DESC LIMIT 10`,[a.hostelId])).rows.map(eventDto),
     };
   });
 
@@ -703,8 +769,14 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
     }
     const pr = (await presenceFor(q, [p.student_id])).get(p.student_id)!;
     await q.query('DELETE FROM auth_failure_limits WHERE key_hash=$1',[identKey]); // a correct identification resets only that student's counter
-    return { mode: 'action', student: { name: p.name, room: p.room, hostel: k.hostel_name }, presence: pr.presence,
-             ticket: signTicket({ m: 'action', s: p.student_id, k: k.id, kv:k.key_epoch, pin: p.id, jti:randomToken(), iat:Date.now(), exp }) };
+    const businessNow=await appNow(q), outpass=await openOutpass(q,p.student_id,k.hostel_id,businessNow), iat=Date.now();
+    const frozen=cfg.env!=='production' && !!(await q.query('SELECT 1 FROM demo_clock WHERE singleton=true')).rows.length;
+    const outLock=await goingOutLockedUntil(q,p.student_id,new Date());
+    const inLock=await movementLockedUntil(q,p.student_id,'IN_HOSTEL',new Date());
+    return { mode: 'action', student: { name: p.name, room: p.room, hostel: k.hostel_name }, presence: pr.presence, goingOutLockedUntil: outLock?outLock.toISOString():null, returningLockedUntil: inLock?inLock.toISOString():null,
+             outpass: outpass ? outpassDto(outpass,businessNow) : null,
+             ticket: signTicket({ m: 'action', s: p.student_id, k: k.id, kv:k.key_epoch, pin: p.id, jti:randomToken(), iat, exp,
+               businessAt:+businessNow, businessFrozen:frozen, outpassId:outpass?.id ?? null }) };
     });
     if('blocked' in result)return err(reply.header('Retry-After',String(result.retry)),429,'locked','Too many wrong PINs. Wait before trying again.');
     if('invalid' in result)return notRecognised(reply);
@@ -737,32 +809,69 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
     const k = await kioskFrom(req); if (!k) return err(reply, 401, 'kiosk_unpaired', 'This browser is not paired as a gate.');
     const b = (req.body ?? {}) as any;
     const t = readTicket(b.ticket, true); if (!t || t.m !== 'action' || (t.k !== k.id||t.kv!==k.key_epoch)) return err(reply, 401, 'ticket_invalid', 'Enter the PIN again.');
-    if (!['OUT_COLLEGE', 'IN_HOSTEL'].includes(b.action)) return err(reply, 400, 'bad_action', 'Unsupported action.');
+    const isOutpass = ['OUTPASS_DEPARTURE', 'OUTPASS_RETURN'].includes(b.action);
+    if (!['OUT_COLLEGE', 'IN_HOSTEL', 'OUTPASS_DEPARTURE', 'OUTPASS_RETURN'].includes(b.action)) return err(reply, 400, 'bad_action', 'Unsupported action.');
+    if (isOutpass && (!validId(b.outpassId) || b.outpassId !== t.outpassId)) return err(reply, 409, 'outpass_changed', 'Re-enter your PIN to identify the current outpass.');
     const cid = String(b.clientEventId ?? ''); if (!/^[A-Za-z0-9_-]{8,64}$/.test(cid)) return err(reply, 400, 'bad_event_id', 'Missing event id.');
     const existing = async (q: Q) => (await q.query(`SELECT e.*, st.name student_name, ki.name kiosk_name FROM gate_events e JOIN students st ON st.id=e.student_id JOIN kiosks ki ON ki.id=e.kiosk_id WHERE e.kiosk_id=$1 AND e.client_event_id=$2`, [k.id, cid])).rows[0];
+    const matches = (e: any) => e.student_id === t.s && e.action === b.action && (e.outpass_id ?? null) === (isOutpass ? b.outpassId : null);
     // A queued event is accepted only if captured during the original 60-second identification window.
     // A stale permit cannot be used to identify another student or manufacture a new current scan.
     const capture = b.occurredAt ? Date.parse(b.occurredAt) : Date.now();
     if (!Number.isFinite(capture) || capture < (t.iat ?? t.exp-60_000)-5000 || capture > t.exp || capture > Date.now()+5000 || Date.now()>t.exp+72*3600_000)
       return err(reply,401,'ticket_invalid','Identification expired. Re-enter the PIN; the queued record needs staff review.');
+    // Outpass movements are stamped on the business clock captured at identification (frozen only in development).
+    const occurredAt = new Date(isOutpass ? (t.businessAt ?? t.iat) + (t.businessFrozen ? 0 : Math.max(0, capture - t.iat)) : capture);
+    if (!Number.isFinite(+occurredAt)) return err(reply, 401, 'ticket_invalid', 'Re-enter the PIN.');
 
-    const destination = b.action === 'OUT_COLLEGE' ? String(b.destination || 'College').slice(0, 80) : null;
-    const result=await gateTx(req,k,async q=>{
+    const destinationDefault = b.action === 'OUT_COLLEGE' ? String(b.destination || 'College').slice(0, 80) : null;
+    let result: any;
+    try {
+    result=await gateTx(req,k,async q=>{
       if(Date.now()>t.exp+72*3600_000)throw new SessionFault(401,'ticket_invalid','Queued identification expired.');
       const live=await studentScope(q,t.s,k.hostel_id,true);
       if(!(await q.query("SELECT id FROM gate_pins WHERE id=$1 AND student_id=$2 AND status='active' FOR UPDATE",[t.pin,t.s])).rows.length)throw new SessionFault(401,'ticket_invalid','PIN was revoked. Enter a current PIN.');
       const dup=await existing(q);
-      if(dup){if(dup.student_id!==t.s||dup.action!==b.action)throw new SessionFault(409,'event_conflict','This event ID belongs to a different action.');return {duplicate:true,event:dup};}
-      const cur=(await presenceFor(q,[t.s])).get(t.s)!;
-      const repeat=(b.action==='OUT_COLLEGE'&&cur.presence==='outside')||(b.action==='IN_HOSTEL'&&cur.presence==='inside');
-      if(repeat&&!b.confirmRepeat&&!b.queued)throw new SessionFault(409,'repeat_needs_confirmation',`Already recorded as ${cur.presence==='outside'?'outside':'inside'}. Confirm to record again.`);
+      if(dup){if(!matches(dup))throw new SessionFault(409,'event_conflict','This event ID belongs to a different action.');return {duplicate:true,event:dup};}
+      const grant=H('grant',String(b.ticket));
+      if((await q.query('SELECT id FROM gate_events WHERE kiosk_id=$1 AND identification_id=$2',[k.id,grant])).rows.length)
+        throw new SessionFault(409,'identification_used','This identification already recorded an action. Enter your PIN again.');
       const skew=Math.round((capture-Date.now())/1000),flags:Record<string,unknown>={};
-      if(Math.abs(skew)>300&&!b.queued)flags.clockSkewSeconds=skew;if(repeat)flags.repeatConfirmed=true;
+      if(Math.abs(skew)>300&&!b.queued)flags.clockSkewSeconds=skew;
       if(b.queued){flags.offlineQueued=true;flags.uploadDelaySeconds=Math.max(0,-skew);}
-      await q.query(`INSERT INTO gate_events(client_event_id,kiosk_id,hostel_id,student_id,assigned_hostel_id,action,destination,occurred_at,flags,identification_id)
-        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT DO NOTHING`,[cid,k.id,k.hostel_id,t.s,live.hostel_id,b.action,destination,new Date(capture).toISOString(),JSON.stringify(flags),H('grant',String(b.ticket))]);
-      return {duplicate:false,event:await existing(q)};
+      let destination=destinationDefault;
+      if(isOutpass){
+        const changed=await transitionOutpass(q,{id:b.outpassId,studentId:t.s,hostelId:k.hostel_id,action:b.action,occurred:occurredAt});
+        destination=changed.destination;
+        if(changed.late)flags.lateReturn=true;
+        if(changed.pastExpected)flags.pastExpectedReturn=true;
+      }else{
+        if((await q.query(`SELECT id FROM outpasses WHERE student_id=$1 AND status='departed'`,[t.s])).rows.length)
+          throw new SessionFault(409,'outpass_active','Record the outpass return before another college movement.');
+        if(b.action==='OUT_COLLEGE'){
+          const lock=await goingOutLockedUntil(q,t.s,occurredAt);
+          if(lock)throw new SessionFault(409,'already_out_today','Already marked going to college today. This is available again from 00:01 tomorrow.');
+        }
+        if(b.action==='IN_HOSTEL'){
+          const lock=await movementLockedUntil(q,t.s,'IN_HOSTEL',occurredAt);
+          if(lock)throw new SessionFault(409,'already_in_today','Already marked return to hostel today. This is available again from 00:01 tomorrow.');
+        }
+        const cur=(await presenceFor(q,[t.s])).get(t.s)!;
+        const repeat=(b.action==='OUT_COLLEGE'&&cur.presence==='outside')||(b.action==='IN_HOSTEL'&&cur.presence==='inside');
+        if(repeat&&!b.confirmRepeat&&!b.queued)throw new SessionFault(409,'repeat_needs_confirmation',`Already recorded as ${cur.presence==='outside'?'outside':'inside'}. Confirm to record again.`);
+        if(repeat)flags.repeatConfirmed=true;
+      }
+      await q.query(`INSERT INTO gate_events(client_event_id,kiosk_id,hostel_id,student_id,assigned_hostel_id,action,destination,occurred_at,flags,identification_id,outpass_id)
+        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT DO NOTHING`,[cid,k.id,k.hostel_id,t.s,live.hostel_id,b.action,destination,occurredAt.toISOString(),JSON.stringify(flags),grant,isOutpass?b.outpassId:null]);
+      const ev=await existing(q);
+      if(!ev||!matches(ev))throw new SessionFault(409,'event_conflict','This event ID belongs to a different action.');
+      if(b.action==='OUTPASS_RETURN'){
+        await q.query(`UPDATE notifications SET resolved_at=$2 WHERE dedupe_key IN ($1,$3) AND resolved_at IS NULL`,[`outpass:${b.outpassId}:overdue:student`,occurredAt.toISOString(),`outpass:${b.outpassId}:overdue:security`]);
+        if(flags.lateReturn)await createNotice(q,{audience:'security',hostelId:k.hostel_id,key:`outpass:${b.outpassId}:late`,kind:'outpass_late',title:'Late outpass return recorded',body:'An outpass return after 9 PM needs follow-up. Open Outpasses for the student and recorded time.',now:occurredAt});
+      }
+      return {duplicate:false,event:ev};
     });
+    } catch (e) { if (e instanceof OutpassError) return err(reply, e.status, e.code, e.message); throw e; }
     const ev=result.event;
     if(!ev) return err(reply,409,'identification_used','This identification already recorded an action. Enter your PIN again.');
     publish({ type: 'gate_event', studentId: t.s, hostelId: k.hostel_id });
@@ -893,7 +1002,7 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
       WHERE n.audience=$2 AND n.resolved_at IS NULL AND n.created_at<=$5 AND
       (($2='student' AND n.student_id=$3) OR ($2<>'student' AND (n.hostel_id=$4 OR ($2='admin' AND n.hostel_id IS NULL))))
       ORDER BY n.created_at DESC,n.id LIMIT 100`,[a.accountId,a.role,a.studentId,a.hostelId,now.toISOString()])).rows;
-    return {now:now.toISOString(),items:rows.map(n=>({id:n.id,title:n.title,body:n.body,kind:n.kind,createdAt:new Date(n.created_at).toISOString(),dueAt:n.due_at?new Date(n.due_at).toISOString():null,read:!!n.read_at,snoozedUntil:n.snoozed_until?new Date(n.snoozed_until).toISOString():null,visible:!n.snoozed_until||+new Date(n.snoozed_until)<=+now}))};
+    return {now:now.toISOString(),items:rows.map(n=>({id:n.id,title:n.title,body:n.body,kind:n.kind,complaintId:/^complaint:([0-9a-f-]{36}):/.exec(String(n.dedupe_key))?.[1]??null,createdAt:new Date(n.created_at).toISOString(),dueAt:n.due_at?new Date(n.due_at).toISOString():null,read:!!n.read_at,snoozedUntil:n.snoozed_until?new Date(n.snoozed_until).toISOString():null,visible:!n.snoozed_until||+new Date(n.snoozed_until)<=+now}))};
   });
   async function noticeFor(req:FastifyRequest,q:Q=db) {
     const a=req.auth!;return (await q.query(`SELECT * FROM notifications WHERE id=$1 AND audience=$2 AND
@@ -954,8 +1063,9 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
   app.get('/api/mess/dashboard',{preHandler:need('mess')},async req=>{
     const a=req.auth!,now=await appNow(),day=dayAt(now),start=new Date(+at(day,'00:00')-86400_000);
     const hostel=(await db.query('SELECT name FROM hostels WHERE id=$1',[a.hostelId])).rows[0];
-    const announcements=(await db.query('SELECT id,meal,created_at FROM mess_announcements WHERE hostel_id=$1 AND created_at >=$2 AND created_at<=$3 ORDER BY created_at DESC',[a.hostelId,start.toISOString(),now.toISOString()])).rows;
-    return {hostel:hostel.name,now:now.toISOString(),announcements:announcements.map(n=>({id:n.id,meal:n.meal,at:new Date(n.created_at).toISOString()}))};
+    const announcements=(await db.query(`SELECT m.id,m.meal,m.kind,m.corrects_id,m.created_at,(SELECT c.id FROM mess_announcements c WHERE c.corrects_id=m.id) superseded_by
+      FROM mess_announcements m WHERE m.hostel_id=$1 AND m.created_at >=$2 AND m.created_at<=$3 ORDER BY m.created_at DESC`,[a.hostelId,start.toISOString(),now.toISOString()])).rows;
+    return {hostel:hostel.name,now:now.toISOString(),correctionWindowMinutes:MESS_CORRECTION_WINDOW_MS/60_000,announcements:announcements.map(n=>({id:n.id,meal:n.meal,kind:n.kind,correctsId:n.corrects_id,supersededBy:n.superseded_by,at:new Date(n.created_at).toISOString()}))};
   });
   app.post('/api/mess/announce',{preHandler:need('mess')},async(req,reply)=>{
     const a=req.auth!,b=req.body as any,now=await appNow();
@@ -973,6 +1083,44 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
     });
     if(result.conflict)return err(reply,409,'event_conflict','This request ID was used for a different meal.');
     if(result.confirm)return err(reply,409,'confirm_again','This meal was announced in the last ten minutes. Send again?');
+    publish({type:'mess',hostelId:a.hostelId});return result;
+  });
+  // A correction or withdrawal never edits the original: it adds a new row that points at it, so history is kept.
+  // Recipients are the students assigned to the hostel at the moment of the correction.
+  app.post('/api/mess/announcements/:id/correct',{preHandler:need('mess')},async(req,reply)=>{
+    const a=req.auth!,b=(req.body??{}) as any,id=(req.params as any).id,now=await appNow(),kind=b.kind;
+    if(!['correct','withdraw'].includes(kind)||!/^[-\w]{8,64}$/.test(b.clientId??'')||(kind==='correct'&&!['breakfast','lunch','dinner'].includes(b.meal)))
+      return err(reply,400,'bad_correction','Choose a correction or withdrawal and a valid request ID.');
+    const cap=(m:string)=>m[0].toUpperCase()+m.slice(1);
+    const result=await authTx(req,async q=>{
+      const orig=(await q.query('SELECT * FROM mess_announcements WHERE id=$1 AND hostel_id=$2 FOR UPDATE',[id,a.hostelId])).rows[0];
+      if(!orig)return {notFound:true};
+      const existing=(await q.query('SELECT * FROM mess_announcements WHERE hostel_id=$1 AND client_id=$2',[a.hostelId,b.clientId])).rows[0];
+      if(existing){
+        if(existing.corrects_id===id&&existing.kind===kind&&(kind==='withdraw'||existing.meal===b.meal))return {duplicate:true,id:existing.id};
+        return {conflict:true};
+      }
+      if(orig.kind==='withdraw')return {state:'already_withdrawn'};
+      if((await q.query('SELECT id FROM mess_announcements WHERE corrects_id=$1',[id])).rows.length)return {state:'already_corrected'};
+      if(+now-+new Date(orig.created_at)>MESS_CORRECTION_WINDOW_MS)return {state:'too_old'};
+      if(kind==='correct'&&b.meal===orig.meal)return {state:'same_meal'};
+      const meal=kind==='correct'?b.meal:orig.meal;
+      const item=(await q.query(`INSERT INTO mess_announcements(hostel_id,meal,client_id,created_at,created_by,kind,corrects_id) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
+        [a.hostelId,meal,b.clientId,now.toISOString(),a.accountId,kind,id])).rows[0];
+      const students=(await q.query(`SELECT st.id FROM students st JOIN student_assignments sa ON sa.student_id=st.id AND sa.effective_to IS NULL WHERE sa.hostel_id=$1 AND st.status='active'`,[a.hostelId])).rows;
+      const earlier=orig.kind==='correct'?`Correction: ${cap(orig.meal)} is ready`:`${cap(orig.meal)} is ready`;
+      const title=kind==='correct'?`Correction: ${cap(meal)} is ready`:'Mess notice withdrawn';
+      const body=kind==='correct'?`Please ignore the earlier “${earlier}” notice. ${cap(meal)} is being served.`:`Please ignore the earlier “${earlier}” notice. It was sent by mistake.`;
+      for(const student of students)await createNotice(q,{audience:'student',studentId:student.id,hostelId:a.hostelId!,key:`mess:${item.id}:${student.id}`,kind:'mess',title,body,now});
+      await audit(q,a,'mess.corrected',{kind,meal,correctsId:id,recipients:students.length});
+      return {id:item.id,recipients:students.length};
+    });
+    if(result.notFound)return err(reply,404,'not_found','Announcement not found.');
+    if(result.conflict)return err(reply,409,'event_conflict','This request ID was used for a different correction.');
+    if(result.state==='already_withdrawn')return err(reply,409,'already_withdrawn','That notice was already withdrawn.');
+    if(result.state==='already_corrected')return err(reply,409,'already_corrected','That announcement was already corrected or withdrawn.');
+    if(result.state==='too_old')return err(reply,409,'correction_window_closed',`Announcements can be corrected for ${MESS_CORRECTION_WINDOW_MS/3600_000} hours. Send a new announcement instead.`);
+    if(result.state==='same_meal')return err(reply,400,'bad_correction','Choose a different meal, or withdraw the notice.');
     publish({type:'mess',hostelId:a.hostelId});return result;
   });
   app.post('/api/security/students/:id/parcel',{preHandler:[security,requireDuty]},async(req,reply)=>{
@@ -1021,6 +1169,102 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
     const cleanup=()=>{if(closed)return;closed=true;clearInterval(ping);bus.off('live',on);closeStreams.delete(close);const left=(streamCounts.get(a.sessionId)??1)-1;if(left<=0)streamCounts.delete(a.sessionId);else streamCounts.set(a.sessionId,left);const acct=(accountStreams.get(a.accountId)??1)-1;if(acct<=0)accountStreams.delete(a.accountId);else accountStreams.set(a.accountId,acct);};
     const close=()=>{cleanup();reply.raw.end();};
     closeStreams.add(close);req.raw.on('close',cleanup);
+  });
+
+  // ---------- complaints (see docs/COMPLAINTS-CONTRACT.md) ----------
+  // Student identity, hostel and room come from the session and the current assignment, never from the body.
+  app.get('/api/student/complaints', { preHandler: need('student') }, async (req) => {
+    const rows = (await db.query(`${COMPLAINT_SELECT} WHERE c.student_id=$1 ORDER BY c.created_at DESC, c.id LIMIT 100`, [req.auth!.studentId])).rows;
+    return { complaints: rows.map(studentView) };
+  });
+  app.post('/api/student/complaints', { preHandler: need('student') }, async (req, reply) => {
+    const v = parseNew(req.body);
+    if ('error' in v) return err(reply, 400, 'bad_complaint', v.error);
+    const now = await appNow();
+    let result: any;
+    try {
+      result = await authTx(req, async (q, a) => {
+        const asg = (await q.query('SELECT hostel_id, room FROM student_assignments WHERE student_id=$1 AND effective_to IS NULL', [a.studentId])).rows[0];
+        if (!asg) throw new SessionFault(403, 'forbidden', 'No active hostel assignment.');
+        const same = (await q.query(`${COMPLAINT_SELECT} WHERE c.student_id=$1 AND c.client_id=$2`, [a.studentId, v.clientId])).rows[0];
+        if (same) {
+          const identical = same.category === v.category && same.title === v.title && same.description === v.description;
+          return identical ? { duplicate: true, row: same } : { conflict: true };
+        }
+        const dup = (await q.query(`SELECT 1 FROM complaints WHERE student_id=$1 AND category=$2 AND lower(title)=lower($3) AND status<>'Resolved'`, [a.studentId, v.category, v.title])).rows.length;
+        if (dup) return { openDuplicate: true };
+        const counts = (await q.query(`SELECT count(*) FILTER (WHERE status<>'Resolved')::int open, count(*) FILTER (WHERE created_at>$2)::int recent FROM complaints WHERE student_id=$1`,
+          [a.studentId, new Date(+now - 3_600_000).toISOString()])).rows[0];
+        if (counts.open >= MAX_OPEN_PER_STUDENT || counts.recent >= MAX_NEW_PER_HOUR) return { limited: true };
+        const id = (await q.query(`INSERT INTO complaints(student_id,hostel_id,room,client_id,category,title,description,created_at,updated_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$8) RETURNING id`,
+          [a.studentId, asg.hostel_id, asg.room, v.clientId, v.category, v.title, v.description, now.toISOString()])).rows[0].id;
+        await audit(q, { ...a, hostelId: asg.hostel_id }, 'complaint.submitted', { complaintId: id, category: v.category });
+        await createNotice(q, { audience: 'security', hostelId: asg.hostel_id, key: `complaint:${id}:new`, kind: 'complaint', title: `New complaint: ${v.category}`, body: `Room ${asg.room}. ${v.title}`, now });
+        return { row: (await q.query(`${COMPLAINT_SELECT} WHERE c.id=$1`, [id])).rows[0], hostelId: asg.hostel_id, created: true };
+      }, ['student']);
+    } catch (e: any) { if (e?.code === '23505') return err(reply, 409, 'duplicate_open', 'You already have an open complaint with this title and category.'); throw e; }
+    if (result.conflict) return err(reply, 409, 'request_conflict', 'This request ID was already used for a different complaint.');
+    if (result.openDuplicate) return err(reply, 409, 'duplicate_open', 'You already have an open complaint with this title and category.');
+    if (result.limited) return err(reply, 429, 'complaint_limit', 'Too many open or recent complaints. Please wait or ask security.');
+    if (result.created) publish({ type: 'complaint', studentId: req.auth!.studentId, hostelId: result.hostelId });
+    return reply.code(result.created ? 201 : 200).send({ complaint: studentView(result.row), duplicate: !!result.duplicate });
+  });
+  app.post('/api/student/complaints/:id/reopen', { preHandler: need('student') }, async (req, reply) => {
+    const id = String((req.params as any).id), reason = clean((req.body as any)?.reason, true);
+    if (!UUID.test(id)) return err(reply, 404, 'not_found', 'Complaint not found.');
+    if (!reason || reason.length > 500) return err(reply, 400, 'bad_reason', 'Explain why it needs reopening (up to 500 characters).');
+    const now = await appNow();
+    let result: any;
+    try {
+      result = await authTx(req, async (q, a) => {
+        const c = (await q.query('SELECT * FROM complaints WHERE id=$1 AND student_id=$2 FOR UPDATE', [id, a.studentId])).rows[0];
+        if (!c) return { missing: true };
+        if (c.status === 'Reopen requested' && c.reopen_reason === reason) return { duplicate: true, hostelId: c.hostel_id };
+        if (c.status !== 'Resolved') return { invalid: c.status };
+        if (c.reopen_count >= MAX_REOPENS) return { limit: true };
+        await q.query(`UPDATE complaints SET status='Reopen requested', reopen_reason=$2, reopen_count=reopen_count+1, resolved_at=NULL, updated_at=$3 WHERE id=$1`, [id, reason, now.toISOString()]);
+        await audit(q, { ...a, hostelId: c.hostel_id }, 'complaint.reopen_requested', { complaintId: id });
+        await createNotice(q, { audience: 'security', hostelId: c.hostel_id, key: `complaint:${id}:reopen:${c.reopen_count + 1}`, kind: 'complaint', title: 'Complaint reopen requested', body: `Room ${c.room}. ${c.title}`, now });
+        return { hostelId: c.hostel_id, changed: true };
+      }, ['student']);
+    } catch (e: any) { if (e?.code === '23505') return err(reply, 409, 'duplicate_open', 'You already have an open complaint with this title and category.'); throw e; }
+    if (result.missing) return err(reply, 404, 'not_found', 'Complaint not found.');
+    if (result.invalid) return err(reply, 409, 'invalid_transition', `A ${result.invalid} complaint cannot be reopened.`);
+    if (result.limit) return err(reply, 409, 'reopen_limit', 'This complaint has been reopened too many times. Ask security in person.');
+    if (result.changed) publish({ type: 'complaint', studentId: req.auth!.studentId, hostelId: result.hostelId });
+    const row = (await db.query(`${COMPLAINT_SELECT} WHERE c.id=$1 AND c.student_id=$2`, [id, req.auth!.studentId])).rows[0];
+    return { complaint: studentView(row), duplicate: !!result.duplicate };
+  });
+  // Reading is hostel-scoped for any security account; writing needs the active duty phone (see below).
+  app.get('/api/security/complaints', { preHandler: need('security') }, async (req) => {
+    const rows = (await db.query(`${COMPLAINT_SELECT} WHERE c.hostel_id=$1 ORDER BY (c.status='Resolved'), c.updated_at DESC, c.id LIMIT 200`, [req.auth!.hostelId])).rows;
+    return { complaints: rows.map(securityView), serviceContacts: SERVICE_CONTACTS };
+  });
+  app.post('/api/security/complaints/:id/status', { preHandler: [security, requireDuty] }, async (req, reply) => {
+    const id = String((req.params as any).id), b = ((req.body && typeof req.body === 'object') ? req.body : {}) as any;
+    if (!UUID.test(id)) return err(reply, 404, 'not_found', 'Complaint not found in this hostel.');
+    if (!STATUSES.includes(b.status)) return err(reply, 400, 'bad_status', 'Choose a valid status.');
+    const studentUpdate = parseOptionalText(b.studentUpdate, 500), privateNote = parseOptionalText(b.privateSecurityNote, 1000);
+    if (typeof studentUpdate === 'object' && studentUpdate && 'error' in studentUpdate || typeof privateNote === 'object' && privateNote && 'error' in privateNote)
+      return err(reply, 400, 'bad_note', 'Student update up to 500 characters; private note up to 1000.');
+    const now = await appNow();
+    const result = await dutyTx(req, async q => {
+      const a = req.auth!;
+      const c = (await q.query('SELECT * FROM complaints WHERE id=$1 AND hostel_id=$2 FOR UPDATE', [id, a.hostelId])).rows[0];
+      if (!c) return { missing: true };
+      if (!(GUARD_TRANSITIONS as any)[c.status]?.includes(b.status)) return { invalid: c.status };
+      const su = studentUpdate === undefined ? c.student_update : studentUpdate, pn = privateNote === undefined ? c.private_security_note : privateNote;
+      await q.query(`UPDATE complaints SET status=$2, student_update=$3, private_security_note=$4, last_updated_by=$5, updated_at=$6, resolved_at=CASE WHEN $2='Resolved' THEN $6::timestamptz ELSE NULL END WHERE id=$1`,
+        [id, b.status, su, pn, a.accountId, now.toISOString()]);
+      await audit(q, { ...a, studentId: c.student_id }, 'complaint.status', { complaintId: id, from: c.status, to: b.status });
+      await createNotice(q, { audience: 'student', studentId: c.student_id, hostelId: c.hostel_id, key: `complaint:${id}:${b.status}:${+now}`, kind: 'complaint', title: `Complaint ${b.status.toLowerCase()}`, body: su ? `${c.title}. ${su}` : c.title, now });
+      return { studentId: c.student_id, hostelId: c.hostel_id };
+    });
+    if (result.missing) return err(reply, 404, 'not_found', 'Complaint not found in this hostel.');
+    if (result.invalid) return err(reply, 409, 'invalid_transition', `A ${result.invalid} complaint cannot move to ${b.status}.`);
+    publish({ type: 'complaint', studentId: result.studentId, hostelId: result.hostelId });
+    const row = (await db.query(`${COMPLAINT_SELECT} WHERE c.id=$1`, [id])).rows[0];
+    return { complaint: securityView(row) };
   });
 
   // ---------- built frontend (same origin) ----------
