@@ -1,6 +1,6 @@
 # AWS Free-plan staging results — 29 November 2026
 
-Public app: **https://dsl442alyrkha.cloudfront.net**.
+Public app: **https://<staging-domain>.cloudfront.net**.
 
 This is a fictional-data staging deployment of the reviewed security branch, not a production rollout.
 The AWS plan remains **FREE / ACTIVE**. No upgrade and no merge into main were performed.

@@ -13,7 +13,7 @@ the SES sandbox, so mail only goes to **verified** recipients.
    AWS emails you. (The sender address is already verified.)
 2. In the staging app's admin approved-accounts list, make sure an account exists for that same address
    (OTP is only sent to approved accounts). Use a throwaway test account, not a real student.
-3. Open https://dsl442alyrkha.cloudfront.net in a private window and choose Sign up / sign in with that address.
+3. Open https://<staging-domain>.cloudfront.net in a private window and choose Sign up / sign in with that address.
    Request the code. Success: an email with a 6-digit code reaches the inbox within about a minute.
    Also check the Spam/Junk folder. Do not send me the code.
 4. Finish sign-up, then change the password in the profile. Success: a "password changed" notice email arrives.
