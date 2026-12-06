@@ -12,4 +12,4 @@ export function busChip(trip:{status:string;kind:string;delayMinutes:number}):{t
  if(trip.status==='confirmed')return {text:'Confirmed',tone:'ok'};
  return {text:'Waiting for demand',tone:'warn'};
 }
-export const closedCopy:Record<string,string>={cancelled:'This bus is cancelled.',departed:'This bus has left.',arrived:'This bus has arrived.',cutoff:'Booking closed one hour before departure.',full:'This bus is full.'};
+export const closedCopy:Record<string,string>={cancelled:'This bus is cancelled.',departed:'This bus has left.',arrived:'This bus has arrived.',cutoff:'Booking closed 20 minutes before departure.',full:'This bus is full.'};

@@ -58,50 +58,54 @@ test('transport routes reject anonymous callers and wrong roles',async t=>{
  for(const [m,u] of staff)assert.equal((await alex.call(m,u,m==='POST'?{}:undefined)).statusCode,403,'student on staff route '+u);
 });
 
-test('student books, changes and cancels within the rules',async t=>{
+test('student reserves, switches and cancels; the drop is always their own hostel',async t=>{
  const {login,db}=await setup(t);await setClock(db,MORNING);const alex=await login(ALEX);
  const view=async()=>(await alex.get('/api/transport/mine')).json();
  let v=await view();assert.equal(v.days[0].date,DAY);assert.equal(v.days[0].label,'Today');assert.equal(v.days[1].label,'Tomorrow');
  const [regular,extra]=v.days[0].trips;assert.equal(regular.kind,'regular');assert.equal(regular.status,'confirmed');assert.equal(extra.status,'open');
- assert.equal((await alex.post('/api/transport/book',{tripId:regular.id,destination:'Nowhere'})).statusCode,400);
- assert.equal((await alex.post('/api/transport/book',{tripId:regular.id,destination:'Ettumanoor'})).statusCode,200);
- v=await view();assert.equal(v.days[0].trips[0].mine.destination,'Ettumanoor');assert.equal(v.days[0].trips[0].booked,1);
+ assert.equal((await alex.post('/api/transport/book',{tripId:regular.id})).statusCode,200);
+ v=await view();assert.equal(v.hostel,'Anna Residency');assert.equal(v.days[0].trips[0].mine.hostel,'Anna Residency');
+ assert.equal((await alex.post('/api/transport/book',{tripId:regular.id})).json().error,'already_booked');assert.equal(v.days[0].trips[0].booked,1);
  // One seat per day: booking another bus moves the seat.
- assert.equal((await alex.post('/api/transport/book',{tripId:extra.id,destination:'Changanassery'})).statusCode,200);
- v=await view();assert.equal(v.days[0].trips[0].mine,null);assert.equal(v.days[0].trips[0].booked,0);assert.equal(v.days[0].trips[1].mine.destination,'Changanassery');
+ assert.equal((await alex.post('/api/transport/book',{tripId:extra.id})).statusCode,200);
+ v=await view();assert.equal(v.days[0].trips[0].mine,null);assert.equal(v.days[0].trips[0].booked,0);assert.equal(v.days[0].trips[1].mine.hostel,'Anna Residency');
  assert.equal((await db.query(`SELECT count(*)::int n FROM bus_requests WHERE status='booked'`)).rows[0].n,1);
- // Change destination on the same bus.
- assert.equal((await alex.post('/api/transport/book',{tripId:extra.id,destination:'Other'})).statusCode,200);
  assert.equal((await alex.post('/api/transport/cancel',{tripId:extra.id})).statusCode,200);
  assert.equal((await alex.post('/api/transport/cancel',{tripId:extra.id})).statusCode,404);
  // Tomorrow is allowed; the day after is not even listed.
- const tomorrow=v.days[1].trips[0];assert.equal((await alex.post('/api/transport/book',{tripId:tomorrow.id,destination:'Ettumanoor'})).statusCode,200);
+ const tomorrow=v.days[1].trips[0];assert.equal((await alex.post('/api/transport/book',{tripId:tomorrow.id})).statusCode,200);
 });
 
-test('booking closes one hour before departure and when the bus is full or closed',async t=>{
+test('booking closes 20 minutes before departure and when the bus is full or closed',async t=>{
  const {login,db}=await setup(t);await setClock(db,MORNING);const alex=await login(ALEX),sam=await login(SAM),ava=await login(AVA);
  const trips=(await alex.get('/api/transport/mine')).json().days[0].trips,regular=trips[0],extra=trips[1];
  await db.query('UPDATE bus_trips SET capacity=1 WHERE id=$1',[extra.id]);
- assert.equal((await alex.post('/api/transport/book',{tripId:extra.id,destination:'Other'})).statusCode,200);
- const full=await sam.post('/api/transport/book',{tripId:extra.id,destination:'Other'});assert.equal(full.statusCode,409);assert.equal(full.json().error,'full');
- // 3:01 PM is inside the one-hour cutoff for the 4 PM bus.
- await setClock(db,'2026-12-07T15:01:00+05:30');
- const late=await ava.post('/api/transport/book',{tripId:regular.id,destination:'Other'});assert.equal(late.statusCode,409);assert.equal(late.json().error,'cutoff');
- await setClock(db,'2026-12-07T14:59:00+05:30');
- assert.equal((await ava.post('/api/transport/book',{tripId:regular.id,destination:'Other'})).statusCode,200);
- await setClock(db,'2026-12-07T15:30:00+05:30');
+ assert.equal((await alex.post('/api/transport/book',{tripId:extra.id})).statusCode,200);
+ const full=await sam.post('/api/transport/book',{tripId:extra.id});assert.equal(full.statusCode,409);assert.equal(full.json().error,'full');
+ // 3:41 PM is inside the 20-minute cutoff for the 4 PM bus.
+ await setClock(db,'2026-12-07T15:41:00+05:30');
+ const late=await ava.post('/api/transport/book',{tripId:regular.id});assert.equal(late.statusCode,409);assert.equal(late.json().error,'cutoff');
+ await setClock(db,'2026-12-07T15:39:00+05:30');
+ assert.equal((await ava.post('/api/transport/book',{tripId:regular.id})).statusCode,200);
+ await setClock(db,'2026-12-07T15:45:00+05:30');
  const locked=await ava.post('/api/transport/cancel',{tripId:regular.id});assert.equal(locked.statusCode,409);assert.equal(locked.json().error,'cutoff');
 });
 
-test('in-charge sees counts by destination and rider lists; confirming, delaying and cancelling notify riders',async t=>{
+test('in-charge sees counts per hostel and rider lists; confirming, delaying and cancelling notify riders',async t=>{
  const {login,db}=await setup(t);await setClock(db,MORNING);const alex=await login(ALEX),sam=await login(SAM),bus=await login(BUS);
  const extra=(await alex.get('/api/transport/mine')).json().days[0].trips[1];
- await alex.post('/api/transport/book',{tripId:extra.id,destination:'Ettumanoor'});await sam.post('/api/transport/book',{tripId:extra.id,destination:'Ettumanoor'});
+ const ava=await login(AVA);
+ await alex.post('/api/transport/book',{tripId:extra.id});await sam.post('/api/transport/book',{tripId:extra.id});
  let b=(await bus.get('/api/transport/board')).json();const t1=b.days[0].trips[1];
- assert.equal(t1.count,2);assert.equal(t1.enough,false);assert.deepEqual(t1.byDestination,[{destination:'Ettumanoor',count:2}]);assert.equal(t1.riders.length,2);assert.ok(t1.riders[0].name&&t1.riders[0].hostel);
+ assert.equal(t1.count,2);assert.equal(t1.enough,false);
+ const per=(x:any)=>Object.fromEntries(x.byHostel.map((h:any)=>[h.hostelId,h.count]));assert.deepEqual(per(t1),{anna:2,ktm:0});assert.equal(t1.riders.length,2);assert.ok(t1.riders.every((r:any)=>r.hostelId==='anna'&&r.name));
+ // A new booking raises the count for that trip and hostel straight away.
+ await ava.post('/api/transport/book',{tripId:extra.id});
+ b=(await bus.get('/api/transport/board')).json();assert.equal(b.days[0].trips[1].count,3);assert.deepEqual(per(b.days[0].trips[1]),{anna:2,ktm:1});
+ assert.deepEqual(b.hostels.map((h:any)=>h.id).sort(),['anna','ktm']);
  const notices=async(email:string)=>(await db.query(`SELECT title,body FROM notifications n JOIN students s ON s.id=n.student_id WHERE s.email=$1 AND n.kind='transport' ORDER BY n.created_at,n.title`,[email])).rows;
  assert.equal((await bus.post(`/api/transport/trips/${extra.id}/depart`)).statusCode,409);   // must be confirmed first
- assert.equal((await bus.post(`/api/transport/trips/${extra.id}/confirm`)).statusCode,200);
+ assert.equal((await bus.post(`/api/transport/trips/${extra.id}/confirm`)).json().notified,3);
  assert.equal((await bus.post(`/api/transport/trips/${extra.id}/delay`,{minutes:20,note:'Waiting for exam to end'})).statusCode,200);
  assert.equal((await bus.post(`/api/transport/trips/${extra.id}/delay`,{minutes:999})).statusCode,400);
  assert.deepEqual((await notices(ALEX)).map(n=>n.title).sort(),['5:00 PM bus confirmed','5:00 PM bus delayed']);
@@ -109,13 +113,13 @@ test('in-charge sees counts by destination and rider lists; confirming, delaying
  assert.equal((await bus.post(`/api/transport/trips/${extra.id}/arrive`)).statusCode,200);
  assert.equal((await bus.post(`/api/transport/trips/${extra.id}/cancel`)).statusCode,409);   // too late to cancel
  assert.ok((await notices(SAM)).some(n=>n.title==='5:00 PM bus has arrived'));
- assert.equal((await alex.post('/api/transport/book',{tripId:extra.id,destination:'Other'})).statusCode,409);
+ assert.equal((await alex.post('/api/transport/book',{tripId:extra.id})).statusCode,409);
 });
 
 test('cancelling a bus frees every rider to book another; in-charge can remove one rider and set limits',async t=>{
  const {login,db}=await setup(t);await setClock(db,MORNING);const alex=await login(ALEX),sam=await login(SAM),bus=await login(BUS);
  const trips=(await alex.get('/api/transport/mine')).json().days[0].trips,extra=trips[1],late=trips[2];
- await alex.post('/api/transport/book',{tripId:extra.id,destination:'Other'});await sam.post('/api/transport/book',{tripId:extra.id,destination:'Other'});
+ await alex.post('/api/transport/book',{tripId:extra.id});await sam.post('/api/transport/book',{tripId:extra.id});
  const rider=(await bus.get('/api/transport/board')).json().days[0].trips[1].riders[0];
  assert.equal((await bus.post(`/api/transport/requests/${rider.requestId}/remove`)).statusCode,200);
  assert.equal((await bus.post(`/api/transport/trips/${extra.id}/limits`,{capacity:1,minRiders:5})).statusCode,200);
@@ -123,15 +127,15 @@ test('cancelling a bus frees every rider to book another; in-charge can remove o
  const cancelled=await bus.post(`/api/transport/trips/${extra.id}/cancel`,{note:'Not enough riders'});assert.equal(cancelled.statusCode,200);assert.equal(cancelled.json().notified,1);
  const row=(await db.query(`SELECT title,body FROM notifications WHERE kind='transport' AND title LIKE '%cancelled'`)).rows[0];assert.match(row.body,/Not enough riders/);
  assert.equal((await db.query(`SELECT count(*)::int n FROM bus_requests WHERE status='booked'`)).rows[0].n,0);
- assert.equal((await alex.post('/api/transport/book',{tripId:late.id,destination:'Other'})).statusCode,200);
- assert.equal((await sam.post('/api/transport/book',{tripId:late.id,destination:'Other'})).statusCode,200);
+ assert.equal((await alex.post('/api/transport/book',{tripId:late.id})).statusCode,200);
+ assert.equal((await sam.post('/api/transport/book',{tripId:late.id})).statusCode,200);
 });
 
 test('transport changes are recorded in the audit log and published to live clients',async t=>{
  const {login,db}=await setup(t);await setClock(db,MORNING);const alex=await login(ALEX),bus=await login(BUS);
  const seen:LiveEvent[]=[];const on=(e:LiveEvent)=>{if(e.type==='transport')seen.push(e);};bus_on(on);t.after(()=>bus_off(on));
  const regular=(await alex.get('/api/transport/mine')).json().days[0].trips[0];
- await alex.post('/api/transport/book',{tripId:regular.id,destination:'Other'});await bus.post(`/api/transport/trips/${regular.id}/delay`,{minutes:10});
+ await alex.post('/api/transport/book',{tripId:regular.id});await bus.post(`/api/transport/trips/${regular.id}/delay`,{minutes:10});
  assert.ok(seen.length>=2);
  const actions=(await db.query(`SELECT action FROM audit_log WHERE action LIKE 'transport.%'`)).rows.map(r=>r.action);
  assert.ok(actions.includes('transport.booked')&&actions.includes('transport.trip_delay'));
