@@ -1,6 +1,6 @@
 # College bus module
 
-Status: **implemented and tested locally (166 tests); not deployed to staging until the owner approves.** The rules below are first proposals
+Status: **implemented and tested locally (166 tests); deployed to staging on 6 December 2026 (release `4453681`); not yet checked on a physical phone.** The rules below are first proposals
 from the professor's brief. Items marked **SAMPLE** are placeholders to confirm with the college.
 
 ## Who does what
