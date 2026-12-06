@@ -7,6 +7,7 @@ export function greetingFor(nowIso:string):string{
 export const dateLabel=(nowIso:string)=>new Intl.DateTimeFormat('en-GB',{timeZone:IST,weekday:'long',day:'numeric',month:'long'}).format(new Date(nowIso));
 export function sourceFor(kind:string):string{
  if(kind==='mess')return 'Mess';
+ if(kind==='transport')return 'Bus';
  if(kind==='parcel'||kind==='followup'||kind==='declaration')return 'Security';
  if(kind==='complaint')return 'Complaints';
  if(kind.startsWith('outpass'))return 'Outpass';
@@ -61,6 +62,7 @@ export type Tone='blue'|'amber'|'purple'|'teal'|'red'|'grey';
 export function noticeCategory(kind:string):{label:string;tone:Tone;icon:string}{
  if(kind==='complaint')return {label:'Complaint',tone:'blue',icon:'chat'};
  if(kind==='mess')return {label:'Mess',tone:'amber',icon:'meal'};
+ if(kind==='transport')return {label:'Bus',tone:'teal',icon:'bus'};
  if(kind==='parcel')return {label:'Parcel',tone:'purple',icon:'parcel'};
  if(kind==='declaration')return {label:'Staying back',tone:'teal',icon:'calendar'};
  if(kind==='followup')return {label:'Follow-up',tone:'red',icon:'warning'};

@@ -48,14 +48,21 @@ http {
   client_max_body_size 16k;
   map $http_x_hostelmate_origin $origin_ok { default 0; "ORIGIN_SECRET" 1; }
   map $http_cloudfront_forwarded_proto $https_ok { default 0; https 1; }
-  # CloudFront supplies the viewer address; ALB appends a PUBLIC edge IP to XFF.
-  # Only the private ALB peers may supply this header. Nginx validates IP:port
-  # (including bracketed IPv6), then replaces XFF rather than passing viewer input.
-  set_real_ip_from 10.42.10.0/24;
-  set_real_ip_from 10.42.11.0/24;
-  real_ip_header CloudFront-Viewer-Address;
-  real_ip_recursive off;
-  geo $remote_addr $viewer_address_invalid {
+  # CloudFront supplies the viewer address as IP:port. Extract the IP ourselves so IPv4, [IPv6]:port and
+  # unbracketed IPv6:port (phone networks are often IPv6) are all understood. Only the private ALB peers
+  # may be the sender, and the header is then written into XFF (replacing anything the viewer sent).
+  geo $remote_addr $peer_ok {
+    default 0;
+    10.42.10.0/24 1;
+    10.42.11.0/24 1;
+  }
+  map $http_cloudfront_viewer_address $viewer_ip {
+    default "";
+    "~^(?<v4>(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])[.]){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])):[0-9]{1,5}$" $v4;
+    "~^[[](?<v6b>(?:[0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f]{0,4})[]]:[0-9]{1,5}$" $v6b;
+    "~^(?<v6u>(?:[0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f]{0,4}):[0-9]{1,5}$" $v6u;
+  }
+  geo $viewer_ip $viewer_bad {
     default 0;
     10.42.0.0/16 1;
     127.0.0.0/8 1;
@@ -72,12 +79,14 @@ http {
     location / {
       if ($origin_ok = 0) { return 403; }
       if ($https_ok = 0) { return 426; }
-      if ($viewer_address_invalid = 1) { return 403; }
+      if ($peer_ok = 0) { return 403; }
+      if ($viewer_ip = "") { return 403; }
+      if ($viewer_bad = 1) { return 403; }
       proxy_pass http://hostelmate;
       proxy_http_version 1.1;
       proxy_set_header Connection "";
       proxy_set_header Host $http_host;
-      proxy_set_header X-Forwarded-For $remote_addr;
+      proxy_set_header X-Forwarded-For $viewer_ip;
       proxy_set_header X-Forwarded-Proto https;
       proxy_set_header X-Forwarded-Host "";
       proxy_set_header Forwarded "";

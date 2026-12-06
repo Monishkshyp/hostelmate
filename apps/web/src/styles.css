@@ -60,7 +60,7 @@ h1,.greeting{font-family:var(--serif);font-weight:500;letter-spacing:-.6px}
 .reminder-label strong{display:block;font-size:13px;font-weight:500;color:var(--ink)}
 .pill{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:8px 14px;border:0;border-radius:99px;background:var(--control);font-size:12px;font-weight:600;white-space:nowrap}
 .pill svg{width:14px;height:14px}
-.quick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:14px}
+.quick{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:14px}
 .quick button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:80px;padding:12px 2px;background:var(--surface);border:1px solid var(--line);border-radius:16px;font-size:12px;font-weight:500;line-height:1.2;text-align:center;color:var(--ink)}
 .quick button svg{width:20px;height:20px;color:var(--accent)}
 .quick button:hover{background:var(--control)}
@@ -210,3 +210,48 @@ select option{font-size:16px;color:#171719;background:#fff}
 .afold-text{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}.afold-text small{color:var(--mute);font-size:13px}
 .afold-head>svg{width:18px;color:var(--mute);transition:transform .15s}.afold.open .afold-head>svg{transform:rotate(180deg)}
 .afold-body{display:grid;gap:12px;padding:2px 16px 18px}
+
+/* College bus (student card + transport in-charge page) */
+.bus-days{display:flex;gap:6px;margin:14px 0 4px;padding:4px;border:1px solid var(--line);border-radius:999px;background:var(--surface)}
+.bus-days button{flex:1;min-height:36px;border:0;border-radius:999px;background:transparent;color:var(--mute);font-weight:550}
+.bus-days button.on{background:var(--ink);color:var(--bg)}
+.bus-card{margin-top:12px;padding:16px;border:1px solid var(--line);border-radius:20px;background:var(--surface)}
+.bus-card.mine{border-color:var(--accent)}
+.bus-card.cancelled{opacity:.7}
+.bus-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.bus-top small{display:block;margin-top:2px;color:var(--mute);font-size:12px}
+.bus-time{font-size:26px;letter-spacing:-.02em;font-weight:650}
+.bus-new{font-size:14px;color:#f0c040;font-weight:600}
+.bus-chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap;color:var(--mute);background:var(--control)}
+.bus-chip:before{content:'';width:7px;height:7px;border-radius:50%;background:currentColor}
+.bus-chip.ok{color:var(--ok,#3fb27f)}.bus-chip.warn{color:#d9a21b}.bus-chip.bad{color:var(--accent)}
+.bus-meta{display:flex;align-items:center;gap:8px;margin:12px 0;color:var(--mute);font-size:13px}
+.bus-meta svg{width:16px;height:16px}
+.bus-note{margin:8px 0;padding:8px 10px;border-radius:12px;background:var(--control);font-size:13px}
+.bus-mine{display:flex;align-items:center;gap:8px;margin:0 0 12px;color:var(--ink);font-size:14px;font-weight:550}
+.bus-mine svg{width:18px;height:18px;color:var(--accent)}
+.bus-count{display:flex;align-items:baseline;gap:8px;margin:14px 0 8px}
+.bus-count strong{font-size:34px;letter-spacing:-.03em;line-height:1}
+.bus-count span{color:var(--mute);font-size:13px}
+.bus-bar{position:relative;height:8px;border-radius:99px;background:var(--control);overflow:visible}
+.bus-bar i{display:block;height:100%;border-radius:99px;background:var(--mute)}
+.bus-bar i.enough{background:var(--ok,#3fb27f)}.bus-bar i.full{background:var(--accent)}
+.bus-bar b{position:absolute;top:-4px;width:2px;height:16px;background:var(--ink);border-radius:2px}
+.bus-demand{margin:10px 0 0;font-size:13px;color:#d9a21b}.bus-demand.yes{color:var(--ok,#3fb27f);font-weight:550}
+.bus-dests{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 0}
+.bus-dests span{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;border:1px solid var(--line);font-size:12.5px}
+.bus-dests svg{width:13px;height:13px;color:var(--accent)}.bus-dests b{margin-left:2px}
+.bus-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.bus-actions button.danger,button.danger{color:var(--accent);border-color:var(--accent)}
+.bus-chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.bus-chips button{min-height:38px;padding:0 14px;border-radius:999px}
+.bus-chips button.on{background:var(--ink);color:var(--bg)}
+.bus-riders{display:flex;align-items:center;gap:8px;width:100%;margin-top:14px;padding:10px 0 0;border:0;border-top:1px solid var(--line);background:transparent;border-radius:0;color:var(--ink);font-weight:550}
+.bus-riders svg:first-child{width:16px;height:16px}.bus-riders svg:last-child{margin-left:auto;width:16px;height:16px}
+.bus-list{list-style:none;margin:8px 0 0;padding:0}
+.bus-list li{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.bus-list small{display:block;color:var(--mute);font-size:12px}.bus-list em{font-style:normal;color:var(--mute);font-size:12.5px}
+.bus-list .link{grid-column:2;justify-self:end}
+.bus-today{display:flex;align-items:center;gap:12px;width:100%;margin-top:12px;padding:12px 14px;text-align:left;border:1px solid var(--accent);border-radius:16px;background:var(--surface);color:var(--ink)}
+.bus-today svg:first-child{width:22px;height:22px;color:var(--accent)}.bus-today svg:last-child{margin-left:auto;width:16px;height:16px;color:var(--mute)}
+.bus-today span{display:flex;flex-direction:column}.bus-today small{color:var(--mute);font-size:12.5px;margin-top:2px}

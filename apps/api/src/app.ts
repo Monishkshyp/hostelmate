@@ -16,6 +16,7 @@ import { consumeOtpQuota, lockOtpSubject, clearDemoOtp, cleanupOtpState } from '
 import { devOutbox, type EmailProvider } from './email.ts';
 import { bus, publish, type LiveEvent } from './bus.ts';
 import { STATUSES, GUARD_TRANSITIONS, MAX_REOPENS, MAX_OPEN_PER_STUDENT, MAX_NEW_PER_HOUR, UUID, SERVICE_CONTACTS, COMPLAINT_SELECT, parseNew, parseOptionalText, clean, studentView, securityView } from './complaints.ts';
+import * as bus_ from './transport.ts';
 import { clock, dayAt, at, validDay, dailyRoster, processDaily, createNotice } from './daily.ts';
 import { OutpassError, validId, listOutpasses, openOutpass, outpassDto, createOutpass, cancelOutpass, transitionOutpass } from './outpasses.ts';
 import { enrolmentCode, gatePin, hashPassword, passwordNeedsUpgrade, PASSWORD_MAX_LENGTH, hmac, normaliseCode, numericCode, randomToken, verifyPassword } from './crypto.ts';
@@ -1158,7 +1159,7 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
       return false;
     };
     const on = async(e: LiveEvent) => {
-      const mine = a.role === 'admin' || (a.role === 'mess' && e.hostelId === a.hostelId) || (a.role === 'student' && e.studentId === a.studentId) || (a.role === 'security' && e.hostelId === a.hostelId);
+      const mine = a.role === 'admin' || (e.type === 'transport' && (a.role === 'transport' || a.role === 'student')) || (a.role === 'mess' && e.hostelId === a.hostelId) || (a.role === 'student' && e.studentId === a.studentId) || (a.role === 'security' && e.hostelId === a.hostelId);
       // Revalidate delivered signals and revocations; unrelated student traffic must not query every session.
       if(!mine&&e.type!=='session')return;
       if(!await recheck())return;
@@ -1169,6 +1170,79 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
     const cleanup=()=>{if(closed)return;closed=true;clearInterval(ping);bus.off('live',on);closeStreams.delete(close);const left=(streamCounts.get(a.sessionId)??1)-1;if(left<=0)streamCounts.delete(a.sessionId);else streamCounts.set(a.sessionId,left);const acct=(accountStreams.get(a.accountId)??1)-1;if(acct<=0)accountStreams.delete(a.accountId);else accountStreams.set(a.accountId,acct);};
     const close=()=>{cleanup();reply.raw.end();};
     closeStreams.add(close);req.raw.on('close',cleanup);
+  });
+
+  // ---------- college bus (see docs/TRANSPORT.md) ----------
+  const busFail=(reply:FastifyReply,e:unknown)=>{if(e instanceof bus_.TransportError)return err(reply,e.status,e.code,e.message);throw e;};
+  const tell=async(q:Q,ids:string[],key:string,n:{title:string;body:string},now:Date)=>{
+    for(const studentId of ids)await createNotice(q,{audience:'student',studentId,key:`${key}:${studentId}`,kind:'transport',title:n.title,body:n.body,now});
+  };
+  app.get('/api/transport/mine',{preHandler:need('student')},async req=>{
+    const now=await appNow();return db.tx(q=>bus_.studentView(q,req.auth!.studentId!,dayAt(now),now));
+  });
+  app.post('/api/transport/book',{preHandler:need('student')},async(req,reply)=>{
+    const b=req.body as any,now=await appNow();
+    if(typeof b?.tripId!=='string'||!UUID.test(b.tripId)||typeof b?.destination!=='string')return err(reply,400,'bad_booking','Choose a bus and a destination.');
+    try{
+      const r=await authTx(req,async(q,a)=>{const res=await bus_.book(q,{studentId:a.studentId!,tripId:b.tripId,destination:b.destination,now});
+        await audit(q,a,'transport.booked',{tripId:b.tripId,changed:res.changed});return res;},['student']);
+      publish({type:'transport'});return r;
+    }catch(e){return busFail(reply,e);}
+  });
+  app.post('/api/transport/cancel',{preHandler:need('student')},async(req,reply)=>{
+    const b=req.body as any,now=await appNow();
+    if(typeof b?.tripId!=='string'||!UUID.test(b.tripId))return err(reply,400,'bad_booking','Choose a bus.');
+    try{
+      await authTx(req,async(q,a)=>{await bus_.cancelOwn(q,{studentId:a.studentId!,tripId:b.tripId,now});await audit(q,a,'transport.cancelled',{tripId:b.tripId});},['student']);
+      publish({type:'transport'});return {ok:true};
+    }catch(e){return busFail(reply,e);}
+  });
+  app.get('/api/transport/board',{preHandler:need('transport')},async req=>{
+    const now=await appNow();return db.tx(q=>bus_.board(q,dayAt(now),now));
+  });
+  const tripAction=(action:bus_.TripAction)=>async(req:FastifyRequest,reply:FastifyReply)=>{
+    const id=(req.params as any).id,b=(req.body as any)??{},now=await appNow();
+    if(!UUID.test(id))return err(reply,400,'bad_request','Unknown bus.');
+    try{
+      const r=await authTx(req,async(q,a)=>{
+        const res=await bus_.changeTrip(q,{tripId:id,action,note:typeof b.note==='string'?b.note.slice(0,200):null,now,accountId:a.accountId});
+        await tell(q,res.students,`transport:${id}:${action}:${+now}`,res,now);
+        await audit(q,a,`transport.trip_${action}`,{tripId:id,notified:res.students.length});return {notified:res.students.length};
+      },['transport']);
+      publish({type:'transport'});return r;
+    }catch(e){return busFail(reply,e);}
+  };
+  for(const action of ['confirm','cancel','depart','arrive'] as bus_.TripAction[])app.post(`/api/transport/trips/:id/${action}`,{preHandler:need('transport')},tripAction(action));
+  app.post('/api/transport/trips/:id/delay',{preHandler:need('transport')},async(req,reply)=>{
+    const id=(req.params as any).id,b=(req.body as any)??{},now=await appNow();
+    if(!UUID.test(id))return err(reply,400,'bad_request','Unknown bus.');
+    try{
+      const r=await authTx(req,async(q,a)=>{
+        const res=await bus_.delayTrip(q,{tripId:id,minutes:Number(b.minutes),note:typeof b.note==='string'?b.note:null,now,accountId:a.accountId});
+        await tell(q,res.students,`transport:${id}:delay:${+now}`,res,now);
+        await audit(q,a,'transport.trip_delay',{tripId:id,minutes:Number(b.minutes),notified:res.students.length});return {notified:res.students.length};
+      },['transport']);
+      publish({type:'transport'});return r;
+    }catch(e){return busFail(reply,e);}
+  });
+  app.post('/api/transport/trips/:id/limits',{preHandler:need('transport')},async(req,reply)=>{
+    const id=(req.params as any).id,b=(req.body as any)??{},now=await appNow();
+    if(!UUID.test(id))return err(reply,400,'bad_request','Unknown bus.');
+    try{
+      await authTx(req,async(q,a)=>{await bus_.setLimits(q,{tripId:id,capacity:Number(b.capacity),minRiders:Number(b.minRiders),now,accountId:a.accountId});
+        await audit(q,a,'transport.limits',{tripId:id,capacity:Number(b.capacity),minRiders:Number(b.minRiders)});},['transport']);
+      publish({type:'transport'});return {ok:true};
+    }catch(e){return busFail(reply,e);}
+  });
+  app.post('/api/transport/requests/:id/remove',{preHandler:need('transport')},async(req,reply)=>{
+    const id=(req.params as any).id,now=await appNow();
+    if(!UUID.test(id))return err(reply,400,'bad_request','Unknown booking.');
+    try{
+      await authTx(req,async(q,a)=>{const res=await bus_.removeRider(q,{requestId:id,now});
+        await createNotice(q,{audience:'student',studentId:res.studentId,key:`transport:rm:${id}:${+now}`,kind:'transport',title:res.title,body:res.body,now});
+        await audit(q,a,'transport.rider_removed',{requestId:id});},['transport']);
+      publish({type:'transport'});return {ok:true};
+    }catch(e){return busFail(reply,e);}
   });
 
   // ---------- complaints (see docs/COMPLAINTS-CONTRACT.md) ----------
