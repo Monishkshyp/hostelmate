@@ -225,10 +225,10 @@ test('upgrading a staging-shaped database (through 012) keeps existing mess anno
    await legacy.exec(await fs.readFile(path.join(ROOT,'database/migrations',name),'utf8'));
    await legacy.query('INSERT INTO schema_migrations(name) VALUES($1)',[name]);
   }
-  await seedDemo(legacy,SECRET);
+  await legacy.query("INSERT INTO hostels(id,name,has_mess_scope) VALUES('anna','Anna Residency',true)");   // a through-012 database has no transport role yet
   const acct=(await legacy.query("INSERT INTO accounts(email,role,hostel_id,email_verified_at) VALUES('legacy.mess@example.com','mess','anna',now()) RETURNING id")).rows[0].id;
   await legacy.query("INSERT INTO mess_announcements(hostel_id,meal,client_id,created_at,created_by) VALUES('anna','lunch','legacy-mess-0001',now(),$1)",[acct]);
-  assert.deepEqual(await migrate(legacy),['013_mess_corrections.sql']);
+  assert.deepEqual(await migrate(legacy),['013_mess_corrections.sql','014_transport.sql']);
   const row=(await legacy.query("SELECT kind,corrects_id FROM mess_announcements WHERE client_id='legacy-mess-0001'")).rows[0];assert.equal(row.kind,'announce');assert.equal(row.corrects_id,null);
  }finally{await legacy.close()}
 });

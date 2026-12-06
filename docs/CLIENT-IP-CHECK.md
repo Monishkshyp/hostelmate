@@ -57,3 +57,10 @@ Mac hotspot check additionally forged X-Real-IP and Forwarded. The home Wi-Fi ha
 this correction. The probe key and temporary S3 object were deleted, health and CSRF return 200, and the
 disabled probe returns 404. AWS header reference:
 https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/adding-cloudfront-headers.html
+
+## IPv6 phone networks (6 December 2026)
+Phones on mobile data were refused with a 403 while Wi-Fi worked. Cause found by reproduction on the isolated Nginx test:
+the installer's Nginx only understood `[IPv6]:port`, and AWS does not document whether `CloudFront-Viewer-Address` brackets IPv6.
+An unbracketed `2401:...:port` made the viewer address unreadable, so the request was treated as private and refused.
+The installer now extracts the address itself (IPv4, `[IPv6]:port` and unbracketed `IPv6:port`), still requires the private ALB peer,
+and `test-proxy.py` covers all three. **Staging must be redeployed (host install) and rechecked from a phone on mobile data.**

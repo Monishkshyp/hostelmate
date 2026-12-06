@@ -227,7 +227,7 @@ test('expired enrolment codes fail; admin sees the overview; admin can revoke a 
 
   const admin = await register(ADMIN);
   const ov = (await admin.get('/api/admin/overview')).body;
-  assert.equal(ov.accounts.length, 17); assert.equal(ov.students.length, 12); assert.equal(ov.kiosks.length, 2);
+  assert.equal(ov.accounts.length, 18); assert.equal(ov.students.length, 12); assert.equal(ov.kiosks.length, 2);
   const m = ov.students.find((s: any) => s.name === 'Alex Morgan');
   assert.equal((await admin.post(`/api/admin/students/${m.id}/revoke-pin`,{reason:'Fixture revocation'})).body.revoked >= 1, true);
   const row = (await db.query('SELECT password_hash FROM accounts WHERE email=$1', [MONISH])).rows[0];

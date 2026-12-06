@@ -24,7 +24,7 @@ def main():
         root=pathlib.Path(directory);root.chmod(0o755)
         conf=template.replace('ORIGIN_SECRET','fictional-origin').replace('listen 80 default_server;',f'listen 127.0.0.1:{listener} default_server;').replace('127.0.0.1:3000',f'127.0.0.1:{upstream.server_port}').replace('/run/nginx.pid',str(root/'nginx.pid')).replace('/var/log/nginx/error.log',str(root/'error.log'))
         # Simulate the ALB's trusted socket using this isolated loopback listener.
-        conf=conf.replace('set_real_ip_from 10.42.10.0/24;','set_real_ip_from 127.0.0.1/32;')
+        conf=conf.replace('10.42.10.0/24 1;','127.0.0.1/32 1;')
         path=root/'nginx.conf';path.write_text(conf)
         subprocess.run(['nginx','-t','-c',str(path)],check=True,capture_output=True)
         subprocess.run(['nginx','-c',str(path)],check=True,capture_output=True)
@@ -37,8 +37,12 @@ def main():
         try:
             assert hit('203.0.113.9:43210')==(200,{'ip':'203.0.113.9'})
             assert hit('[2001:db8::9]:43210')==(200,{'ip':'2001:db8::9'})
+            # CloudFront may send IPv6 without brackets; phone networks are often IPv6-only.
+            assert hit('2001:db8::9:43210')==(200,{'ip':'2001:db8::9'})
+            assert hit('2401:4900:1a2b:3c4d::1:43210')==(200,{'ip':'2401:4900:1a2b:3c4d::1'})
+            assert hit('2401:4900:1a2b:3c4d:1:2:3:4:43210')==(200,{'ip':'2401:4900:1a2b:3c4d:1:2:3:4'})
             assert hit('203.0.113.9:43210',spoof='198.51.100.77, 192.0.2.4')==(200,{'ip':'203.0.113.9'})
-            for value in [None,'garbage','999.1.1.1:1234','10.42.10.9:1234','127.0.0.1:1234','[::1]:1234']:
+            for value in [None,'garbage','999.1.1.1:1234','10.42.10.9:1234','127.0.0.1:1234','[::1]:1234','::1:1234','203.0.113.9','[2001:db8::9]']:
                 assert hit(value)[0]==403,value
             assert hit('203.0.113.9:43210',origin='wrong')[0]==403
             assert hit('203.0.113.9:43210',proto='http')[0]==426
