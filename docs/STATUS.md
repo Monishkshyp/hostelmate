@@ -2,9 +2,10 @@
 
 ## Current state — 30 November 2026 (showcase day)
 
-Live staging runs release `4453681` (PR #39: college bus module and the phone-network 403 fix; deployed 6 December
-2026, see [AWS-STAGING-RESULTS.md](AWS-STAGING-RESULTS.md)) on the AWS Free plan. Database migrations 001–014 are all
-applied. Automated tests: 166 pass. The bus module and the phone-network fix are not yet checked on a physical phone.
+Live staging runs release `64ab677` (PR #41: bus drops at the student's own hostel, per-hostel in-charge view,
+20-minute cutoff; on top of PR #39's bus module and phone-network 403 fix; deployed 6 December 2026, see
+[AWS-STAGING-RESULTS.md](AWS-STAGING-RESULTS.md)) on the AWS Free plan. Database migrations 001–014 are all applied.
+Automated tests: 166 pass. The bus module and the phone-network fix are not yet checked on a physical phone.
 The sections below are a dated log; where they disagree with this section, this section wins.
 
 Delivered since 29 November (PRs #28–#37, all merged into `chore/staging-readiness`, deployed by hand):
