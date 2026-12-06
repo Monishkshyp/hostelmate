@@ -2,16 +2,15 @@ import type {Q} from './db.ts';
 import {at,dayAt} from './daily.ts';
 
 /**
- * College bus rules. Placeholders to confirm with the college are marked SAMPLE:
- * the destination list, capacity and the minimum riders for an extra bus.
+ * College bus rules. Each bus drops students at their own hostel; there are no other stops.
+ * Placeholders to confirm with the college are marked SAMPLE: capacity and the minimum riders for an extra bus.
  */
 export const SLOTS=[
  {time:'16:00',kind:'regular' as const,capacity:50,minRiders:0},
  {time:'17:00',kind:'extra' as const,capacity:50,minRiders:15},
  {time:'19:00',kind:'extra' as const,capacity:50,minRiders:15},
 ];
-export const DESTINATIONS=['Kottayam Bus Stand','Kottayam Railway Station','Ettumanoor','Changanassery','Other'];// SAMPLE
-export const CUTOFF_MINUTES=60;      // students may book, change or cancel until one hour before departure
+export const CUTOFF_MINUTES=20;      // students may book, switch or cancel until 20 minutes before departure
 export const MAX_DELAY_MINUTES=180;
 export class TransportError extends Error{constructor(public status:number,public code:string,message:string){super(message);}}
 
@@ -45,60 +44,62 @@ export async function studentView(q:Q,studentId:string,day:string,now:Date){
    const reason=['cancelled','departed','arrived'].includes(t.status)?t.status:locked?'cutoff':seatsLeft===0?'full':null;
    const isMine=mine?.trip_id===t.id;
    return {id:t.id,time,kind:t.kind,status:t.status,delayMinutes:t.delay_minutes,note:t.note,capacity:t.capacity,booked:t.booked,seatsLeft,minRiders:t.min_riders,
-    bookable:!reason,closedReason:reason,mine:isMine?{destination:mine.destination,canCancel:!locked&&!['cancelled','departed','arrived'].includes(t.status)}:null};
+    bookable:!reason,closedReason:reason,mine:isMine?{hostel:mine.destination,canCancel:!locked&&!['cancelled','departed','arrived'].includes(t.status)}:null};
   })});
  }
- return {now:now.toISOString(),destinations:DESTINATIONS,cutoffMinutes:CUTOFF_MINUTES,days:out};
+ return {now:now.toISOString(),hostel:(await hostelOf(q,studentId))?.name??null,cutoffMinutes:CUTOFF_MINUTES,days:out};
 }
 
-/** Book a seat, or move an existing seat for that day to another trip or destination. */
-export async function book(q:Q,p:{studentId:string;tripId:string;destination:string;now:Date}){
- if(!DESTINATIONS.includes(p.destination))throw new TransportError(400,'bad_destination','Choose a destination from the list.');
+const hostelOf=async(q:Q,studentId:string)=>(await q.query(`SELECT h.id,h.name FROM student_assignments sa JOIN hostels h ON h.id=sa.hostel_id WHERE sa.student_id=$1 AND sa.effective_to IS NULL`,[studentId])).rows[0] as {id:string;name:string}|undefined;
+
+/** Reserve a seat (dropped at the student's own hostel), or move the day's seat to another bus. */
+export async function book(q:Q,p:{studentId:string;tripId:string;now:Date}){
+ const hostel=await hostelOf(q,p.studentId);
+ if(!hostel)throw new TransportError(409,'no_hostel','You are not assigned to a hostel yet.');
  const trip=(await q.query("SELECT id,to_char(trip_date,'YYYY-MM-DD') trip_date,departs,kind,status,capacity,note FROM bus_trips WHERE id=$1 FOR UPDATE",[p.tripId])).rows[0];
  if(!trip)throw new TransportError(404,'not_found','That bus was not found.');
  const day=dayAt(p.now),date=dateOf(trip.trip_date),time=hhmm(trip.departs);
  if(date!==day&&date!==tomorrowOf(day))throw new TransportError(409,'date_closed','You can book today or tomorrow only.');
  if(['cancelled','departed','arrived'].includes(trip.status))throw new TransportError(409,'trip_closed','This bus is not taking bookings.');
- if(+p.now>=+departure(date,time)-CUTOFF_MINUTES*60_000)throw new TransportError(409,'cutoff','Booking closed one hour before departure.');
+ if(+p.now>=+departure(date,time)-CUTOFF_MINUTES*60_000)throw new TransportError(409,'cutoff',`Booking closed ${CUTOFF_MINUTES} minutes before departure.`);
  const existing=(await q.query(`SELECT r.id,r.trip_id,t.departs FROM bus_requests r JOIN bus_trips t ON t.id=r.trip_id WHERE r.student_id=$1 AND r.trip_date=$2 AND r.status='booked' FOR UPDATE OF r`,[p.studentId,date])).rows[0];
  if(existing){
   if(+p.now>=+departure(date,hhmm(existing.departs))-CUTOFF_MINUTES*60_000)throw new TransportError(409,'cutoff','Your current booking is locked; ask the transport in-charge to change it.');
-  if(existing.trip_id===p.tripId){
-   await q.query('UPDATE bus_requests SET destination=$1,updated_at=$2 WHERE id=$3',[p.destination,p.now.toISOString(),existing.id]);return {changed:true};
-  }
+  if(existing.trip_id===p.tripId)throw new TransportError(409,'already_booked','You already have a seat on this bus.');
  }
  const booked=(await q.query(`SELECT count(*)::int n FROM bus_requests WHERE trip_id=$1 AND status='booked'`,[p.tripId])).rows[0].n;
  if(booked>=trip.capacity)throw new TransportError(409,'full','This bus is full.');
  if(existing)await q.query(`UPDATE bus_requests SET status='cancelled',cancelled_by='student',cancelled_at=$1,updated_at=$1 WHERE id=$2`,[p.now.toISOString(),existing.id]);
- await q.query(`INSERT INTO bus_requests(trip_id,student_id,trip_date,destination,created_at,updated_at) VALUES($1,$2,$3,$4,$5,$5)`,[p.tripId,p.studentId,date,p.destination,p.now.toISOString()]);
+ await q.query(`INSERT INTO bus_requests(trip_id,student_id,trip_date,destination,created_at,updated_at) VALUES($1,$2,$3,$4,$5,$5)`,[p.tripId,p.studentId,date,hostel.name,p.now.toISOString()]);
  return {changed:!!existing};
 }
 
 export async function cancelOwn(q:Q,p:{studentId:string;tripId:string;now:Date}){
  const row=(await q.query(`SELECT r.id,to_char(t.trip_date,'YYYY-MM-DD') trip_date,t.departs,t.status FROM bus_requests r JOIN bus_trips t ON t.id=r.trip_id WHERE r.trip_id=$1 AND r.student_id=$2 AND r.status='booked' FOR UPDATE OF r`,[p.tripId,p.studentId])).rows[0];
  if(!row)throw new TransportError(404,'not_found','You have no booking on that bus.');
- if(+p.now>=+departure(dateOf(row.trip_date),hhmm(row.departs))-CUTOFF_MINUTES*60_000)throw new TransportError(409,'cutoff','Cancellation closed one hour before departure; ask the transport in-charge.');
+ if(+p.now>=+departure(dateOf(row.trip_date),hhmm(row.departs))-CUTOFF_MINUTES*60_000)throw new TransportError(409,'cutoff',`Cancellation closed ${CUTOFF_MINUTES} minutes before departure; ask the transport in-charge.`);
  await q.query(`UPDATE bus_requests SET status='cancelled',cancelled_by='student',cancelled_at=$1,updated_at=$1 WHERE id=$2`,[p.now.toISOString(),row.id]);
 }
 
 export async function board(q:Q,day:string,now:Date){
  const days=[day,tomorrowOf(day)];
+ const hostels=(await q.query('SELECT id,name FROM hostels ORDER BY name')).rows as {id:string;name:string}[];
  for(const d of days)await ensureTrips(q,d,now);
  const out=[];
  for(const [i,d] of days.entries()){
   const trips=(await q.query(`${TRIPS} WHERE t.trip_date=$1 ORDER BY t.departs`,[d])).rows,list=[];
   for(const t of trips){
-   const riders=(await q.query(`SELECT r.id,r.destination,st.name,st.official_id roll,h.name hostel,sa.room FROM bus_requests r JOIN students st ON st.id=r.student_id
+   const riders=(await q.query(`SELECT r.id,st.name,st.official_id roll,h.id hostel_id,coalesce(h.name,r.destination) hostel,sa.room FROM bus_requests r JOIN students st ON st.id=r.student_id
      LEFT JOIN student_assignments sa ON sa.student_id=st.id AND sa.effective_to IS NULL LEFT JOIN hostels h ON h.id=sa.hostel_id
-     WHERE r.trip_id=$1 AND r.status='booked' ORDER BY r.destination,st.name`,[t.id])).rows;
-   const by=new Map<string,number>();for(const r of riders)by.set(r.destination,(by.get(r.destination)??0)+1);
+     WHERE r.trip_id=$1 AND r.status='booked' ORDER BY h.name,st.name`,[t.id])).rows;
+   const by=new Map<string,number>(hostels.map(h=>[h.id,0]));for(const r of riders)if(r.hostel_id)by.set(r.hostel_id,(by.get(r.hostel_id)??0)+1);
    list.push({id:t.id,time:hhmm(t.departs),kind:t.kind,status:t.status,delayMinutes:t.delay_minutes,note:t.note,capacity:t.capacity,minRiders:t.min_riders,count:t.booked,
-    enough:t.booked>=t.min_riders,byDestination:[...by].map(([destination,count])=>({destination,count})),
-    riders:riders.map(r=>({requestId:r.id,name:r.name,roll:r.roll,hostel:r.hostel,room:r.room,destination:r.destination}))});
+    enough:t.booked>=t.min_riders,byHostel:hostels.map(h=>({hostelId:h.id,hostel:h.name,count:by.get(h.id)??0})),
+    riders:riders.map(r=>({requestId:r.id,name:r.name,roll:r.roll,hostelId:r.hostel_id,hostel:r.hostel,room:r.room}))});
   }
   out.push({date:d,label:i===0?'Today':'Tomorrow',trips:list});
  }
- return {now:now.toISOString(),destinations:DESTINATIONS,days:out};
+ return {now:now.toISOString(),hostels,days:out};
 }
 
 export type TripAction='confirm'|'cancel'|'depart'|'arrive';

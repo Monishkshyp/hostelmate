@@ -4,8 +4,8 @@ Status: **implemented and tested locally (166 tests); deployed to staging on 6 D
 from the professor's brief. Items marked **SAMPLE** are placeholders to confirm with the college.
 
 ## Who does what
-- **Student** — "Bus" on the home screen. Sees today and tomorrow, books one seat per day with a destination, changes or cancels.
-- **Transport in-charge** — a new college-wide role with its own page. Sees counts per bus and per destination, the rider list
+- **Student** — "Bus" on the home screen. Sees today and tomorrow and reserves one seat per day. There is no destination to choose: every bus drops students at their own hostel.
+- **Transport in-charge** — a new college-wide role with its own page. A "Show students from" dropdown switches between all hostels and one hostel; counts and rider lists follow it. Sees counts per bus and per hostel, the rider list
   (name, roll number, hostel, room), and keeps the final say: confirm, delay, cancel, mark left, mark arrived, change seats/minimum,
   remove a rider. Every change sends an in-app notice to the booked students.
 
@@ -21,11 +21,12 @@ The minimum is advice to the in-charge; confirming is always a manual decision.
 
 ## Rules
 1. One active seat per student per day (database-enforced).
-2. Booking, changing or cancelling is allowed until **60 minutes before departure**; after that only the in-charge can change a seat.
+2. Reserving, switching or cancelling is allowed until **20 minutes before departure**; after that only the in-charge can change a seat.
 3. Today and tomorrow only. A full bus refuses new bookings. A cancelled, departed or arrived bus takes no bookings.
 4. Booking another bus the same day moves the seat. Cancelling a bus frees all its riders to book another.
 5. Status flow: waiting → confirmed → left → arrived; cancel is possible only before the bus leaves. A delay (0–180 min) can be set or cleared before it leaves.
-6. Destinations are a fixed list (**SAMPLE**: Kottayam Bus Stand, Kottayam Railway Station, Ettumanoor, Changanassery, Other).
+6. The drop point is the student's current hostel (taken from their hostel assignment). Students without a hostel cannot book.
+7. A new booking updates the in-charge page immediately (live event), with a 30-second refresh as a fallback.
 
 ## Notifications
 In-app only (same inbox as other notices): confirmed, delayed / back on time, cancelled (with reason), left, arrived, seat removed.
