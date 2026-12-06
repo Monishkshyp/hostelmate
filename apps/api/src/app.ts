@@ -1182,9 +1182,9 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
   });
   app.post('/api/transport/book',{preHandler:need('student')},async(req,reply)=>{
     const b=req.body as any,now=await appNow();
-    if(typeof b?.tripId!=='string'||!UUID.test(b.tripId)||typeof b?.destination!=='string')return err(reply,400,'bad_booking','Choose a bus and a destination.');
+    if(typeof b?.tripId!=='string'||!UUID.test(b.tripId))return err(reply,400,'bad_booking','Choose a bus.');
     try{
-      const r=await authTx(req,async(q,a)=>{const res=await bus_.book(q,{studentId:a.studentId!,tripId:b.tripId,destination:b.destination,now});
+      const r=await authTx(req,async(q,a)=>{const res=await bus_.book(q,{studentId:a.studentId!,tripId:b.tripId,now});
         await audit(q,a,'transport.booked',{tripId:b.tripId,changed:res.changed});return res;},['student']);
       publish({type:'transport'});return r;
     }catch(e){return busFail(reply,e);}
