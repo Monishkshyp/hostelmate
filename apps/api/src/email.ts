@@ -1,8 +1,6 @@
 import type { Q } from './db.ts';
 
-// Provider adapter. Only the DEVELOPMENT outbox exists: messages are stored in dev_outbox and are NOT
-// delivered to any real inbox. A Resend/SMTP adapter implementing the same interface is still to be built
-// and needs a verified sender (see docs/STATUS.md).
+// Transactional provider interface. Development messages stay local; mailQueue.ts provides encrypted SES delivery.
 export interface EmailProvider { send(q: Q, to: string, subject: string, body: string): Promise<void>; }
 
 export const devOutbox: EmailProvider = {

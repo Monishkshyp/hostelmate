@@ -34,7 +34,7 @@ else:
     node=os.environ.get('HOSTELMATE_NODE') or shutil.which('node')
     if not node:raise SystemExit('Install Node.js or set HOSTELMATE_NODE to its executable.')
     LOCAL.mkdir(mode=0o700,exist_ok=True)
-    env=os.environ.copy();env['HOST']='0.0.0.0' if a.lan else '127.0.0.1'
+    env=os.environ.copy();env['APP_ENV']='development';env.setdefault('DEV_MAILBOX_ENABLED','true');env['HOST']='0.0.0.0' if a.lan else '127.0.0.1'
     with (LOCAL/'server.log').open('ab') as log:
         p=subprocess.Popen([node,'--import','tsx','apps/api/src/server.ts'],cwd=ROOT,env=env,stdin=subprocess.DEVNULL,stdout=log,stderr=log,start_new_session=True)
     PID.write_text(str(p.pid));PID.chmod(0o600)

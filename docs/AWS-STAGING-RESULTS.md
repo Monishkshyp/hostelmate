@@ -1,0 +1,234 @@
+# AWS Free-plan staging results — 29 November 2026
+
+Public app: **https://<staging-domain>.cloudfront.net**.
+
+This is a fictional-data staging deployment of the reviewed security branch, not a production rollout.
+The AWS plan remains **FREE / ACTIVE**. No upgrade and no merge into main were performed.
+
+## Configuration and recovery exception
+
+- Region ap-southeast-2; CloudFront is global. One EC2 t3.small API host, Node 24.22.3, 20 GB encrypted gp3.
+- Private Single-AZ RDS PostgreSQL 18.7 on db.t4g.micro with 20 GB encrypted gp3, forced TLS and deletion protection.
+- **One-day automatic backup retention is staging only.** AWS accepted one day and rejected two days with
+  `FreeTierRestrictionError`, establishing the maximum accepted by this Free-plan project. The original
+  seven-day request failed before a database was created. Production recovery policy must be approved
+  separately and must not inherit this reduced setting.
+- Internal ALB, private CloudFront VPC origin and a custom zero-TTL cache policy. No public SSH or DB ingress.
+  The API listens only on 127.0.0.1:3000 behind Nginx. Origin-key and HTTPS/Host checks remain enforced.
+- Reused the private release bucket, log group and three secrets retained by the first rollback; no duplicates.
+  The app role cannot read the RDS-managed owner secret. Migrations run locally through an SSM tunnel;
+  the server connects directly to RDS and does not depend on the laptop tunnel.
+- App release: `5d3c66736e41ce2e27630e36bad2c1476fb0d951`, SHA-256
+  `7b32f6a48b519720eedc66faaf48bf36ff8ba117a0af81255ee6d366475f0d14`.
+  This release includes the gated client-IP diagnostic endpoint from PR #19. The endpoint is currently
+  disabled because its one-network check did not pass; see the client-IP result below.
+  The corrected host installer is from `89ed449`; the edge's explicit cache policy is recorded at `cacf665`.
+  Application auth/backend behavior was not relaxed to make hosting work.
+
+## Budget alerts
+
+`HostelMate-Staging-Monthly-Gross-Usage`: monthly COST budget, USD 5 limit, separate actual-cost email
+alerts **above USD 1** and **above USD 5** to the approved owner address (kept out of Git). API readback
+verified both thresholds and each subscriber. Credits/refunds are excluded so consumed credits are visible.
+This is a warning mechanism, not a spending stop, and billing evaluation/delivery can be delayed. API
+configuration does not prove inbox receipt. Normal staging usage also counts toward these thresholds.
+
+## Live evidence
+
+- Schema checks passed with cfn-lint 1.61.0. Project cfn-guard 3.4.0 checks and twelve negative probes pass,
+  including the staging-only one-day bound, no public/unencrypted/unmanaged/unprotected database,
+  no public host ingress, required IMDSv2, exact Single-AZ setting, zero caching and HTTPS-only viewers.
+- Owner applied all ten migration files through 011. Runtime startup checks pass; runtime DDL is refused.
+  Live DB connection negotiated TLS 1.3; incorrect CA and incorrect TLS hostname were both refused.
+- Host IAM could not read the owner secret. Private proxy refused requests missing the origin key,
+  requests with an HTTP signal, and wrong application Hosts; valid private requests succeeded.
+- Public HTTPS shell loaded. Plain HTTP was refused at the edge. Fictional student sign-in, production
+  `__Host-sid` cookie Secure/HttpOnly/Path attributes and uncached dashboard responses passed.
+- Student access to the admin API was refused. Development mailbox returned 404. Cross-origin writes
+  and writes without CSRF were refused. Off-duty guard unlock was refused; on-duty unlock succeeded;
+  a different hostel's gate returned 404. SSE stayed open beyond 15 seconds and delivered its heartbeat.
+- The hosted sign-in page rendered in the in-app browser. This is not a physical iPhone compatibility result.
+- The temporary client-IP probe was enabled for two diagnostic sessions and then disabled. On both the
+  Mac's original network and its iPhone hotspot, `req.ip` did not match three independent public-IP checks,
+  which agreed with one another on each network. A forged `X-Forwarded-For` value did not change the result.
+  This is a **failed client-IP attribution check**: the CloudFront → ALB → Nginx → app chain still needs
+  diagnosis. The temporary probe key and upload objects were removed; an unkeyed public request now returns
+  404. Do not rely on per-IP quotas until the mismatch is explained and the test passes from both networks.
+- The real public OTP request returned 200. The SES-configured worker recorded `sent` on its first attempt
+  and cleared the encrypted queue payload. This establishes SES acceptance, **not inbox delivery**.
+  No OTP value was printed or saved in source. Live password-change notice delivery was not exercised.
+- App, Nginx and log agent are active; the app's CloudWatch log stream contains events.
+
+## Resource inventory and cleanup
+
+The active stacks are `hostelmate-staging-free`, `hostelmate-staging-origin` and
+`hostelmate-staging-edge-v2`. The original foundation and first edge attempts remain rollback stack
+records for audit/cleanup; the first edge's resources were rolled back after AWS rejected the managed
+cache-policy identifier. The replacement edge defines its own policy with all TTLs zero.
+
+The owner has a private human-readable `staging-resources.md` and machine-readable
+`staging-resource-inventory.json` outside Git, listing exact IDs/ARNs, retained resources, attached EBS,
+service ENIs/security groups, RDS owner-secret ARN, snapshots and budget. Refresh with `inventory.py`
+from [the runbook](../infra/aws/staging/README.md); never fetch secret values just to make an inventory.
+Random fictional test passwords and gate keys also stay in protected files outside source control.
+
+Follow the runbook's explicit cleanup order after the demo. Retained buckets/logs/secrets and database
+backups need deliberate cleanup; deleting a stack record or stopping EC2 alone is insufficient.
+
+## Limits before production
+
+Fictional records only. One API instance and Single-AZ database; no high availability. Default CloudFront
+certificate allows legacy TLS clients, and private origin hops use HTTP as documented in the staging plan.
+The production-mode database TLS checks above do not verify a separate future production environment.
+Shared-campus-IP load, physical-device behavior, live password-change inbox delivery, hosted backup/restore
+and external security-alert delivery remain follow-ups. PIN plus room/roll remains knowledge-based, not MFA.
+
+## Client-IP correction — 29 November 2026
+
+The failed checks above were traced to the ALB appending a public CloudFront edge IP, outside the private
+trusted ranges. The origin request policy now forwards CloudFront-Viewer-Address. Nginx validates its
+IP:port using realip only from the two ALB subnets, retains origin-key/HTTPS checks, refuses missing/invalid
+viewer addresses and replaces XFF with the viewer IP. TRUSTED_PROXIES was not widened.
+
+The corrected chain passed from two independent clients: Mac on iPhone hotspot (three agreeing external
+IP services) and the AWS host (its own external address). Forged XFF and CloudFront-Viewer-Address were
+ignored; the Mac also forged X-Real-IP and Forwarded. Isolated actual-Nginx tests passed IPv4/IPv6 parsing,
+forged XFF, absent/malformed/private addresses, origin-key and HTTPS controls. The home Wi-Fi has not been
+rechecked after correction. Probe key and temporary S3 object were removed; public health/CSRF return 200
+and the disabled probe returns 404. The application release remains 5d3c667; this is an edge/Nginx config fix.
+Shared-campus-IP capacity/load testing remains outstanding.
+
+## Release 6308f02 deployed to staging (29 Nov 2026, evening)
+
+Source: the deployment assistant's final report (Claude Code on the owner's Mac, run with the owner's approval at two "go" points).
+The planning session could not reach AWS and has **not independently verified** these results; the owner's phone check is still pending.
+
+- Commit `6308f025988fac891a47ba46af93c0df19f46ba2` (`chore/staging-readiness`; CI green). Artifact SHA-256
+  `96a7f5c2e154a9d3f160cf5b043afd943f42dbb7b005b1a3823449763fd46270` (48 files).
+- Migrations applied by the owner role: `004_outpasses.sql` and `012_complaints.sql` only (12 of 12 now applied).
+- Previous release `5d3c667` (SHA-256 `7b32f6a4…475f0d14`) remains on the server and in the bucket as the rollback.
+- Live checks reported as passing: student and guard sign-in, guard Start duty, Complaints and Outpasses present (no "implementation pending"),
+  complaint submit → guard status → student sees update, outpass rejects a past time and a past date, mess announcement reaches students,
+  `/api/_ip-probe` and `/api/dev/mailbox` return 404, plain HTTP refused, cross-origin and CSRF-less writes refused, student blocked from admin,
+  off-duty gate unlock refused, live updates stay connected (10/10 earlier smoke checks).
+- Database/host: existing accounts, passwords, students and kiosk keys unchanged and no accounts created; runtime role can read/write the new tables and
+  runtime DDL is still refused; TLS 1.3 with wrong CA/hostname refused; service active, 0 restarts, 127.0.0.1:3000 only; Nginx config and systemd unit
+  byte-identical to before; trusted proxies, public URL and `APP_ENV=production` unchanged; CloudFront unchanged.
+
+Deviations and leftovers:
+- **No manual RDS snapshot** was taken (owner's choice); the one-day automatic backup is the only safety copy.
+- The old host config and S3 `config/host.json` still say `releaseId: 97f07d1` although the live site was on `5d3c667`. They were left alone; this install
+  used a new host copy at `/etc/hostelmate/staging-config-6308f02.json` that differs only in the release ID. Reconcile before the next deployment or rollback.
+- Test data left on staging (fictional): one complaint "Staging check 6308f02" (Resolved) and one extra dinner announcement to the Anna hostel students.
+- Private staging access file in the old Codex folder was rewritten by the migrate step; no accounts were added.
+- Not tested: a valid future-date outpass, the mess queue's offline behaviour, and any physical phone or gate flow.
+
+## Release 2ff5936 deployed to staging (29 Nov 2026, ~23:10 IST)
+
+Source: Claude Code on the owner's Mac with the owner's `hostelmate` profile, following `DEPLOY-STAGING-6308f02.md` and the same rules.
+Every item below was observed directly in that session's command output, not taken from someone else's report.
+
+- Commit `2ff593634381a3def60db911e0aeb9b955ff0d74` (`chore/staging-readiness`, PR #26 mess corrections; CI "Repository, tests and build" success).
+  Built from a clean detached worktree with Node 24.22.3: `check:repo`, `typecheck` and `build` passed; tests 150/150.
+- Artifact SHA-256 `51960cb66cf251a987f39fad176b7373c49fe50cba9af8fcc8dbc2554ea015ac` (49 files; manifest commit equals the SHA above),
+  uploaded as `releases/2ff5936-20261129.tar.gz` (+ `.json`) and hash-verified on the host before unpacking.
+- Migration by the owner role through the SSM tunnel: `Owner migrations applied: 013_mess_corrections.sql` and no others (13 of 13 now applied).
+  Runtime grants re-applied; runtime checks passed and runtime DDL refused; TLS 1.3, wrong CA and wrong hostname refused.
+  0 accounts created; the private access file was byte-identical before and after (existing passwords and kiosk keys untouched).
+- Host: `current` → `/opt/hostelmate/releases/2ff5936…`; service active, 0 restarts, listening only on 127.0.0.1:3000;
+  `nginx.conf` and the systemd unit hashes identical to before the install. Trusted proxies, public URL, `APP_ENV=production` and CloudFront unchanged.
+- **Stale release ID fixed:** S3 `config/host.json`, the local private host config and `/etc/hostelmate/staging-config.json` now carry the full
+  2ff5936 SHA instead of `97f07d1`. Before use, the new host config was checked to equal `staging-config-6308f02.json` in every field except
+  `releaseId`. The previous S3 version is kept (versioned bucket). The private operator config still says `97f07d1` in a field `operator.mts` does not read.
+- Public checks: `/api/health` and `/api/ready` 200 `{"ok":true}` (after install and again after the mess test); `/api/_ip-probe` and
+  `/api/dev/mailbox` 404; plain HTTP 403. Account plan still FREE / ACTIVE.
+- Mess corrections, live (fictional Anna Residency mess account and one Anna student; 6 recipients each step):
+  announce breakfast 200 → student sees "Breakfast is ready"; correct to lunch 200 → student sees "Correction: Lunch is ready"
+  ("Please ignore the earlier "Breakfast is ready" notice. Lunch is being served."); withdraw that correction 200 → student sees
+  "Mess notice withdrawn" ("Please ignore the earlier "Correction: Lunch is ready" notice. It was sent by mistake.").
+  A second correction of the original was refused with 409 `already_corrected`. Mess history shows announce → correct → withdraw, each pointing at the previous row.
+
+Deviations and leftovers:
+- **No manual RDS snapshot** (same choice as for 6308f02); the one-day automatic backup was restorable to 17:28 UTC just before the migration.
+- Test data left on staging (fictional): the breakfast announcement, its lunch correction and the withdrawal, with their notices to the six Anna students.
+- Rollback targets on the host and in the bucket: `6308f02` and `5d3c667`. Rolling back the app does not require dropping the 013 columns.
+- Not tested: the mess correction screens on a physical phone, the 3-hour correction-window expiry, and the guard/complaints/outpass flows (unchanged code, not re-run).
+
+## Releases deployed on 30 November 2026
+
+Each release was packaged from a clean copy of `chore/staging-readiness`, checked (install, repo check, typecheck,
+build, tests), checked for pending migrations (read-only; 13 of 13 applied, none applied), uploaded to S3 and installed
+with `host-install.py`; the release ID was updated in the three config places with the old version backed up first.
+Account remained on the Free plan; no other AWS changes.
+
+| Release | PR | What changed | Checked live |
+| --- | --- | --- | --- |
+| `9b9ae53` | #33 | Complaint chips, inbox navigation, activity rules, gate once-per-day (out), Reset PIN | Health/ready 200, served files match build |
+| `abccacf` | #34 | Spacing, dropdown restyle, nav labels, keyboard fix, return-once-per-day, outpass gate buttons | Same; dropdown fix confirmed by owner on a phone |
+| `e286d3c` | #35 | Inbox redesign, last spacing fixes | Same; confirmed by owner on a phone |
+| `a89b6cb` | #36 | Admin dashboard rework | Same; 0 crash restarts, up after 84 s; owner checked admin tabs |
+
+Previous release IDs stay in the release bucket for rollback. Not checked in any of these: behaviour under real
+load or on real gate hardware.
+
+## Release 4453681 deployed to staging (6 Dec 2026, ~10:55 IST)
+
+Source: Claude Code on the owner's Mac with the owner's `hostelmate` profile; the owner approved each AWS or database step
+separately. Every item below was observed directly in that session's command output.
+
+- Commit `44536814f6d9016f13cf4345f7bd4df84a4aec94` (`chore/staging-readiness`, PR #39: college bus module and the
+  IPv6 viewer-address fix). Node 24.22.3: tests 166/166 (0 skipped); clean worktree `npm ci`, `check:repo`, `typecheck`, `build` passed.
+- Artifact SHA-256 `2404aee04bbf8fea9af4e18a41b417bcfc9097b5539f338a7fb1375d3cb34417` (58 files; manifest commit equals the SHA above),
+  uploaded as `releases/4453681-20261206.tar.gz` (+ `.json`) and hash-verified on the host before unpacking.
+- Preflight (read-only): plan FREE / ACTIVE; live release `a89b6cb`, 0 restarts; 13 of 13 migrations; `a89b6cb` present on the host and in the bucket.
+- `test-proxy.py` was run on the app host's real Nginx 1.30.7 (temporary loopback instance, live config hash unchanged):
+  **PASS** for IPv4, bracketed and unbracketed IPv6, forged XFF, missing/malformed/private viewer, origin key and HTTPS.
+  It was not run on the Mac (no Nginx installed there).
+- Migration by the owner role through the SSM tunnel: `Owner migrations applied: 014_transport.sql` and no others (14 of 14,
+  recorded 05:22:58 UTC). Runtime grants re-applied: the runtime role has SELECT/INSERT/UPDATE/DELETE on `bus_trips` and
+  `bus_requests`; runtime checks passed; runtime DDL refused; TLS 1.3; wrong CA and wrong hostname refused.
+  **One fictional account was created** (`transport@example.com`, from the new demo roster); its random password is only in
+  the private access file, which was backed up first. No other accounts, passwords or kiosk keys changed.
+- Host: `host-install.py` from the release wrote the new Nginx viewer-address parsing; `nginx -t` passed and Nginx reloaded with
+  no errors; the API restarted (active, 0 restarts, 127.0.0.1:3000 only). The systemd unit hash is unchanged; `nginx.conf` changed
+  as intended. Release ID updated in S3 `config/host.json` (versioned), the local private host config and
+  `/etc/hostelmate/staging-config.json`; the new host config differed from the previous one only in `releaseId`.
+  The previous host config, Nginx config and unit are backed up on the host with an `a89b6cb` suffix.
+- Public checks: `/api/health` and `/api/ready` 200 `{"ok":true}`; `/` 200 and the served `index.html` is byte-identical to the
+  build; `/api/_ip-probe` and `/api/dev/mailbox` 404; plain HTTP 403; `/api/transport/mine` answers 401 when signed out.
+  An IPv6 request from the Mac returned 200 (not a mobile-network test).
+- Transport in-charge: the owner's email (kept out of Git) was approved with `cli.ts approve <email> transport`, run on the host as
+  the app user with the host's environment file. Read back: role `transport`, no hostel; no account yet (the owner signs up with an emailed code).
+
+Deviations and leftovers:
+- **No manual RDS snapshot** (owner's choice); the one-day automatic backup was restorable to 05:13 UTC just before the migration.
+- Test data added: the fictional `transport@example.com` account and the owner's transport approval.
+- Rollback target: `a89b6cb` on the host and in the bucket. Its code tolerates migration 014, but reinstalling it also restores the
+  old Nginx parsing (the phone-network 403).
+- Not tested: the site on a phone over mobile data, a signed-in student opening Home → Bus, the in-charge sign-up and Transport
+  page, in-app bus notices, and email delivery of the sign-up code.
+
+## Release 64ab677 deployed to staging (6 Dec 2026, ~20:36 IST)
+
+Source: Claude Code on the owner's Mac with the owner's `hostelmate` profile; the owner approved the install step. Every item below
+was observed directly in that session's command output. App code only: no migration, no Nginx, infra or dependency change
+(confirmed by diff against `4453681`).
+
+- Commit `64ab6776dfd65f004a95d871aa45cd6e79afeea9` (`chore/staging-readiness`, PR #41: bus drops at the student's own hostel,
+  per-hostel view for the in-charge, 20-minute cutoff). The hostel name is stored in the existing `bus_requests.destination` column.
+  Node 24.22.3: tests 166/166 (0 skipped); clean worktree `npm ci`, `check:repo`, `typecheck`, `build` passed.
+- Artifact SHA-256 `601536c7e00db8585777428a4ea56d26db21abe9646114a9d6dd3312ae0a7688` (58 files; manifest commit equals the SHA above),
+  uploaded as `releases/64ab677-20261206.tar.gz` (+ `.json`) and hash-verified on the host before unpacking.
+- Preflight (read-only): plan FREE / ACTIVE; live release `4453681`, 0 restarts; 14 of 14 migrations.
+- Host: `host-install.py` switched `current` to `64ab677`, restarted the API and reloaded Nginx; `nginx -t` passed. Hashes of
+  `nginx.conf`, the systemd unit and the app environment file were identical before and after. Release ID updated in S3
+  `config/host.json` (versioned), the local private host config and `/etc/hostelmate/staging-config.json` (differed only in `releaseId`);
+  previous copies kept with a `4453681` suffix.
+- Checks: `/api/health` and `/api/ready` 200 `{"ok":true}`; served `index.html`, JS and CSS bundles and `sw.js` byte-identical to the
+  build; API active with 0 restarts and no error lines in the recent API log; `schema_migrations` still 14 of 14 (last
+  `014_transport.sql`, nothing applied); `/api/_ip-probe` and `/api/dev/mailbox` 404; `/api/transport/mine` 401 when signed out.
+- No accounts created or changed; the private access file was not touched.
+
+Rollback target: `4453681` on the host and in the bucket (no schema difference). Not tested: booking as a signed-in student
+(hostel drop, 20-minute cutoff), the in-charge's per-hostel view, and any phone.
+
