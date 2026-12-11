@@ -171,3 +171,64 @@ Account remained on the Free plan; no other AWS changes.
 Previous release IDs stay in the release bucket for rollback. Not checked in any of these: behaviour under real
 load or on real gate hardware.
 
+## Release 4453681 deployed to staging (6 Dec 2026, ~10:55 IST)
+
+Source: Claude Code on the owner's Mac with the owner's `hostelmate` profile; the owner approved each AWS or database step
+separately. Every item below was observed directly in that session's command output.
+
+- Commit `44536814f6d9016f13cf4345f7bd4df84a4aec94` (`chore/staging-readiness`, PR #39: college bus module and the
+  IPv6 viewer-address fix). Node 24.22.3: tests 166/166 (0 skipped); clean worktree `npm ci`, `check:repo`, `typecheck`, `build` passed.
+- Artifact SHA-256 `2404aee04bbf8fea9af4e18a41b417bcfc9097b5539f338a7fb1375d3cb34417` (58 files; manifest commit equals the SHA above),
+  uploaded as `releases/4453681-20261206.tar.gz` (+ `.json`) and hash-verified on the host before unpacking.
+- Preflight (read-only): plan FREE / ACTIVE; live release `a89b6cb`, 0 restarts; 13 of 13 migrations; `a89b6cb` present on the host and in the bucket.
+- `test-proxy.py` was run on the app host's real Nginx 1.30.7 (temporary loopback instance, live config hash unchanged):
+  **PASS** for IPv4, bracketed and unbracketed IPv6, forged XFF, missing/malformed/private viewer, origin key and HTTPS.
+  It was not run on the Mac (no Nginx installed there).
+- Migration by the owner role through the SSM tunnel: `Owner migrations applied: 014_transport.sql` and no others (14 of 14,
+  recorded 05:22:58 UTC). Runtime grants re-applied: the runtime role has SELECT/INSERT/UPDATE/DELETE on `bus_trips` and
+  `bus_requests`; runtime checks passed; runtime DDL refused; TLS 1.3; wrong CA and wrong hostname refused.
+  **One fictional account was created** (`transport@example.com`, from the new demo roster); its random password is only in
+  the private access file, which was backed up first. No other accounts, passwords or kiosk keys changed.
+- Host: `host-install.py` from the release wrote the new Nginx viewer-address parsing; `nginx -t` passed and Nginx reloaded with
+  no errors; the API restarted (active, 0 restarts, 127.0.0.1:3000 only). The systemd unit hash is unchanged; `nginx.conf` changed
+  as intended. Release ID updated in S3 `config/host.json` (versioned), the local private host config and
+  `/etc/hostelmate/staging-config.json`; the new host config differed from the previous one only in `releaseId`.
+  The previous host config, Nginx config and unit are backed up on the host with an `a89b6cb` suffix.
+- Public checks: `/api/health` and `/api/ready` 200 `{"ok":true}`; `/` 200 and the served `index.html` is byte-identical to the
+  build; `/api/_ip-probe` and `/api/dev/mailbox` 404; plain HTTP 403; `/api/transport/mine` answers 401 when signed out.
+  An IPv6 request from the Mac returned 200 (not a mobile-network test).
+- Transport in-charge: the owner's email (kept out of Git) was approved with `cli.ts approve <email> transport`, run on the host as
+  the app user with the host's environment file. Read back: role `transport`, no hostel; no account yet (the owner signs up with an emailed code).
+
+Deviations and leftovers:
+- **No manual RDS snapshot** (owner's choice); the one-day automatic backup was restorable to 05:13 UTC just before the migration.
+- Test data added: the fictional `transport@example.com` account and the owner's transport approval.
+- Rollback target: `a89b6cb` on the host and in the bucket. Its code tolerates migration 014, but reinstalling it also restores the
+  old Nginx parsing (the phone-network 403).
+- Not tested: the site on a phone over mobile data, a signed-in student opening Home → Bus, the in-charge sign-up and Transport
+  page, in-app bus notices, and email delivery of the sign-up code.
+
+## Release 64ab677 deployed to staging (6 Dec 2026, ~20:36 IST)
+
+Source: Claude Code on the owner's Mac with the owner's `hostelmate` profile; the owner approved the install step. Every item below
+was observed directly in that session's command output. App code only: no migration, no Nginx, infra or dependency change
+(confirmed by diff against `4453681`).
+
+- Commit `64ab6776dfd65f004a95d871aa45cd6e79afeea9` (`chore/staging-readiness`, PR #41: bus drops at the student's own hostel,
+  per-hostel view for the in-charge, 20-minute cutoff). The hostel name is stored in the existing `bus_requests.destination` column.
+  Node 24.22.3: tests 166/166 (0 skipped); clean worktree `npm ci`, `check:repo`, `typecheck`, `build` passed.
+- Artifact SHA-256 `601536c7e00db8585777428a4ea56d26db21abe9646114a9d6dd3312ae0a7688` (58 files; manifest commit equals the SHA above),
+  uploaded as `releases/64ab677-20261206.tar.gz` (+ `.json`) and hash-verified on the host before unpacking.
+- Preflight (read-only): plan FREE / ACTIVE; live release `4453681`, 0 restarts; 14 of 14 migrations.
+- Host: `host-install.py` switched `current` to `64ab677`, restarted the API and reloaded Nginx; `nginx -t` passed. Hashes of
+  `nginx.conf`, the systemd unit and the app environment file were identical before and after. Release ID updated in S3
+  `config/host.json` (versioned), the local private host config and `/etc/hostelmate/staging-config.json` (differed only in `releaseId`);
+  previous copies kept with a `4453681` suffix.
+- Checks: `/api/health` and `/api/ready` 200 `{"ok":true}`; served `index.html`, JS and CSS bundles and `sw.js` byte-identical to the
+  build; API active with 0 restarts and no error lines in the recent API log; `schema_migrations` still 14 of 14 (last
+  `014_transport.sql`, nothing applied); `/api/_ip-probe` and `/api/dev/mailbox` 404; `/api/transport/mine` 401 when signed out.
+- No accounts created or changed; the private access file was not touched.
+
+Rollback target: `4453681` on the host and in the bucket (no schema difference). Not tested: booking as a signed-in student
+(hostel drop, 20-minute cutoff), the in-charge's per-hostel view, and any phone.
+
