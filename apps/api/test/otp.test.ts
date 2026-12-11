@@ -7,13 +7,14 @@ import path from 'node:path';
 import {openDb,migrate,type Db,type Q} from '../src/db.ts';
 import {loadConfig} from '../src/config.ts';
 import {seedDemo} from '../src/seed.ts';
-import {buildApp} from '../src/app.ts';
+import {buildApp} from './helpers/browser.ts';
 import {hmac} from '../src/crypto.ts';
 import {cleanupOtpState,lockOtpSubject} from '../src/otpSecurity.ts';
 import {devOutbox,type EmailProvider} from '../src/email.ts';
+import {securitySummary} from '../src/monitoring.ts';
 
 const EMAIL='alex@example.com',SECRET='otp-test-only-fictional-secret';
-const cfg=loadConfig({env:'test',secret:SECRET,dataDir:'/tmp/hostelmate-otp-unused'});
+const cfg=loadConfig({env:'test',secret:SECRET,dataDir:'/tmp/hostelmate-otp-unused',devMailboxEnabled:true});
 const key=(purpose:string,value:string)=>hmac(SECRET,purpose,value);
 const mailCode=async(db:Db,email=EMAIL)=>{
  const row=(await db.query("SELECT body FROM dev_outbox WHERE to_email=$1 AND subject='Your verification code' ORDER BY id DESC LIMIT 1",[email])).rows[0];
@@ -72,6 +73,40 @@ test('concurrent wrong and malformed codes cannot exceed five attempts or revive
  const row=(await db.query('SELECT attempts,consumed_at FROM email_otps')).rows[0];assert.equal(row.attempts,5);assert.ok(row.consumed_at);
  assert.equal((await verify(code)).statusCode,400);assert.equal((await db.query('SELECT count(*)::int n FROM sessions')).rows[0].n,0);
  assert.equal((await db.query('SELECT count(*)::int n FROM dev_outbox')).rows[0].n,0);
+});
+
+test('consecutive OTP failures accumulate across reissued codes, lock temporarily, and raise an aggregate alert',async t=>{
+ const {db,request,verify}=await fixture(t),wrong='999999';
+ for(let issue=0;issue<2;issue++){
+  assert.equal((await request()).statusCode,200);const real=await mailCode(db);assert.notEqual(real,wrong);
+  for(let i=0;i<5;i++)assert.equal((await verify(wrong)).statusCode,400);
+  await db.query('UPDATE auth_rate_limits SET expires_at=clock_timestamp()-interval \'1 second\' WHERE key_hash=$1',[key('otp-request-email',EMAIL)]);
+ }
+ assert.equal((await request()).statusCode,200);const current=await mailCode(db);
+ assert.equal((await verify(current)).statusCode,429,'a correct code must wait through the consecutive-failure lock');
+ const summary=await securitySummary(db);assert.ok(summary.alerts.some(a=>a.code==='otp_failures'),JSON.stringify((await db.query('SELECT event,hits FROM security_counters')).rows));
+ assert.equal((await db.query('SELECT count(*)::int n FROM sessions')).rows[0].n,0);
+});
+
+test('OTP request and verification daily email caps persist across rolling short windows',async t=>{
+ const {db,request,verify}=await fixture(t);
+ for(let i=0;i<10;i++){
+  assert.equal((await request()).statusCode,200);
+  await db.query('UPDATE auth_rate_limits SET expires_at=clock_timestamp()-interval \'1 second\' WHERE key_hash=$1',[key('otp-request-email',EMAIL)]);
+ }
+ assert.equal((await request()).statusCode,429);
+ // A separate email proves the verification cap independently of the request cap.
+ const second='sam@example.com';
+ for(let batch=0;batch<6;batch++){
+  await db.query('UPDATE auth_rate_limits SET expires_at=clock_timestamp()-interval \'1 second\' WHERE key_hash=$1',[key('otp-request-email',second)]);
+  assert.equal((await request(second)).statusCode,200);
+  for(let i=0;i<5;i++)assert.equal((await verify('999999',second)).statusCode,400);
+  await db.query('DELETE FROM auth_failure_limits WHERE key_hash=$1',[key('otp-consecutive',second)]);
+ }
+ await db.query('UPDATE auth_rate_limits SET expires_at=clock_timestamp()-interval \'1 second\' WHERE key_hash=$1',[key('otp-request-email',second)]);
+ assert.equal((await request(second)).statusCode,200);const last=await mailCode(db,second);
+ assert.equal((await verify(last,second)).statusCode,429);
+ assert.equal((await db.query('SELECT hits FROM auth_rate_limits WHERE key_hash=$1',[key('otp-verify-daily-email',second)])).rows[0].hits,30);
 });
 
 test('concurrent resends enforce a shared quota and only the newest code is usable',async t=>{
@@ -134,7 +169,7 @@ test('retention removes expired plaintext codes and old quota/hash rows while pr
  await cleanupOtpState(db,cfg.otpTtlMs);
  assert.equal((await db.query('SELECT count(*)::int n FROM dev_outbox')).rows[0].n,0);
  assert.equal((await db.query("SELECT count(*)::int n FROM auth_rate_limits WHERE key_hash='old-quota'")).rows[0].n,0);
- assert.equal((await db.query('SELECT count(*)::int n FROM auth_rate_limits')).rows[0].n,2);
+ assert.equal((await db.query('SELECT count(*)::int n FROM auth_rate_limits')).rows[0].n,3);
  assert.equal((await db.query('SELECT count(*)::int n FROM email_otps')).rows[0].n,1);
 });
 
@@ -161,13 +196,13 @@ test('OTP consumption, account creation and session insertion roll back together
 });
 
 test('production rejects the development mailer; an explicit delivery adapter never writes the demo outbox',async t=>{
- const {db}=await fixture(t);const prod=await buildApp({...cfg,env:'production'},db);t.after(()=>prod.close());
+ const {db}=await fixture(t);const prod=await buildApp({...cfg,env:'production',publicOrigin:'https://localhost',trustedProxies:['127.0.0.1']},db);t.after(()=>prod.close());
  assert.equal((await prod.inject({url:'/api/dev/mailbox?email='+EMAIL})).statusCode,404);
  const denied=await prod.inject({method:'POST',url:'/api/auth/otp/request',payload:{email:EMAIL}});assert.equal(denied.statusCode,503);
  assert.equal((await prod.inject({method:'POST',url:'/api/auth/otp/verify',payload:{email:EMAIL,code:'123456'}})).statusCode,503);
  assert.equal((await db.query('SELECT count(*)::int n FROM email_otps')).rows[0].n,0);assert.equal((await db.query('SELECT count(*)::int n FROM dev_outbox')).rows[0].n,0);
  let message='';const delivery:EmailProvider={async send(_q,_to,_subject,body){message=body;}};
- const configured=await buildApp({...cfg,env:'production'},db,delivery);t.after(()=>configured.close());
+ const configured=await buildApp({...cfg,env:'production',publicOrigin:'https://localhost',trustedProxies:['127.0.0.1']},db,delivery);t.after(()=>configured.close());
  assert.equal((await configured.inject({method:'POST',url:'/api/auth/otp/request',payload:{email:EMAIL}})).statusCode,200);
  const code=message.match(/code is (\d{6})/)![1];const accepted=await configured.inject({method:'POST',url:'/api/auth/otp/verify',payload:{email:EMAIL,code}});
  assert.equal(accepted.statusCode,200);assert.match(String(accepted.headers['set-cookie']),/Secure/);assert.equal((await db.query('SELECT count(*)::int n FROM dev_outbox')).rows[0].n,0);

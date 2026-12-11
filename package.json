@@ -6,7 +6,7 @@
     "apps/*"
   ],
   "scripts": {
-    "dev:api": "npm run dev -w apps/api",
+    "dev:api": "node scripts/project.mjs dev:api",
     "dev:web": "npm run dev -w apps/web",
     "db:migrate": "node scripts/project.mjs migrate",
     "db:seed": "node scripts/project.mjs seed",
@@ -18,7 +18,8 @@
     "test:api": "node scripts/project.mjs test:api",
     "test:web": "node scripts/project.mjs test:web",
     "test:http": "node scripts/http-smoke.mjs",
-    "db:demo-accounts": "node --import tsx scripts/demo-accounts.mts"
+    "db:demo-accounts": "node --import tsx scripts/demo-accounts.mts",
+    "backup": "node --import tsx scripts/backup.mts"
   },
   "engines": {
     "node": ">=24.7 <25",

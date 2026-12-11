@@ -1,12 +1,13 @@
 import type {Q} from './db.ts';
 
-export type Role='student'|'security'|'mess'|'admin';
+export type Role='student'|'security'|'mess'|'admin'|'transport';
 const HOUR=3600_000,DAY=24*HOUR;
 export const SESSION_POLICY:Record<Role,{absoluteMs:number;idleMs:number}>={
  student:{absoluteMs:30*DAY,idleMs:7*DAY},
  security:{absoluteMs:12*HOUR,idleMs:2*HOUR},
  mess:{absoluteMs:12*HOUR,idleMs:2*HOUR},
  admin:{absoluteMs:8*HOUR,idleMs:15*60_000},
+ transport:{absoluteMs:12*HOUR,idleMs:2*HOUR},
 };
 // SQL fragments contain only source-controlled role names/numbers. User input remains parameterized.
 const roleCase=(field:'absoluteMs'|'idleMs')=>'CASE a.role '+Object.entries(SESSION_POLICY).map(([role,p])=>`WHEN '${role}' THEN ${p[field]}`).join(' ')+' ELSE 0 END';

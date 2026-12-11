@@ -4,7 +4,7 @@ import type {Me} from '../App';
 
 export function AdminMfa({me,onRefresh,onDone,signOut,replace=false}:{me:Me;onRefresh:()=>void;onDone:()=>void;signOut:()=>void;replace?:boolean}){
  const [password,setPassword]=useState(''),[emailCode,setEmailCode]=useState(''),[code,setCode]=useState(''),[recovery,setRecovery]=useState(''),[secret,setSecret]=useState(''),[codes,setCodes]=useState<string[]>([]),[sent,setSent]=useState(false),[dev,setDev]=useState(false),[mail,setMail]=useState(''),[busy,setBusy]=useState(false),[msg,setMsg]=useState(''),[useRecovery,setUseRecovery]=useState(false);
- useEffect(()=>{void api('GET','/api/health').then(r=>setDev(r.env!=='production')).catch(()=>{});},[]);
+ useEffect(()=>{void api('GET','/api/auth/csrf').then(r=>setDev(r.developmentMailbox===true)).catch(()=>{});},[]);
  const run=async(fn:()=>Promise<void>)=>{if(busy)return;setBusy(true);setMsg('');try{await fn();}catch(e:any){setMsg(e.message);}finally{setBusy(false);}};
  const setup=!me.mfa?.enabled||replace;
  return <div className="auth-app"><span className="brand">hostelmate.</span><h1>{codes.length?'Save your recovery codes':setup?'Protect administration':'Verify administration'}</h1><p className="small mute">{me.email} · Authenticator verification</p>

@@ -63,3 +63,7 @@ Demo clock affects daily rules only; authentication expiry and signed gate permi
 
 A separate real-network check is available with `node scripts/http-smoke.mjs`. It uses disposable data
 on loopback port 3111, never the active demo database, and checks SSE and graceful restart persistence.
+
+
+## Transport in-charge (new)
+Demo account `transport@example.com` (same fictional password). Students book a bus from Home → Bus; the in-charge page shows demand, confirms extra buses, delays or cancels, and students receive notices. See `docs/TRANSPORT.md`.

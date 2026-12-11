@@ -1,0 +1,46 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "Private CloudFront VPC origin for the approved Hostel Mate staging ALB. No public origin port.",
+  "Metadata": {
+    "AWSToolsMetrics": {
+      "AWSAgentToolkit": "aws-cloudformation@3"
+    }
+  },
+  "Parameters": {
+    "AlbArn": {
+      "Type": "String",
+      "AllowedPattern": "arn:aws:elasticloadbalancing:ap-southeast-2:[0-9]{12}:loadbalancer/app/.*"
+    }
+  },
+  "Resources": {
+    "Origin": {
+      "Type": "AWS::CloudFront::VpcOrigin",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Private edge-to-ALB path.",
+          "must": "Internal ALB only; HTTP is a documented staging limitation."
+        }
+      },
+      "Properties": {
+        "VpcOriginEndpointConfig": {
+          "Arn": {
+            "Ref": "AlbArn"
+          },
+          "Name": {
+            "Fn::Sub": "${AWS::StackName}-origin"
+          },
+          "HTTPPort": 80,
+          "HTTPSPort": 443,
+          "OriginProtocolPolicy": "http-only"
+        }
+      }
+    }
+  },
+  "Outputs": {
+    "OriginId": {
+      "Value": {
+        "Ref": "Origin"
+      }
+    }
+  }
+}

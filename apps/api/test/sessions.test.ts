@@ -9,7 +9,7 @@ import {openDb,migrate,type Db} from '../src/db.ts';
 import {loadConfig} from '../src/config.ts';
 import {seedDemo} from '../src/seed.ts';
 import {hashPassword,hmac,verifyPassword} from '../src/crypto.ts';
-import {buildApp} from '../src/app.ts';
+import {buildApp} from './helpers/browser.ts';
 import {SESSION_POLICY,type Role} from '../src/sessionSecurity.ts';
 import {publish} from '../src/bus.ts';
 
@@ -156,8 +156,8 @@ test('revocation clears guard duty and rejects outstanding pre-revocation OTPs',
 });
 
 test('an in-flight password login cannot bypass sign-out-everywhere with an unchanged password',async t=>{
- const {db,login,second,accountId}=await fixture(t);const admin=await login(ADMIN),id=await accountId(STUDENT);let armed=true;
- const hooked:Db={...db,tx:async fn=>{if(armed){armed=false;await admin.post(`/api/admin/accounts/${id}/revoke-sessions`,{reason:'Lost phone'});}return db.tx(fn);}};
+ const {db,login,second,accountId}=await fixture(t);const admin=await login(ADMIN),id=await accountId(STUDENT);let calls=0;
+ const hooked:Db={...db,tx:async fn=>{if(++calls===1){await admin.post(`/api/admin/accounts/${id}/revoke-sessions`,{reason:'Lost phone'});}return db.tx(fn);}};
  const delayed=await second(hooked),r=await delayed.inject({method:'POST',url:'/api/auth/login',payload:{email:STUDENT,password:PW}});
  assert.equal(r.statusCode,401);assert.equal(r.headers['set-cookie'],undefined);assert.equal((await db.query('SELECT count(*)::int n FROM sessions WHERE account_id=$1 AND revoked_at IS NULL',[id])).rows[0].n,0);
  assert.equal((await (await login()).get('/api/me')).statusCode,200); // A genuinely new sign-in remains possible.
@@ -192,6 +192,20 @@ test('open streams revalidate on events, close on revocation, and do not keep se
  try{await Promise.race([(async()=>{for(;;){const part=await reader.read();if(part.done)break;text+=new TextDecoder().decode(part.value);}})(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('Revoked stream stayed open')),5000);})]);}
  finally{clearTimeout(timer);controller.abort();}
  assert.match(text,/event: session-ended/);assert.equal((await c.get('/api/me')).statusCode,401);
+});
+
+test('SSE streams survive the HTTP idle timeout, carry explicit security headers, and cap per-session connections',async t=>{
+ const {app,login}=await fixture(t),c=await login();await app.listen({port:0,host:'127.0.0.1'});const address=app.server.address();assert.ok(address&&typeof address!=='string');
+ const controllers=Array.from({length:4},()=>new AbortController());t.after(()=>controllers.forEach(x=>x.abort()));
+ const url=`http://127.0.0.1:${address.port}/api/stream`,open=(signal:AbortSignal)=>fetch(url,{headers:{cookie:c.cookie},signal});
+ const first=await open(controllers[0].signal),second=await open(controllers[1].signal),third=await open(controllers[2].signal);
+ for(const response of [first,second,third]){assert.equal(response.status,200);assert.equal(response.headers.get('content-type'),'text/event-stream');assert.match(response.headers.get('content-security-policy')??'',/default-src 'self'/);assert.equal(response.headers.get('x-content-type-options'),'nosniff');assert.equal(response.headers.get('x-frame-options'),'DENY');assert.equal(response.headers.get('referrer-policy'),'same-origin');assert.match(response.headers.get('cache-control')??'',/no-store/);}
+ assert.equal((await open(controllers[3].signal)).status,429);
+ const reader=first.body!.getReader();await reader.read();await new Promise(resolve=>setTimeout(resolve,16_000));
+ let settled=false;const pending=reader.read().then(value=>{settled=true;return value;});await new Promise(resolve=>setTimeout(resolve,100));assert.equal(settled,false,'the stream must remain open beyond the previous 10-second socket timeout');
+ controllers[1].abort();controllers[2].abort();
+ // Once two streams close, the same signed-in session can establish another stream.
+ await new Promise(resolve=>setTimeout(resolve,100));const replacement=await open(controllers[3].signal);assert.equal(replacement.status,200);void pending;
 });
 
 test('stream rechecks also reject expiry changes made outside this app process',async t=>{
