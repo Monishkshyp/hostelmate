@@ -3,21 +3,24 @@
 The target is a convincing working demo before **16 December 2026**. Keep the accepted mobile layout and
 finger-swipe behaviour as the baseline. [STATUS](STATUS.md) records working functionality; this file defines
 future scope. Use [repository Issues](https://github.com/Monishkshyp/hostelmate/issues) for ownership and PR links,
-with one person leading each issue. The initial backlog is unassigned:
+with one person leading each issue. Consult Issues for current assignments:
 
-| Issue | Work |
-| --- | --- |
-| [#1](https://github.com/Monishkshyp/hostelmate/issues/1) | Outpass departure and return |
-| [#2](https://github.com/Monishkshyp/hostelmate/issues/2) | Complaints and guard service contacts |
-| [#3](https://github.com/Monishkshyp/hostelmate/issues/3) | Real notifications and durable mess sending |
-| [#4](https://github.com/Monishkshyp/hostelmate/issues/4) | Roster updates, transfers and graduation |
-| [#5](https://github.com/Monishkshyp/hostelmate/issues/5) | Hosted deployment, recovery and validation |
-| [#6](https://github.com/Monishkshyp/hostelmate/issues/6) | Gate hardware and offline identification |
+Status at 30 November 2026:
 
-## Next: outpass workflow
+| Issue | Work | State |
+| --- | --- | --- |
+| [#1](https://github.com/Monishkshyp/hostelmate/issues/1) | Outpass departure and return | Done and deployed to staging |
+| [#2](https://github.com/Monishkshyp/hostelmate/issues/2) | Complaints and guard service contacts | Done and deployed to staging |
+| [#3](https://github.com/Monishkshyp/hostelmate/issues/3) | Real notifications and durable mess sending | Mess queue and corrections done; real email delivery limited by SES sandbox; OS push not started |
+| [#4](https://github.com/Monishkshyp/hostelmate/issues/4) | Roster updates, transfers and graduation | Not started |
+| [#5](https://github.com/Monishkshyp/hostelmate/issues/5) | Hosted deployment, recovery and validation | Free-plan staging live; recovery drills and production validation pending |
+| [#6](https://github.com/Monishkshyp/hostelmate/issues/6) | Gate hardware and offline identification | Not started (demo PIN in use) |
 
-Implement as a feature branch spanning UI, server, gate and database. Agree the API/data shape before
-splitting the frontend and backend work.
+## Outpass demo: implemented
+
+Outpasses are implemented, merged and deployed. [API and lifecycle](OUTPASSES.md). The acceptance list below is
+kept as the record of what was built; the gate also offers "Outpass going out" and "Outpass coming in", each
+usable once per IST day.
 
 Done when:
 
@@ -30,11 +33,11 @@ Done when:
 - Duplicate requests cannot create duplicate passes/movements, and roles/hostel scope are tested.
 - Formal paper-approved leave remains a separate workflow.
 
-## Then: complaints and guard contacts
+## Complaints and guard contacts (implemented)
 
 Done when a student can report an issue using their assigned room, the hostel guard receives the complaint,
 can update its status and use the appropriate service contact, and the student can track resolution/reopening.
-Use dummy contacts until the approved college list is supplied. No parcel-photo workflow is needed.
+Use dummy contacts until the approved college list is supplied. No parcel-photo workflow is needed. Next after the demo: admin-side complaint overview and real contact lists.
 
 ## Complete notification delivery
 
@@ -66,4 +69,4 @@ This is a suggested workflow, not an assignment of your friend's responsibilitie
 
 ## Security series release gates
 
-Stages 1–6 are prepared in stacked review branches. SECURITY-ABUSE-TESTS.md and SECURITY-OPERATIONS.md track the remaining independent review, merge integration, hosted HTTPS/proxy/CA/role validation, SES receipt/bounces, off-device restore and external alerts. No production readiness or 2,000-user capacity is claimed.
+Stages 1–6 are merged into `chore/staging-readiness` but the stacked PRs (#8–#16, #18) remain open against their parents and `main` has not received them. SECURITY-ABUSE-TESTS.md and SECURITY-OPERATIONS.md track the remaining independent review, merge integration, hosted HTTPS/proxy/CA/role validation, SES receipt/bounces, off-device restore and external alerts. No production readiness or 2,000-user capacity is claimed.

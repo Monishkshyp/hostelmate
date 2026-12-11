@@ -58,6 +58,7 @@ test('verified password replacement stores Argon2id and revokes older sessions',
  const verified=await app.inject({method:'POST',url:'/api/auth/otp/verify',payload:{email:'alex@example.com',code:mail.match(/code is (\d{6})/)[1]}});
  assert.equal(verified.statusCode,200);const resetCookie=String(verified.headers['set-cookie']).split(';')[0];
  const changed=await app.inject({method:'POST',url:'/api/auth/password',headers:{cookie:resetCookie},payload:{password:'Replacement password 2026'}});assert.equal(changed.statusCode,200);
+ assert.equal((await db.query("SELECT count(*)::int n FROM dev_outbox WHERE to_email='alex@example.com' AND subject='Your password was changed'")).rows[0].n,1,'a completed password reset must notify the account email');
  const stored=(await db.query("SELECT password_hash FROM accounts WHERE email='alex@example.com'")).rows[0].password_hash;
  assert.match(stored,/^\$argon2id\$/);assert.equal(await verifyPassword('Replacement password 2026',stored),true);assert.equal(await verifyPassword(PW,stored),false);
  assert.equal((await app.inject({url:'/api/me',headers:{cookie}})).statusCode,401);

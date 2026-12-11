@@ -13,6 +13,10 @@ export function installMonitoring(app:FastifyInstance,db:Db){
  });
  app.addHook('onClose',async()=>{await Promise.allSettled([...pending]);});
 }
+export async function recordSecurityEvent(db:Db,event:'otp_failed'){
+ await db.query(`INSERT INTO security_counters(bucket,event,hits) VALUES(date_trunc('hour',clock_timestamp(),'UTC'),$1,1)
+   ON CONFLICT(bucket,event) DO UPDATE SET hits=security_counters.hits+1`,[event]);
+}
 export async function securitySummary(q:Q){
  const counts=(await q.query(`SELECT event,sum(hits)::text total,coalesce(sum(hits) FILTER(WHERE bucket>=date_trunc('hour',clock_timestamp(),'UTC')),0)::text recent FROM security_counters
    WHERE bucket>=date_trunc('hour',clock_timestamp(),'UTC')-interval '23 hours' GROUP BY event ORDER BY event`)).rows;
@@ -22,6 +26,7 @@ export async function securitySummary(q:Q){
  const alerts:Array<{code:string;message:string}>=[];
  if((totals.server_error?.currentHour??0)>0)alerts.push({code:'server_error',message:'Server errors need investigation.'});
  if((totals.auth_throttled?.currentHour??0)>=5)alerts.push({code:'auth_throttled',message:'Repeated sign-in limits reached this hour.'});
+ if((totals.otp_failed?.currentHour??0)>=10)alerts.push({code:'otp_failures',message:'Repeated email verification failures need review.'});
  if((totals.gate_throttled?.currentHour??0)>0)alerts.push({code:'gate_throttled',message:'A gate PIN limit was reached this hour.'});
  if(mail.failed||mail.delayed)alerts.push({code:'mail_delivery',message:'Credential emails need delivery review.'});
  return {window:'Current database hour and last 24 hourly buckets',counts:totals,mail,alerts,externalAlertsConfigured:false,offDeviceBackupConfigured:false};

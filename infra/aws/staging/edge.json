@@ -1,0 +1,207 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "Hostel Mate HTTPS staging edge with caching disabled and private service-SG ingress. Default AWS certificate and private HTTP hops are documented limitations.",
+  "Metadata": {
+    "AWSToolsMetrics": {
+      "AWSAgentToolkit": "aws-cloudformation@3"
+    }
+  },
+  "Parameters": {
+    "AlbDns": {
+      "Type": "String",
+      "AllowedPattern": "internal-[a-zA-Z0-9-]+\\.ap-southeast-2\\.elb\\.amazonaws\\.com"
+    },
+    "VpcOriginId": {
+      "Type": "String",
+      "AllowedPattern": "vo_.*"
+    },
+    "AlbGroupId": {
+      "Type": "String",
+      "AllowedPattern": "sg-[a-f0-9]+"
+    },
+    "ServiceGroupId": {
+      "Type": "String",
+      "AllowedPattern": "sg-[a-f0-9]+"
+    },
+    "OriginSecretArn": {
+      "Type": "String",
+      "AllowedPattern": "arn:aws:secretsmanager:ap-southeast-2:[0-9]{12}:secret:.*"
+    }
+  },
+  "Resources": {
+    "PrivateOriginIngress": {
+      "Type": "AWS::EC2::SecurityGroupIngress",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Permit only CloudFront service ENIs at the private ALB.",
+          "must": "No public CIDR; group must be AWS service-managed in the same VPC."
+        }
+      },
+      "Properties": {
+        "GroupId": {
+          "Ref": "AlbGroupId"
+        },
+        "IpProtocol": "tcp",
+        "FromPort": 80,
+        "ToPort": 80,
+        "SourceSecurityGroupId": {
+          "Ref": "ServiceGroupId"
+        }
+      }
+    },
+    "ForwardPolicy": {
+      "Type": "AWS::CloudFront::OriginRequestPolicy",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Preserve exact origin, sessions, CSRF and authoritative viewer protocol.",
+          "must": "Forward all cookies and queries. Never accept viewer protocol headers without the private origin boundary."
+        }
+      },
+      "Properties": {
+        "OriginRequestPolicyConfig": {
+          "Name": {
+            "Fn::Sub": "${AWS::StackName}-forward"
+          },
+          "CookiesConfig": {
+            "CookieBehavior": "all"
+          },
+          "QueryStringsConfig": {
+            "QueryStringBehavior": "all"
+          },
+          "HeadersConfig": {
+            "HeaderBehavior": "allViewerAndWhitelistCloudFront",
+            "Headers": [
+              "CloudFront-Forwarded-Proto",
+              "CloudFront-Viewer-TLS",
+              "CloudFront-Viewer-Address"
+            ]
+          }
+        }
+      }
+    },
+    "Distribution": {
+      "Type": "AWS::CloudFront::Distribution",
+      "DependsOn": "PrivateOriginIngress",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "AWS-provided public HTTPS staging URL.",
+          "must": "Never cache authenticated responses; default certificate retains AWS legacy TLS minimum. No official student records."
+        }
+      },
+      "Properties": {
+        "DistributionConfig": {
+          "Enabled": true,
+          "Comment": "Hostel Mate isolated staging",
+          "HttpVersion": "http2and3",
+          "IPV6Enabled": true,
+          "PriceClass": "PriceClass_All",
+          "Origins": [
+            {
+              "Id": "private-app",
+              "DomainName": {
+                "Ref": "AlbDns"
+              },
+              "VpcOriginConfig": {
+                "VpcOriginId": {
+                  "Ref": "VpcOriginId"
+                },
+                "OriginReadTimeout": 60,
+                "OriginKeepaliveTimeout": 5
+              },
+              "OriginCustomHeaders": [
+                {
+                  "HeaderName": "X-Hostelmate-Origin",
+                  "HeaderValue": {
+                    "Fn::Sub": "{{resolve:secretsmanager:${OriginSecretArn}:SecretString}}"
+                  }
+                }
+              ]
+            }
+          ],
+          "DefaultCacheBehavior": {
+            "TargetOriginId": "private-app",
+            "ViewerProtocolPolicy": "https-only",
+            "AllowedMethods": [
+              "GET",
+              "HEAD",
+              "OPTIONS",
+              "PUT",
+              "PATCH",
+              "POST",
+              "DELETE"
+            ],
+            "CachedMethods": [
+              "GET",
+              "HEAD",
+              "OPTIONS"
+            ],
+            "CachePolicyId": {
+              "Ref": "NoCache"
+            },
+            "OriginRequestPolicyId": {
+              "Ref": "ForwardPolicy"
+            },
+            "Compress": false
+          },
+          "ViewerCertificate": {
+            "CloudFrontDefaultCertificate": true
+          }
+        },
+        "Tags": [
+          {
+            "Key": "Project",
+            "Value": "hostelmate"
+          },
+          {
+            "Key": "Environment",
+            "Value": "staging"
+          }
+        ]
+      }
+    },
+    "NoCache": {
+      "Type": "AWS::CloudFront::CachePolicy",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Make the zero-cache behavior explicit without relying on a managed policy ID.",
+          "must": "All TTLs are zero; never cache session or credential responses."
+        }
+      },
+      "Properties": {
+        "CachePolicyConfig": {
+          "Name": {
+            "Fn::Sub": "${AWS::StackName}-no-cache"
+          },
+          "DefaultTTL": 0,
+          "MinTTL": 0,
+          "MaxTTL": 0,
+          "ParametersInCacheKeyAndForwardedToOrigin": {
+            "EnableAcceptEncodingGzip": false,
+            "EnableAcceptEncodingBrotli": false,
+            "CookiesConfig": {
+              "CookieBehavior": "none"
+            },
+            "HeadersConfig": {
+              "HeaderBehavior": "none"
+            },
+            "QueryStringsConfig": {
+              "QueryStringBehavior": "none"
+            }
+          }
+        }
+      }
+    }
+  },
+  "Outputs": {
+    "DistributionId": {
+      "Value": {
+        "Ref": "Distribution"
+      }
+    },
+    "PublicOrigin": {
+      "Value": {
+        "Fn::Sub": "https://${Distribution.DomainName}"
+      }
+    }
+  }
+}

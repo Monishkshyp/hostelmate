@@ -42,6 +42,11 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
+      - name: Record runtime versions
+        run: |
+          node --version
+          npm --version
+          node -p 'JSON.stringify(process.versions)'
       - name: Install locked dependencies
         run: npm ci
       - name: Audit locked dependencies
