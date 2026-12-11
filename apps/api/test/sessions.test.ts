@@ -1,3 +1,4 @@
+import {authorizeFixtureAdmin} from './helpers/admin.ts';
 import {test,type TestContext} from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
@@ -8,7 +9,7 @@ import {openDb,migrate,type Db} from '../src/db.ts';
 import {loadConfig} from '../src/config.ts';
 import {seedDemo} from '../src/seed.ts';
 import {hashPassword,hmac,verifyPassword} from '../src/crypto.ts';
-import {buildApp} from '../src/app.ts';
+import {buildApp} from './helpers/browser.ts';
 import {SESSION_POLICY,type Role} from '../src/sessionSecurity.ts';
 import {publish} from '../src/bus.ts';
 
@@ -35,7 +36,7 @@ async function fixture(t:TestContext){
  await db.query('INSERT INTO accounts(email,role,student_id,hostel_id,email_verified_at,password_hash) SELECT email,role,student_id,hostel_id,now(),$1 FROM approved_accounts',[await hashPassword(PW)]);
  const app=await buildApp(cfg,db),apps=[app];
  t.after(async()=>{for(const a of apps)await a.close();await db.close();if(admin){try{await admin.exec(`DROP SCHEMA ${schema} CASCADE`);}finally{await admin.close();}}});
- const login=async(email=STUDENT,target=app)=>{const c=new Client(target);assert.equal((await c.post('/api/auth/login',{email,password:PW})).statusCode,200);return c;};
+ const login=async(email=STUDENT,target=app)=>{const c=new Client(target);assert.equal((await c.post('/api/auth/login',{email,password:PW})).statusCode,200);await authorizeFixtureAdmin(db,SECRET,c.cookie);return c;};
  const second=async(hooked:Db=db)=>{const a=await buildApp(cfg,hooked);apps.push(a);return a;};
  const accountId=async(email:string)=>(await db.query('SELECT id FROM accounts WHERE email=$1',[email])).rows[0].id as string;
  const session=async(c:Client)=>(await db.query('SELECT * FROM sessions WHERE token_hash=$1',[hmac(SECRET,'session',c.cookie.slice(4))])).rows[0];
@@ -98,7 +99,7 @@ test('Start duty retries on the current phone preserve the token, deadline and a
 
 test('a stale standby sign-in cannot take duty and an expired duty session is not shown as active',async t=>{
  const {db,login,session}=await fixture(t);const a=await login(GUARD);await a.post('/api/security/start-duty');const b=await login(GUARD),row=await session(b);
- await db.query("UPDATE sessions SET created_at=clock_timestamp()-interval '16 minutes' WHERE id=$1",[row.id]);
+ await db.query("UPDATE sessions SET created_at=clock_timestamp()-interval '16 minutes',password_verified_at=clock_timestamp()-interval '16 minutes',mfa_verified_at=clock_timestamp()-interval '16 minutes' WHERE id=$1",[row.id]);
  assert.equal((await b.post('/api/security/start-duty')).json().error,'fresh_auth_required');assert.equal((await a.get('/api/me')).json().duty.onDutyHere,true);
  await db.query("UPDATE sessions SET last_seen_at=clock_timestamp()-interval '3 hours' WHERE id=$1",[(await session(a)).id]);
  assert.equal((await b.get('/api/me')).json().duty.someoneOnDuty,false);
@@ -139,7 +140,7 @@ test('administrator revocation is scoped, audited, and unavailable to other role
 
 test('administrative and self sign-out-everywhere require recent authentication',async t=>{
  const {db,login,session,accountId}=await fixture(t);const admin=await login(ADMIN),target=await login(STUDENT);
- await db.query("UPDATE sessions SET created_at=clock_timestamp()-interval '16 minutes' WHERE id=$1",[(await session(admin)).id]);
+ await db.query("UPDATE sessions SET created_at=clock_timestamp()-interval '16 minutes',password_verified_at=clock_timestamp()-interval '16 minutes',mfa_verified_at=clock_timestamp()-interval '16 minutes' WHERE id=$1",[(await session(admin)).id]);
  assert.equal((await admin.post(`/api/admin/accounts/${await accountId(STUDENT)}/revoke-sessions`,{reason:'Lost phone'})).json().error,'fresh_auth_required');
  assert.equal((await admin.post('/api/auth/logout-all')).json().error,'fresh_auth_required');assert.equal((await target.get('/api/me')).statusCode,200);
  const fresh=await login(ADMIN),another=await login(ADMIN);assert.equal((await fresh.post('/api/auth/logout-all')).statusCode,200);assert.equal((await another.get('/api/me')).statusCode,401);
@@ -155,8 +156,8 @@ test('revocation clears guard duty and rejects outstanding pre-revocation OTPs',
 });
 
 test('an in-flight password login cannot bypass sign-out-everywhere with an unchanged password',async t=>{
- const {db,login,second,accountId}=await fixture(t);const admin=await login(ADMIN),id=await accountId(STUDENT);let armed=true;
- const hooked:Db={...db,tx:async fn=>{if(armed){armed=false;await admin.post(`/api/admin/accounts/${id}/revoke-sessions`,{reason:'Lost phone'});}return db.tx(fn);}};
+ const {db,login,second,accountId}=await fixture(t);const admin=await login(ADMIN),id=await accountId(STUDENT);let calls=0;
+ const hooked:Db={...db,tx:async fn=>{if(++calls===1){await admin.post(`/api/admin/accounts/${id}/revoke-sessions`,{reason:'Lost phone'});}return db.tx(fn);}};
  const delayed=await second(hooked),r=await delayed.inject({method:'POST',url:'/api/auth/login',payload:{email:STUDENT,password:PW}});
  assert.equal(r.statusCode,401);assert.equal(r.headers['set-cookie'],undefined);assert.equal((await db.query('SELECT count(*)::int n FROM sessions WHERE account_id=$1 AND revoked_at IS NULL',[id])).rows[0].n,0);
  assert.equal((await (await login()).get('/api/me')).statusCode,200); // A genuinely new sign-in remains possible.
@@ -191,6 +192,20 @@ test('open streams revalidate on events, close on revocation, and do not keep se
  try{await Promise.race([(async()=>{for(;;){const part=await reader.read();if(part.done)break;text+=new TextDecoder().decode(part.value);}})(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('Revoked stream stayed open')),5000);})]);}
  finally{clearTimeout(timer);controller.abort();}
  assert.match(text,/event: session-ended/);assert.equal((await c.get('/api/me')).statusCode,401);
+});
+
+test('SSE streams survive the HTTP idle timeout, carry explicit security headers, and cap per-session connections',async t=>{
+ const {app,login}=await fixture(t),c=await login();await app.listen({port:0,host:'127.0.0.1'});const address=app.server.address();assert.ok(address&&typeof address!=='string');
+ const controllers=Array.from({length:4},()=>new AbortController());t.after(()=>controllers.forEach(x=>x.abort()));
+ const url=`http://127.0.0.1:${address.port}/api/stream`,open=(signal:AbortSignal)=>fetch(url,{headers:{cookie:c.cookie},signal});
+ const first=await open(controllers[0].signal),second=await open(controllers[1].signal),third=await open(controllers[2].signal);
+ for(const response of [first,second,third]){assert.equal(response.status,200);assert.equal(response.headers.get('content-type'),'text/event-stream');assert.match(response.headers.get('content-security-policy')??'',/default-src 'self'/);assert.equal(response.headers.get('x-content-type-options'),'nosniff');assert.equal(response.headers.get('x-frame-options'),'DENY');assert.equal(response.headers.get('referrer-policy'),'same-origin');assert.match(response.headers.get('cache-control')??'',/no-store/);}
+ assert.equal((await open(controllers[3].signal)).status,429);
+ const reader=first.body!.getReader();await reader.read();await new Promise(resolve=>setTimeout(resolve,16_000));
+ let settled=false;const pending=reader.read().then(value=>{settled=true;return value;});await new Promise(resolve=>setTimeout(resolve,100));assert.equal(settled,false,'the stream must remain open beyond the previous 10-second socket timeout');
+ controllers[1].abort();controllers[2].abort();
+ // Once two streams close, the same signed-in session can establish another stream.
+ await new Promise(resolve=>setTimeout(resolve,100));const replacement=await open(controllers[3].signal);assert.equal(replacement.status,200);void pending;
 });
 
 test('stream rechecks also reject expiry changes made outside this app process',async t=>{

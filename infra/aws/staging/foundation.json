@@ -1,0 +1,1082 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "Hostel Mate Free-plan staging only: fictional test data, one API host, private ALB and TLS-enforced private PostgreSQL. Reuses retained release/log/secret resources from the first rollback. Not production.",
+  "Metadata": {
+    "AWSToolsMetrics": {
+      "AWSAgentToolkit": "aws-cloudformation@3"
+    },
+    "StagingOnly": true
+  },
+  "Parameters": {
+    "ZoneA": {
+      "Type": "AWS::EC2::AvailabilityZone::Name"
+    },
+    "ZoneB": {
+      "Type": "AWS::EC2::AvailabilityZone::Name"
+    },
+    "Ami": {
+      "Type": "AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>",
+      "Default": "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64"
+    },
+    "PostgresVersion": {
+      "Type": "String",
+      "AllowedPattern": "[0-9]+\\.[0-9]+"
+    },
+    "PostgresFamily": {
+      "Type": "String",
+      "AllowedPattern": "postgres[0-9]+"
+    },
+    "SenderEmail": {
+      "Type": "String",
+      "NoEcho": true,
+      "AllowedPattern": "[^\\s@]+@[^\\s@]+\\.[^\\s@]+",
+      "Description": "Verified SES sender; keep real value out of source."
+    },
+    "ApplicationSecret": {
+      "Type": "String",
+      "Description": "Reuse the retained resource from the first staging rollback; no duplicate resource is created.",
+      "AllowedPattern": "arn:aws:secretsmanager:ap-southeast-2:[0-9]{12}:secret:.*"
+    },
+    "RuntimeSecret": {
+      "Type": "String",
+      "Description": "Reuse the retained resource from the first staging rollback; no duplicate resource is created.",
+      "AllowedPattern": "arn:aws:secretsmanager:ap-southeast-2:[0-9]{12}:secret:.*"
+    },
+    "OriginSecret": {
+      "Type": "String",
+      "Description": "Reuse the retained resource from the first staging rollback; no duplicate resource is created.",
+      "AllowedPattern": "arn:aws:secretsmanager:ap-southeast-2:[0-9]{12}:secret:.*"
+    },
+    "Releases": {
+      "Type": "String",
+      "Description": "Reuse the retained resource from the first staging rollback; no duplicate resource is created.",
+      "AllowedPattern": "[a-zA-Z0-9/._-]+"
+    },
+    "AppLogs": {
+      "Type": "String",
+      "Description": "Reuse the retained resource from the first staging rollback; no duplicate resource is created.",
+      "AllowedPattern": "[a-zA-Z0-9/._-]+"
+    }
+  },
+  "Resources": {
+    "Vpc": {
+      "Type": "AWS::EC2::VPC",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Isolate the staging network.",
+          "must": "Do not peer with live college networks."
+        }
+      },
+      "Properties": {
+        "CidrBlock": "10.42.0.0/16",
+        "EnableDnsSupport": true,
+        "EnableDnsHostnames": true,
+        "Tags": [
+          {
+            "Key": "Project",
+            "Value": "hostelmate"
+          },
+          {
+            "Key": "Environment",
+            "Value": "staging"
+          },
+          {
+            "Key": "Name",
+            "Value": {
+              "Fn::Sub": "${AWS::StackName}-vpc"
+            }
+          }
+        ]
+      }
+    },
+    "Gateway": {
+      "Type": "AWS::EC2::InternetGateway",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Outbound host installation and CloudFront VPC-origin prerequisite.",
+          "must": "No public origin listener."
+        }
+      },
+      "Properties": {
+        "Tags": [
+          {
+            "Key": "Project",
+            "Value": "hostelmate"
+          },
+          {
+            "Key": "Environment",
+            "Value": "staging"
+          },
+          {
+            "Key": "Name",
+            "Value": {
+              "Fn::Sub": "${AWS::StackName}-igw"
+            }
+          }
+        ]
+      }
+    },
+    "GatewayAttachment": {
+      "Type": "AWS::EC2::VPCGatewayAttachment",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Attach outbound gateway.",
+          "must": "Private origin subnets have no default internet route."
+        }
+      },
+      "Properties": {
+        "VpcId": {
+          "Ref": "Vpc"
+        },
+        "InternetGatewayId": {
+          "Ref": "Gateway"
+        }
+      }
+    },
+    "HostSubnet": {
+      "Type": "AWS::EC2::Subnet",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Separate the outbound host from private ALB/database subnets.",
+          "must": "No public IP for private resources."
+        }
+      },
+      "Properties": {
+        "VpcId": {
+          "Ref": "Vpc"
+        },
+        "CidrBlock": "10.42.0.0/24",
+        "AvailabilityZone": {
+          "Ref": "ZoneA"
+        },
+        "MapPublicIpOnLaunch": false,
+        "Tags": [
+          {
+            "Key": "Project",
+            "Value": "hostelmate"
+          },
+          {
+            "Key": "Environment",
+            "Value": "staging"
+          },
+          {
+            "Key": "Name",
+            "Value": {
+              "Fn::Sub": "${AWS::StackName}-HostSubnet"
+            }
+          }
+        ]
+      }
+    },
+    "PrivateA": {
+      "Type": "AWS::EC2::Subnet",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Separate the outbound host from private ALB/database subnets.",
+          "must": "No public IP for private resources."
+        }
+      },
+      "Properties": {
+        "VpcId": {
+          "Ref": "Vpc"
+        },
+        "CidrBlock": "10.42.10.0/24",
+        "AvailabilityZone": {
+          "Ref": "ZoneA"
+        },
+        "MapPublicIpOnLaunch": false,
+        "Tags": [
+          {
+            "Key": "Project",
+            "Value": "hostelmate"
+          },
+          {
+            "Key": "Environment",
+            "Value": "staging"
+          },
+          {
+            "Key": "Name",
+            "Value": {
+              "Fn::Sub": "${AWS::StackName}-PrivateA"
+            }
+          }
+        ]
+      }
+    },
+    "PrivateB": {
+      "Type": "AWS::EC2::Subnet",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Separate the outbound host from private ALB/database subnets.",
+          "must": "No public IP for private resources."
+        }
+      },
+      "Properties": {
+        "VpcId": {
+          "Ref": "Vpc"
+        },
+        "CidrBlock": "10.42.11.0/24",
+        "AvailabilityZone": {
+          "Ref": "ZoneB"
+        },
+        "MapPublicIpOnLaunch": false,
+        "Tags": [
+          {
+            "Key": "Project",
+            "Value": "hostelmate"
+          },
+          {
+            "Key": "Environment",
+            "Value": "staging"
+          },
+          {
+            "Key": "Name",
+            "Value": {
+              "Fn::Sub": "${AWS::StackName}-PrivateB"
+            }
+          }
+        ]
+      }
+    },
+    "HostRoutes": {
+      "Type": "AWS::EC2::RouteTable",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Outbound route only for app host.",
+          "must": "Do not associate private ALB/database subnets."
+        }
+      },
+      "Properties": {
+        "VpcId": {
+          "Ref": "Vpc"
+        },
+        "Tags": [
+          {
+            "Key": "Project",
+            "Value": "hostelmate"
+          },
+          {
+            "Key": "Environment",
+            "Value": "staging"
+          },
+          {
+            "Key": "Name",
+            "Value": {
+              "Fn::Sub": "${AWS::StackName}-host-routes"
+            }
+          }
+        ]
+      }
+    },
+    "OutboundRoute": {
+      "Type": "AWS::EC2::Route",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Use one public host IP instead of a NAT gateway.",
+          "must": "No inbound ports are authorized by this route."
+        }
+      },
+      "Properties": {
+        "RouteTableId": {
+          "Ref": "HostRoutes"
+        },
+        "DestinationCidrBlock": "0.0.0.0/0",
+        "GatewayId": {
+          "Ref": "Gateway"
+        }
+      },
+      "DependsOn": "GatewayAttachment"
+    },
+    "HostRouteAssociation": {
+      "Type": "AWS::EC2::SubnetRouteTableAssociation",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Associate host outbound route.",
+          "must": "Private subnets keep the VPC local route only."
+        }
+      },
+      "Properties": {
+        "RouteTableId": {
+          "Ref": "HostRoutes"
+        },
+        "SubnetId": {
+          "Ref": "HostSubnet"
+        }
+      }
+    },
+    "AlbGroup": {
+      "Type": "AWS::EC2::SecurityGroup",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Private CloudFront origin ALB",
+          "must": "No public security-group ingress. CloudFront service SG is authorized after VPC-origin creation."
+        }
+      },
+      "Properties": {
+        "VpcId": {
+          "Ref": "Vpc"
+        },
+        "GroupDescription": "Private CloudFront origin ALB",
+        "SecurityGroupEgress": [
+          {
+            "IpProtocol": "tcp",
+            "FromPort": 80,
+            "ToPort": 80,
+            "CidrIp": "10.42.0.0/24"
+          }
+        ],
+        "Tags": [
+          {
+            "Key": "Project",
+            "Value": "hostelmate"
+          },
+          {
+            "Key": "Environment",
+            "Value": "staging"
+          },
+          {
+            "Key": "Name",
+            "Value": {
+              "Fn::Sub": "${AWS::StackName}-AlbGroup"
+            }
+          }
+        ]
+      }
+    },
+    "HostGroup": {
+      "Type": "AWS::EC2::SecurityGroup",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "App host; web only from ALB",
+          "must": "No public security-group ingress. CloudFront service SG is authorized after VPC-origin creation."
+        }
+      },
+      "Properties": {
+        "VpcId": {
+          "Ref": "Vpc"
+        },
+        "GroupDescription": "App host; web only from ALB",
+        "SecurityGroupEgress": [
+          {
+            "IpProtocol": "tcp",
+            "FromPort": 443,
+            "ToPort": 443,
+            "CidrIp": "0.0.0.0/0"
+          },
+          {
+            "IpProtocol": "tcp",
+            "FromPort": 5432,
+            "ToPort": 5432,
+            "CidrIp": "10.42.10.0/23"
+          }
+        ],
+        "Tags": [
+          {
+            "Key": "Project",
+            "Value": "hostelmate"
+          },
+          {
+            "Key": "Environment",
+            "Value": "staging"
+          },
+          {
+            "Key": "Name",
+            "Value": {
+              "Fn::Sub": "${AWS::StackName}-HostGroup"
+            }
+          }
+        ]
+      }
+    },
+    "DbGroup": {
+      "Type": "AWS::EC2::SecurityGroup",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Private PostgreSQL",
+          "must": "No public security-group ingress. CloudFront service SG is authorized after VPC-origin creation."
+        }
+      },
+      "Properties": {
+        "VpcId": {
+          "Ref": "Vpc"
+        },
+        "GroupDescription": "Private PostgreSQL",
+        "SecurityGroupEgress": [
+          {
+            "IpProtocol": "tcp",
+            "FromPort": 5432,
+            "ToPort": 5432,
+            "CidrIp": "127.0.0.1/32"
+          }
+        ],
+        "Tags": [
+          {
+            "Key": "Project",
+            "Value": "hostelmate"
+          },
+          {
+            "Key": "Environment",
+            "Value": "staging"
+          },
+          {
+            "Key": "Name",
+            "Value": {
+              "Fn::Sub": "${AWS::StackName}-DbGroup"
+            }
+          }
+        ]
+      }
+    },
+    "HostIngress": {
+      "Type": "AWS::EC2::SecurityGroupIngress",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "ALB to Nginx.",
+          "must": "Accept only the dedicated ALB group."
+        }
+      },
+      "Properties": {
+        "GroupId": {
+          "Ref": "HostGroup"
+        },
+        "IpProtocol": "tcp",
+        "FromPort": 80,
+        "ToPort": 80,
+        "SourceSecurityGroupId": {
+          "Ref": "AlbGroup"
+        }
+      }
+    },
+    "DbIngress": {
+      "Type": "AWS::EC2::SecurityGroupIngress",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "API to PostgreSQL.",
+          "must": "Only host group; database also enforces TLS."
+        }
+      },
+      "Properties": {
+        "GroupId": {
+          "Ref": "DbGroup"
+        },
+        "IpProtocol": "tcp",
+        "FromPort": 5432,
+        "ToPort": 5432,
+        "SourceSecurityGroupId": {
+          "Ref": "HostGroup"
+        }
+      }
+    },
+    "DbSubnets": {
+      "Type": "AWS::RDS::DBSubnetGroup",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Private RDS subnet selection.",
+          "must": "No public subnet membership."
+        }
+      },
+      "Properties": {
+        "DBSubnetGroupDescription": "Private staging database",
+        "SubnetIds": [
+          {
+            "Ref": "PrivateA"
+          },
+          {
+            "Ref": "PrivateB"
+          }
+        ],
+        "Tags": [
+          {
+            "Key": "Project",
+            "Value": "hostelmate"
+          },
+          {
+            "Key": "Environment",
+            "Value": "staging"
+          },
+          {
+            "Key": "Name",
+            "Value": {
+              "Fn::Sub": "${AWS::StackName}-db-subnets"
+            }
+          }
+        ]
+      }
+    },
+    "DbParameters": {
+      "Type": "AWS::RDS::DBParameterGroup",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Require TLS and avoid SQL statement logging.",
+          "must": "Never disable SSL or enable sensitive statement logging."
+        }
+      },
+      "Properties": {
+        "Description": "TLS-enforced staging PostgreSQL",
+        "Family": {
+          "Ref": "PostgresFamily"
+        },
+        "Parameters": {
+          "rds.force_ssl": "1",
+          "log_statement": "none",
+          "log_min_error_statement": "panic"
+        },
+        "Tags": [
+          {
+            "Key": "Project",
+            "Value": "hostelmate"
+          },
+          {
+            "Key": "Environment",
+            "Value": "staging"
+          },
+          {
+            "Key": "Name",
+            "Value": {
+              "Fn::Sub": "${AWS::StackName}-db-parameters"
+            }
+          }
+        ]
+      }
+    },
+    "Database": {
+      "Type": "AWS::RDS::DBInstance",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Durable PostgreSQL separate from the API host.",
+          "must": "Free-plan staging only, fictional data, one-day automatic backups (AWS Free plan accepted 1 day and rejected 2, confirmed live); production requires separately reviewed longer retention. Never expose owner credentials to app."
+        }
+      },
+      "Properties": {
+        "DBInstanceClass": "db.t4g.micro",
+        "Engine": "postgres",
+        "EngineVersion": {
+          "Ref": "PostgresVersion"
+        },
+        "EngineLifecycleSupport": "open-source-rds-extended-support-disabled",
+        "DBName": "hostelmate",
+        "MasterUsername": "hm_stage_owner",
+        "ManageMasterUserPassword": true,
+        "AllocatedStorage": "20",
+        "StorageType": "gp3",
+        "StorageEncrypted": true,
+        "MultiAZ": false,
+        "PubliclyAccessible": false,
+        "BackupRetentionPeriod": 1,
+        "DeletionProtection": true,
+        "CopyTagsToSnapshot": true,
+        "DBSubnetGroupName": {
+          "Ref": "DbSubnets"
+        },
+        "VPCSecurityGroups": [
+          {
+            "Ref": "DbGroup"
+          }
+        ],
+        "DBParameterGroupName": {
+          "Ref": "DbParameters"
+        },
+        "AutoMinorVersionUpgrade": true,
+        "Tags": [
+          {
+            "Key": "Project",
+            "Value": "hostelmate"
+          },
+          {
+            "Key": "Environment",
+            "Value": "staging"
+          },
+          {
+            "Key": "Name",
+            "Value": {
+              "Fn::Sub": "${AWS::StackName}-database"
+            }
+          }
+        ]
+      },
+      "DeletionPolicy": "Retain",
+      "UpdateReplacePolicy": "Retain"
+    },
+    "ReleasePolicy": {
+      "Type": "AWS::S3::BucketPolicy",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Reject unencrypted S3 transport.",
+          "must": "Retain all public-access blocks."
+        }
+      },
+      "Properties": {
+        "Bucket": {
+          "Ref": "Releases"
+        },
+        "PolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Sid": "DenyInsecureTransport",
+              "Effect": "Deny",
+              "Principal": "*",
+              "Action": "s3:*",
+              "Resource": [
+                {
+                  "Fn::Sub": "arn:${AWS::Partition}:s3:::${Releases}"
+                },
+                {
+                  "Fn::Sub": "arn:${AWS::Partition}:s3:::${Releases}/*"
+                }
+              ],
+              "Condition": {
+                "Bool": {
+                  "aws:SecureTransport": "false"
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "HostRole": {
+      "Type": "AWS::IAM::Role",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Short-lived host credentials for release, runtime secrets and mail.",
+          "must": "Never grant owner secret access or administrative account policies."
+        }
+      },
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "ec2.amazonaws.com"
+              },
+              "Action": "sts:AssumeRole"
+            }
+          ]
+        },
+        "ManagedPolicyArns": [
+          {
+            "Fn::Sub": "arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedInstanceCore"
+          }
+        ],
+        "Policies": [
+          {
+            "PolicyName": "StagingRuntime",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": "s3:GetObject",
+                  "Resource": [
+                    {
+                      "Fn::Sub": "arn:${AWS::Partition}:s3:::${Releases}/releases/*"
+                    },
+                    {
+                      "Fn::Sub": "arn:${AWS::Partition}:s3:::${Releases}/config/*"
+                    }
+                  ]
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": "secretsmanager:GetSecretValue",
+                  "Resource": [
+                    {
+                      "Ref": "ApplicationSecret"
+                    },
+                    {
+                      "Ref": "RuntimeSecret"
+                    },
+                    {
+                      "Ref": "OriginSecret"
+                    }
+                  ]
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": "ses:SendEmail",
+                  "Resource": {
+                    "Fn::Sub": "arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:identity/${SenderEmail}"
+                  },
+                  "Condition": {
+                    "StringEquals": {
+                      "ses:FromAddress": {
+                        "Ref": "SenderEmail"
+                      }
+                    }
+                  }
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "logs:CreateLogStream",
+                    "logs:PutLogEvents",
+                    "logs:DescribeLogStreams"
+                  ],
+                  "Resource": {
+                    "Fn::Sub": "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:${AppLogs}:*"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "Tags": [
+          {
+            "Key": "Project",
+            "Value": "hostelmate"
+          },
+          {
+            "Key": "Environment",
+            "Value": "staging"
+          },
+          {
+            "Key": "Name",
+            "Value": {
+              "Fn::Sub": "${AWS::StackName}-runtime"
+            }
+          }
+        ]
+      }
+    },
+    "HostProfile": {
+      "Type": "AWS::IAM::InstanceProfile",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Attach the dedicated runtime IAM role.",
+          "must": "Do not attach an operator or account-wide role."
+        }
+      },
+      "Properties": {
+        "Roles": [
+          {
+            "Ref": "HostRole"
+          }
+        ]
+      }
+    },
+    "Host": {
+      "Type": "AWS::EC2::Instance",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "One unprivileged Node API process behind private ALB.",
+          "must": "No public listener ingress, no SSH, no owner DB credentials, no secrets in user data."
+        }
+      },
+      "Properties": {
+        "InstanceType": "t3.small",
+        "ImageId": {
+          "Ref": "Ami"
+        },
+        "IamInstanceProfile": {
+          "Ref": "HostProfile"
+        },
+        "NetworkInterfaces": [
+          {
+            "DeviceIndex": "0",
+            "AssociatePublicIpAddress": true,
+            "SubnetId": {
+              "Ref": "HostSubnet"
+            },
+            "GroupSet": [
+              {
+                "Ref": "HostGroup"
+              }
+            ]
+          }
+        ],
+        "MetadataOptions": {
+          "HttpTokens": "required",
+          "HttpEndpoint": "enabled",
+          "HttpPutResponseHopLimit": 1
+        },
+        "CreditSpecification": {
+          "CPUCredits": "standard"
+        },
+        "BlockDeviceMappings": [
+          {
+            "DeviceName": "/dev/xvda",
+            "Ebs": {
+              "VolumeSize": 20,
+              "VolumeType": "gp3",
+              "Encrypted": true,
+              "DeleteOnTermination": true
+            }
+          }
+        ],
+        "UserData": {
+          "Fn::Base64": "#!/bin/bash\nset -euo pipefail\numask 077\ndnf install -y nginx python3 tar xz amazon-cloudwatch-agent\ncd /var/tmp\ncurl --fail --silent --show-error --location https://nodejs.org/dist/v24.22.3/node-v24.22.3-linux-x64.tar.xz -o node.tar.xz\necho '4f2b175a6d53a5c617a80dba2676238a0688cef28c6da4eba35c7d844e66fcfb  node.tar.xz' | sha256sum -c -\ninstall -d -m 0755 /opt/node\ntar -xJf node.tar.xz --strip-components=1 -C /opt/node\nrm node.tar.xz\nid hostelmate >/dev/null 2>&1 || useradd --system --home-dir /var/lib/hostelmate --create-home --shell /sbin/nologin hostelmate\ninstall -d -m 0755 /opt/hostelmate\ninstall -d -m 0700 /etc/hostelmate\ninstall -d -o hostelmate -g hostelmate -m 0700 /var/lib/hostelmate\nsystemctl enable --now amazon-ssm-agent\n# App and Nginx start only after the operator migrates the database and installs the release.\n"
+        },
+        "Tags": [
+          {
+            "Key": "Project",
+            "Value": "hostelmate"
+          },
+          {
+            "Key": "Environment",
+            "Value": "staging"
+          },
+          {
+            "Key": "Name",
+            "Value": {
+              "Fn::Sub": "${AWS::StackName}-app"
+            }
+          }
+        ]
+      },
+      "DependsOn": [
+        "OutboundRoute",
+        "HostRouteAssociation"
+      ]
+    },
+    "Alb": {
+      "Type": "AWS::ElasticLoadBalancingV2::LoadBalancer",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Private CloudFront VPC origin.",
+          "must": "No internet-facing scheme. Private HTTP hops are approved staging limitations."
+        }
+      },
+      "Properties": {
+        "Scheme": "internal",
+        "Type": "application",
+        "Subnets": [
+          {
+            "Ref": "PrivateA"
+          },
+          {
+            "Ref": "PrivateB"
+          }
+        ],
+        "SecurityGroups": [
+          {
+            "Ref": "AlbGroup"
+          }
+        ],
+        "LoadBalancerAttributes": [
+          {
+            "Key": "idle_timeout.timeout_seconds",
+            "Value": "120"
+          },
+          {
+            "Key": "routing.http.drop_invalid_header_fields.enabled",
+            "Value": "true"
+          },
+          {
+            "Key": "routing.http.desync_mitigation_mode",
+            "Value": "strictest"
+          }
+        ],
+        "Tags": [
+          {
+            "Key": "Project",
+            "Value": "hostelmate"
+          },
+          {
+            "Key": "Environment",
+            "Value": "staging"
+          },
+          {
+            "Key": "Name",
+            "Value": {
+              "Fn::Sub": "${AWS::StackName}-alb"
+            }
+          }
+        ]
+      }
+    },
+    "Targets": {
+      "Type": "AWS::ElasticLoadBalancingV2::TargetGroup",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Forward to Nginx only.",
+          "must": "Health endpoint carries no sensitive application state."
+        }
+      },
+      "Properties": {
+        "VpcId": {
+          "Ref": "Vpc"
+        },
+        "Protocol": "HTTP",
+        "Port": 80,
+        "TargetType": "instance",
+        "Targets": [
+          {
+            "Id": {
+              "Ref": "Host"
+            },
+            "Port": 80
+          }
+        ],
+        "HealthCheckPath": "/api/health",
+        "HealthCheckIntervalSeconds": 30,
+        "Matcher": {
+          "HttpCode": "200"
+        },
+        "TargetGroupAttributes": [
+          {
+            "Key": "deregistration_delay.timeout_seconds",
+            "Value": "30"
+          }
+        ],
+        "Tags": [
+          {
+            "Key": "Project",
+            "Value": "hostelmate"
+          },
+          {
+            "Key": "Environment",
+            "Value": "staging"
+          },
+          {
+            "Key": "Name",
+            "Value": {
+              "Fn::Sub": "${AWS::StackName}-targets"
+            }
+          }
+        ]
+      }
+    },
+    "Listener": {
+      "Type": "AWS::ElasticLoadBalancingV2::Listener",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Private HTTP listener for the AWS-provided staging URL.",
+          "must": "Only CloudFront service-managed SG may reach this listener after origin creation."
+        }
+      },
+      "Properties": {
+        "LoadBalancerArn": {
+          "Ref": "Alb"
+        },
+        "Port": 80,
+        "Protocol": "HTTP",
+        "DefaultActions": [
+          {
+            "Type": "forward",
+            "TargetGroupArn": {
+              "Ref": "Targets"
+            }
+          }
+        ]
+      }
+    },
+    "HostStatusAlarm": {
+      "Type": "AWS::CloudWatch::Alarm",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Visible host health signal.",
+          "must": "No automatic destructive recovery; external notification delivery is still separate."
+        }
+      },
+      "Properties": {
+        "AlarmDescription": "Staging EC2 status failure; inspect before restart",
+        "Namespace": "AWS/EC2",
+        "MetricName": "StatusCheckFailed",
+        "Dimensions": [
+          {
+            "Name": "InstanceId",
+            "Value": {
+              "Ref": "Host"
+            }
+          }
+        ],
+        "Statistic": "Maximum",
+        "Period": 60,
+        "EvaluationPeriods": 2,
+        "Threshold": 0,
+        "ComparisonOperator": "GreaterThanThreshold",
+        "TreatMissingData": "missing"
+      }
+    }
+  },
+  "Outputs": {
+    "VpcId": {
+      "Value": {
+        "Ref": "Vpc"
+      }
+    },
+    "HostId": {
+      "Value": {
+        "Ref": "Host"
+      }
+    },
+    "AlbArn": {
+      "Value": {
+        "Ref": "Alb"
+      }
+    },
+    "AlbDns": {
+      "Value": {
+        "Fn::GetAtt": [
+          "Alb",
+          "DNSName"
+        ]
+      }
+    },
+    "AlbGroupId": {
+      "Value": {
+        "Ref": "AlbGroup"
+      }
+    },
+    "ReleaseBucket": {
+      "Value": {
+        "Ref": "Releases"
+      }
+    },
+    "DbHost": {
+      "Value": {
+        "Fn::GetAtt": [
+          "Database",
+          "Endpoint.Address"
+        ]
+      }
+    },
+    "DbId": {
+      "Value": {
+        "Ref": "Database"
+      }
+    },
+    "DbOwnerSecretArn": {
+      "Value": {
+        "Fn::GetAtt": [
+          "Database",
+          "MasterUserSecret.SecretArn"
+        ]
+      }
+    },
+    "AppSecretArn": {
+      "Value": {
+        "Ref": "ApplicationSecret"
+      }
+    },
+    "RuntimeSecretArn": {
+      "Value": {
+        "Ref": "RuntimeSecret"
+      }
+    },
+    "OriginSecretArn": {
+      "Value": {
+        "Ref": "OriginSecret"
+      }
+    },
+    "PrivateSubnetCidrs": {
+      "Value": {
+        "Fn::Join": [
+          ",",
+          [
+            "10.42.10.0/24",
+            "10.42.11.0/24"
+          ]
+        ]
+      }
+    },
+    "AppLogGroup": {
+      "Value": {
+        "Ref": "AppLogs"
+      }
+    }
+  }
+}

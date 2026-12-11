@@ -2,7 +2,7 @@
   "date": "2026-11-28",
   "automated": {
     "command": "node scripts/project.mjs test",
-    "passed": 64,
+    "passed": 93,
     "failed": 0,
     "scope": "API integration, frontend gesture regressions, local persistence, closed-database backup restoration, single-owner locking and abrupt-process exit; password and OTP concurrency, throttling, expiry, retention and rollback",
     "hosted_postgresql": "Not tested"
@@ -68,5 +68,40 @@
     "postgresql_ci": "Session suite plus extra lock-wait expiry regression configured; result in PR",
     "browser": "Disposable in-memory fixture: administrator self-revocation returns to sign-in; guard duty token rotation survives reload; no console errors observed",
     "physical_device": "Not repeated for this change"
+  },
+  "authorization_hardening": {
+    "status": "Passed locally",
+    "new_tests": 17,
+    "scope": "Full registered route role matrix, object/hostel scope, real MFA lifecycle/recovery/replay, RFC vectors, encryption, gate credential revocation and waiting-request races",
+    "postgresql_ci": "Extended authentication/authorization suite; result in PR",
+    "browser": "Disposable public-RFC-secret fixture: password login leads to MFA challenge; authenticator unlocks admin; gate credential forms and MFA settings visible; no console errors",
+    "physical_device": "Not repeated"
+  },
+  "production_hardening": {
+    "status": "Passed locally and CI",
+    "new_tests": 6,
+    "deployment": "Not performed; HTTPS, proxy, CA, SES sender/IAM and delivery remain operator requirements",
+    "ci": {
+      "url": "https://github.com/Monishkshyp/hostelmate/actions/runs/46126941872",
+      "tests": 87,
+      "postgresql_tests": 56,
+      "note": "Initial native V8 JIT crash; fresh-runner retry passed unchanged"
+    }
+  },
+  "recovery_monitoring": {
+    "status": "Passed locally and CI",
+    "tests_added": 6,
+    "scope": "Encrypted backup/restore and corruption/path defenses; password/MFA/history recovery; fixed-label monitoring; browser CSRF retries",
+    "off_device_backup": "Not configured",
+    "external_alert_delivery": "Not configured",
+    "independent_review": "Pending",
+    "ci": {
+      "url": "https://github.com/Monishkshyp/hostelmate/actions/runs/46128021647",
+      "tests": 93,
+      "postgresql_tests": 63,
+      "scope": "Real PostgreSQL 17 dump/restore, restricted role, trusted/untrusted test-certificate TLS handshake"
+    },
+    "browser": "Disposable in-app browser: password login, MFA recovery-code proof, reload and security Settings panel; no console errors observed",
+    "cli": "Disposable key generation, encrypted local backup and exclusive restore passed"
   }
 }
