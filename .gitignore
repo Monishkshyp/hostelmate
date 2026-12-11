@@ -1,4 +1,4 @@
-node_modules/
+node_modules
 dist/
 .local/
 .env
@@ -15,3 +15,7 @@ __pycache__/
 *.pyc
 .idea/
 .vscode/
+
+# Encrypted runtime backups and incomplete writes are still private operational data.
+*.hmbak
+*.partial-*

@@ -32,3 +32,8 @@ Report suspected credential exposure or a cross-student/hostel access flaw priva
 Use fictional reproduction data. Keep actual secrets and student details out of Issues, PR comments and logs.
 If a secret is committed, restrict access and rotate that credential; deleting its current file does not remove
 it from Git history. Agree on the cleanup before rewriting a collaborator's branches.
+
+## Ordered hardening
+
+Password storage has been upgraded to Argon2id with legacy migration. See [security progress](docs/SECURITY-PROGRESS.md)
+for exact parameters, validation evidence and remaining tasks. The full release checklist is not complete.

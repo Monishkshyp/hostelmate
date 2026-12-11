@@ -19,27 +19,53 @@ export function enrolmentCode(): string {
 }
 export const normaliseCode = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, '');
 
+// Policy version is encoded in the PHC hash. Verification accepts only explicitly supported costs,
+// so a malformed database value cannot request arbitrary CPU or memory allocation.
+export const PASSWORD_MAX_LENGTH = 200;
+const ARGON_MEMORY = 19456, ARGON_PASSES = 2, ARGON_PARALLELISM = 1;
+const PHC_PREFIX = `$argon2id$v=19$m=${ARGON_MEMORY},t=${ARGON_PASSES},p=${ARGON_PARALLELISM}$`;
+const validPasswordInput = (pw: unknown): pw is string => typeof pw === 'string' && pw.length > 0 && pw.length <= PASSWORD_MAX_LENGTH;
+export class AuthBusyError extends Error {constructor(){super('Authentication capacity reached');}}
+let active=0;const waiting:Array<()=>void>=[];
+export async function passwordWork<T>(fn:()=>Promise<T>):Promise<T>{
+  if(active>=4){if(waiting.length>=16)throw new AuthBusyError();await new Promise<void>(resolve=>waiting.push(resolve));}else active++;
+  try{return await fn();}finally{const next=waiting.shift();if(next)next();else active--;}
+}
+function argon(pw: string, salt: Buffer): Promise<Buffer> {
+  if (typeof crypto.argon2 !== 'function') throw new Error('Password hashing requires Node.js 24.7 or newer.');
+  return passwordWork(()=>new Promise<Buffer>((resolve,reject)=>crypto.argon2('argon2id', {
+    message:pw, nonce:salt, memory:ARGON_MEMORY, passes:ARGON_PASSES,
+    parallelism:ARGON_PARALLELISM, tagLength:32,
+  },(error,key)=>error?reject(error):resolve(key))));
+}
+const encode = (value: Buffer) => value.toString('base64').replace(/=+$/,'');
+function decode(value: string, bytes: number): Buffer | null {
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(value)) return null;
+  const decoded=Buffer.from(value,'base64');
+  return decoded.length===bytes && encode(decoded)===value.replace(/=+$/,'') ? decoded:null;
+}
 export async function hashPassword(pw: string): Promise<string> {
-  const salt = crypto.randomBytes(16);
-  const key = await new Promise<Buffer>((res, rej) => crypto.scrypt(pw, salt, 64, { N: 16384, r: 8, p: 1 }, (e, k) => e ? rej(e) : res(k)));
-  return `scrypt$16384$8$1$${salt.toString('base64')}$${key.toString('base64')}`;
+  if (!validPasswordInput(pw)) throw new RangeError('Password length is invalid.');
+  const salt=crypto.randomBytes(16),key=await argon(pw,salt);
+  try{return `${PHC_PREFIX}${encode(salt)}$${encode(key)}`;}finally{key.fill(0);}
 }
+export const passwordNeedsUpgrade = (stored: string) => stored.startsWith('scrypt$');
 export async function verifyPassword(pw: string, stored: string | null): Promise<boolean> {
-  if (!stored) { await hashPassword(pw); return false; } // keep timing similar
-  const [, N, r, p, salt, hash] = stored.split('$');
-  const key = await new Promise<Buffer>((res, rej) => crypto.scrypt(pw, Buffer.from(salt, 'base64'), 64, { N: +N, r: +r, p: +p }, (e, k) => e ? rej(e) : res(k)));
-  const want = Buffer.from(hash, 'base64');
-  return key.length === want.length && crypto.timingSafeEqual(key, want);
-}
-
-// Simple in-memory limiter (single instance; move to the database before running several instances).
-export class Limiter {
-  private hits = new Map<string, number[]>();
-  constructor(private max: number, private windowMs: number) {}
-  blocked(key: string): boolean {
-    const now = Date.now(); const arr = (this.hits.get(key) ?? []).filter(t => now - t < this.windowMs);
-    this.hits.set(key, arr); return arr.length >= this.max;
+  if (!validPasswordInput(pw)) return false;
+  if (!stored) {
+    // Unknown accounts still pay the normal hashing cost, without creating an account or storing a hash.
+    const dummy=await argon(pw,Buffer.alloc(16));dummy.fill(0);return false;
   }
-  fail(key: string) { const a = this.hits.get(key) ?? []; a.push(Date.now()); this.hits.set(key, a); }
-  reset(key: string) { this.hits.delete(key); }
+  let key:Buffer,want:Buffer|null;
+  if(stored.startsWith(PHC_PREFIX)){
+    const parts=stored.slice(PHC_PREFIX.length).split('$');if(parts.length!==2)return false;
+    const salt=decode(parts[0],16);want=decode(parts[1],32);if(!salt||!want)return false;
+    key=await argon(pw,salt);
+  }else{
+    // Only the exact historic format our app issued is accepted; no attacker-controlled work factors.
+    const parts=stored.split('$');if(parts.length!==6 || parts[0]!=='scrypt' || parts[1]!=='16384' || parts[2]!=='8' || parts[3]!=='1')return false;
+    const salt=decode(parts[4],16);want=decode(parts[5],64);if(!salt||!want)return false;
+    key=await passwordWork(()=>new Promise<Buffer>((resolve,reject)=>crypto.scrypt(pw,salt,64,{N:16384,r:8,p:1},(error,value)=>error?reject(error):resolve(value))));
+  }
+  try{return crypto.timingSafeEqual(key,want);}finally{key.fill(0);}
 }

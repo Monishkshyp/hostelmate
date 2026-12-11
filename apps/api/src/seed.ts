@@ -23,6 +23,8 @@ export async function seedDemo(db: Db, secret: string, opts: { rotateKiosks?: bo
     for (const role of ['security', 'mess'] as const)
       for (const a of r[role]) await q.query(
         'INSERT INTO approved_accounts(email, role, hostel_id) VALUES ($1,$2,$3) ON CONFLICT (email) DO NOTHING', [a.email.toLowerCase(), role, a.hostel]);
+    for (const a of r.transport ?? []) await q.query(
+      `INSERT INTO approved_accounts(email, role) VALUES ($1,'transport') ON CONFLICT (email) DO NOTHING`, [a.email.toLowerCase()]);
     for (const a of r.admin) await q.query(
       `INSERT INTO approved_accounts(email, role) VALUES ($1,'admin') ON CONFLICT (email) DO NOTHING`, [a.email.toLowerCase()]);
     for (const k of r.kiosks) {
@@ -31,7 +33,7 @@ export async function seedDemo(db: Db, secret: string, opts: { rotateKiosks?: bo
       const key = 'kiosk_' + randomToken();
       await q.query(
         `INSERT INTO kiosks(id,hostel_id,name,key_hash) VALUES ($1,$2,$3,$4)
-         ON CONFLICT (id) DO UPDATE SET key_hash=EXCLUDED.key_hash`, [k.id, k.hostel, k.name, hmac(secret, 'kiosk', key)]);
+         ON CONFLICT (id) DO UPDATE SET key_hash=EXCLUDED.key_hash,key_epoch=kiosks.key_epoch+1,disabled=false`, [k.id, k.hostel, k.name, hmac(secret, 'kiosk', key)]);
       kioskKeys[k.id] = key;
     }
   });

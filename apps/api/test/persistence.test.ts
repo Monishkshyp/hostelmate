@@ -13,12 +13,14 @@ test('local database restart and stopped-database backup restore retain IDs and 
  const temp=await fs.mkdtemp(path.join(os.tmpdir(),'hostelmate-persistence-'));
  let db:Awaited<ReturnType<typeof openDb>>|undefined;
  try{
-  const source=path.join(temp,'source');db=await openDb({dataDir:source});assert.equal((await migrate(db)).length,3);assert.deepEqual(await migrate(db),[]);await seedDemo(db,'persistence-only-test-secret');
+  const source=path.join(temp,'source');db=await openDb({dataDir:source});assert.ok((await migrate(db)).includes('005_otp_security.sql'));assert.deepEqual(await migrate(db),[]);await seedDemo(db,'persistence-only-test-secret');
   const id=(await db.query("SELECT id FROM students WHERE email='alex@example.com'")).rows[0].id;
   await db.query(`INSERT INTO notifications(audience,student_id,hostel_id,dedupe_key,kind,title,body,created_at) VALUES('student',$1,'anna','persistent-test','parcel','Your parcel has arrived','Received by security',now())`,[id]);
+  const pass=(await db.query(`INSERT INTO outpasses(student_id,hostel_id,room,client_id,contact_phone,destination,purpose,planned_out,planned_in,created_at) VALUES($1,'anna','101','backup-pass','0000000000','Demo town','Backup test',now(),now()+interval '1 hour',now()) RETURNING id`,[id])).rows[0];
   await db.close();db=undefined;
   const restored=path.join(temp,'restored');await fs.cp(source,restored,{recursive:true});db=await openDb({dataDir:restored});
   assert.deepEqual(await migrate(db),[]);assert.equal((await db.query("SELECT id FROM students WHERE email='alex@example.com'")).rows[0].id,id);assert.equal((await db.query("SELECT title FROM notifications WHERE dedupe_key='persistent-test'")).rows[0].title,'Your parcel has arrived');assert.equal((await db.query('SELECT count(*)::int n FROM students')).rows[0].n,12);
+  assert.equal((await db.query('SELECT student_id FROM outpasses WHERE id=$1',[pass.id])).rows[0].student_id,id);
  }finally{await db?.close();await fs.rm(temp,{recursive:true,force:true})}
 });
 
