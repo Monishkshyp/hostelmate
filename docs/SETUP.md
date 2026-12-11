@@ -4,6 +4,7 @@
 
 - Git.
 - Node.js **24.7 or later within Node 24** with npm. The repository includes `.nvmrc` and `.node-version` for version managers.
+  Both currently pin **24.22.3** for reproducible local/CI crash diagnostics; update the pin deliberately.
 - macOS or Linux for the optional Python server/backup helpers. Python is not needed for the main Node workflow.
 
 Use your own GitHub login and accept the owner's collaborator invitation before cloning the private repo.

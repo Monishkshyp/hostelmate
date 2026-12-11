@@ -1,4 +1,41 @@
-# Implementation status — 27 November 2026
+# Implementation status
+
+## Current state — 30 November 2026 (showcase day)
+
+Live staging runs release `64ab677` (PR #41: bus drops at the student's own hostel, per-hostel in-charge view,
+20-minute cutoff; on top of PR #39's bus module and phone-network 403 fix; deployed 6 December 2026, see
+[AWS-STAGING-RESULTS.md](AWS-STAGING-RESULTS.md)) on the AWS Free plan. Database migrations 001–014 are all applied.
+Automated tests: 166 pass. The bus module and the phone-network fix are not yet checked on a physical phone.
+The sections below are a dated log; where they disagree with this section, this section wins.
+
+Delivered since 29 November (PRs #28–#37, all merged into `chore/staging-readiness`, deployed by hand):
+
+- **Student:** confirm-password box on sign-up; Home "Your day" shows complaint chips (Sent, blinking yellow, then
+  Acknowledged in green and so on); Activity shows a complaint only after the guard acknowledges it; mess notices
+  are not shown in Activity or Your day; tapping an inbox item opens the right page (including the right complaint).
+- **Inbox:** category icon, colour and label per notice, Today/Yesterday day groups, filter chips, unread emphasis.
+- **Gate:** "Roll number" label, Reset PIN, "Going to college" and "Return to hostel" each usable once per IST day
+  (server-enforced; the API answers 409 `already_out_today` or `already_in_today`, lock lifts at 00:01 next day),
+  plus "Outpass going out" and "Outpass coming in" buttons that follow the same once-a-day rule. Cancel on the
+  repeat-confirmation page returns to the actions.
+- **Navigation and layout:** floating dock with page labels (collapsed bar shows the current page), consistent
+  spacing, restyled dropdowns everywhere, and an iPhone keyboard fix that pins the app to the visual viewport
+  (confirmed on a phone by the owner).
+- **Admin:** reworked into coloured icon tiles, hostel cards with progress, short Recent activity, People search and
+  filters, gate cards with on-demand key management, and collapsible Settings sections. All admin API calls unchanged.
+- **Repository:** prepared for public release (cloud identifiers and the live address replaced with placeholders,
+  MIT licence added). `main` is unchanged and still lacks the security series and staging work.
+
+Checked: CI on every PR, 160 automated tests, deployed files byte-identical to local builds, health and ready
+endpoints, no crash restarts after install. Reviewed by the owner on a phone: dropdowns, inbox, admin screens and the keyboard fix.
+Not checked: behaviour under real load, real fingerprint/card hardware, SES delivery to arbitrary recipients
+(sandbox mode), mobile-data access (a 403 seen on one mobile network is unexplained; use Wi-Fi or a hotspot).
+
+Known follow-ups (not blockers for the demo): foundation template IAM follow-up, SES recipient verification, manual
+RDS snapshot, proper sender domain, closing stale stacked PRs, removing old local deploy worktrees, roster sync (#4),
+hosted deployment hardening (#5) and gate hardware (#6).
+
+## Historical log below (27 November onward)
 
 ## Working local application
 
@@ -57,6 +94,8 @@ send queue and announcement correction workflow are still pending.
 - Guard Services includes an on-duty-only Unlock gate form with optional room/roll and server error
   feedback. Rendering/action tests cover duty disabling and CSRF-protected requests; real API tests cover
   two-room isolation, guard scope and audited unlocking. The new control has not been tested on a physical phone.
+  A subsequent in-app browser check verified off-duty disabling, duty activation, identifier and gate-wide
+  success feedback, and connection failure feedback. See [browser evidence](GUARD-UNLOCK-VERIFICATION.md).
 - SES-configured password recovery is tested through real OTP/reset endpoints and the encrypted queue
   with external delivery mocked. CI also exercises the owner-applied 011 upgrade and restricted runtime
   role. These fixtures do not establish live SES inbox delivery or production database TLS.
@@ -86,13 +125,27 @@ send queue and announcement correction workflow are still pending.
 3. College source import/connection, hostel/year transfers, graduation and biometric provisioning/deletion.
 4. Real email, Google sign-in, OS push notifications, durable mess queue and announcement corrections.
 5. Real fingerprint/card hardware; PIN remains a shareable demo substitute.
-6. Hosted PostgreSQL verification, AWS hosting, HTTPS, external backups, load tests and full security review.
-7. Encrypted off-device runtime-database backups. The private GitHub remote backs up source only.
+6. Production deployment is not verified. Staging runs on AWS with HTTPS and a private PostgreSQL database,
+   but still needs client-IP attribution diagnosis, SES inbox confirmation, production-equivalent load/recovery
+   checks and a full security review before real students use it.
+7. A staging-only one-day RDS automatic backup is configured. Production backup retention and a restore drill
+   remain to be designed and verified; the private GitHub remote backs up source only.
 
 The old student-generated enrolment-code endpoints remain for compatibility with the inherited test slice;
 they are not exposed by the current UI. Remove them after the new workflow replaces all old callers.
 Authentication, OTP and gate failure budgets are persisted in the database and shared across API processes. Live event delivery remains in-process and therefore supports one API instance only. This is a local demonstration, not a tested
-1,000–2,000-user production deployment. No AWS resources were created.
+1,000–2,000-user production deployment. The subsequent AWS preparation status is recorded below.
+
+## Complaints integration — 29 November 2026
+
+Persistent complaints replace the PR #15 prototype's local demo data: migration `012_complaints.sql`, student
+submission/history/reopening, guard status and notes, and live updates through the existing event stream. The
+server derives student, hostel and room from the session, scopes guards to their hostel, and requires the
+active duty phone for guard writes. Duplicate and retried submissions are de-duplicated and capped. Evidence:
+`apps/api/test/complaints.test.ts` (14 tests, also run against a real PostgreSQL 16) plus the existing suite.
+Limits and decisions are listed in [COMPLAINTS-CONTRACT.md](COMPLAINTS-CONTRACT.md). **Not deployed:** staging
+needs migration 012 applied by the migration role; the UI has not been tried on a physical phone or on staging.
+Outpasses are untouched.
 
 ## Touch capture regression — corrected 27 November
 
@@ -163,3 +216,70 @@ Settings panel. The operations runbook and explicit abuse matrix record independ
 No off-device backup, external alert receiver or independent sign-off is claimed. The running demo is
 untouched; all security stages are review branches. Stage 5 CI passed 87 tests plus 56 PostgreSQL checks
 on a fresh-runner retry after an initial native V8 crash. See SECURITY-OPERATIONS.md for recovery commands.
+
+## AWS staging preparation — 29 November 2026
+
+The CLI login is verified and the owner's SES email identity is verified in ap-southeast-2. SES is still
+in sandbox mode; no actual application OTP/notice inbox delivery has been demonstrated. Real contacts
+remain outside source control. The AWS connector login is separate and has not been repaired by the CLI login.
+
+The [costed staging proposal](AWS-STAGING-PLAN.md) describes an AWS-provided CloudFront URL, one API host,
+a private ALB and a separate private RDS PostgreSQL database. Main is unchanged. Staging-readiness PR #18's existing Node pin
+and browser-verification commit passed CI; these documentation updates require only the repository check.
+
+## Free-plan staging deployment — 29 November 2026 (completed)
+
+The seven-day RDS request was rejected by the AWS Free plan and the first stack rolled back. The retry uses
+one-day automatic backups, the maximum AWS accepted (two days was refused). This is a staging-only exception
+for fictional data; production backup policy is unchanged. No main merges are authorized.
+
+Budget `HostelMate-Staging-Monthly-Gross-Usage` has actual-cost email alerts above US$1 and US$5 (API readback
+verified; inbox receipt not verified; warnings only, not a spending stop). Templates pass cfn-lint 1.61.0 and
+cfn-guard 3.4.0 with twelve negative probes. Evidence of the live checks is in the next section and in
+[AWS-STAGING-RESULTS.md](AWS-STAGING-RESULTS.md); the cleanup order is in
+[the staging runbook](../infra/aws/staging/README.md).
+
+## AWS Free-plan staging is online — 29 November 2026
+
+Public URL: https://<staging-domain>.cloudfront.net. Account remains FREE/ACTIVE; no upgrade or main merge.
+Fictional records only. RDS accepts one-day automatic backups and rejects two days; this is a staging-only
+recovery exception. US$1/US$5 gross-usage email budget alerts are configured and API-readback verified.
+The public security/stream smoke and live DB TLS/runtime-role checks pass. SES accepted the test OTP
+and the worker cleared its encrypted payload; inbox receipt and live password-change notice remain unverified.
+See [full evidence and limits](AWS-STAGING-RESULTS.md) and [cleanup runbook](../infra/aws/staging/README.md).
+Exact operational resource IDs and random demo credentials are saved outside Git in protected files.
+
+## Staging release and client-IP result — 29 November 2026
+
+After PR #19 was merged into staging-readiness PR #18, release `5d3c66736e41ce2e27630e36bad2c1476fb0d951`
+was deployed to the AWS staging URL. Public health returned 200, plain HTTP was refused, and the temporary
+client-IP route returned 404 when disabled. The route was briefly enabled for diagnosis: the app-derived
+client address did not match three independent public-IP services on either the Mac's original network or
+its iPhone hotspot; on both networks, the independent checks agreed with one another. A forged
+`X-Forwarded-For` did not change the result. The probe key and temporary upload objects were removed, the
+service is healthy, and the unkeyed route returns 404. Treat client-IP attribution as unresolved and do not
+rely on per-IP quotas until the proxy chain is diagnosed and both network checks pass. PR #18 remains open;
+nothing was merged into `main`.
+
+## Client-IP forwarding corrected — 29 November 2026
+
+The ALB appends a public CloudFront edge IP; the former private-only trust traversal stopped there. Staging
+now forwards CloudFront-Viewer-Address, validates it in Nginx realip from ALB peers, and replaces XFF after
+the origin-key/HTTPS checks. No proxy ranges were broadened. Live checks passed from the Mac hotspot and
+an independent AWS-host client, including spoofed headers. Isolated actual-Nginx IPv4/IPv6 and rejection
+tests passed. Home Wi-Fi recheck and shared-campus-IP load remain pending. Probe disabled/keys removed;
+public health/CSRF 200, probe 404. See CLIENT-IP-CHECK.md. Main remains unchanged.
+
+## Outpasses (integration branch `feat/outpasses-integration`)
+
+- PRs #7/#14 merged onto the secured staging-readiness base locally; migration `004_outpasses.sql` must apply after 011 and grants must be re-applied (`outpasses` is in `runtime-grants.sql`).
+- Not deployed, not applied to staging, not independently reviewed. See `docs/OUTPASSES.md`.
+
+## Mess announcement queue (branch `feat/mess-queue`, issue #3 item)
+
+- The mess screen saves an announcement on the phone before sending, retries it after a reload, reopening or reconnect, and
+  reuses the same request id, so the server's existing duplicate check prevents a second announcement. Records expire after
+  ten minutes (never sent late), are scoped to the signed-in account, and permanent errors are shown and forgotten.
+- Verified: web unit tests and a headless phone-size browser run (offline send stays unconfirmed, reopening sends it once,
+  further reloads do not resend, an 11-minute-old record is not sent). Not tested on a physical phone; not deployed.
+- Still open in #3: announcement corrections with history, and OS push notifications.

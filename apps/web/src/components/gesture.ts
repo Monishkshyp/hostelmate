@@ -22,3 +22,17 @@ export function boundedPosition(x:number,width:number,count:number){
 export function captureLossCancels(target:unknown,owner:unknown,pointerId:number,activePointerId:number|undefined,ownerStillCaptures:boolean){
  return activePointerId!==undefined&&pointerId===activePointerId&&target===owner&&!ownerStillCaptures;
 }
+
+/**
+ * Decides whether the bottom bar is collapsed while a page scrolls.
+ * Scroll positions are clamped to the real scroll range, so the iOS rubber-band bounce at the very top or bottom
+ * (positions beyond the range, then settling back) never counts as a deliberate scroll up.
+ * Expanding needs a real upward scroll of `upDistance` px from the lowest point reached; collapsing needs a downward move over `jitter` px.
+ */
+export function dockCompactState(compact:boolean,rawY:number,previous:number,anchor:number,max:number,upDistance=40,jitter=5){
+ const y=Math.max(0,Math.min(rawY,Math.max(0,max)));
+ if(y<24)return {compact:false,y,anchor:y};
+ if(y>previous)return {compact:y-previous>jitter?true:compact,y,anchor:y};
+ if(y<previous&&anchor-y>=upDistance)return {compact:false,y,anchor};
+ return {compact,y,anchor};
+}

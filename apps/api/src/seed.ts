@@ -23,6 +23,8 @@ export async function seedDemo(db: Db, secret: string, opts: { rotateKiosks?: bo
     for (const role of ['security', 'mess'] as const)
       for (const a of r[role]) await q.query(
         'INSERT INTO approved_accounts(email, role, hostel_id) VALUES ($1,$2,$3) ON CONFLICT (email) DO NOTHING', [a.email.toLowerCase(), role, a.hostel]);
+    for (const a of r.transport ?? []) await q.query(
+      `INSERT INTO approved_accounts(email, role) VALUES ($1,'transport') ON CONFLICT (email) DO NOTHING`, [a.email.toLowerCase()]);
     for (const a of r.admin) await q.query(
       `INSERT INTO approved_accounts(email, role) VALUES ($1,'admin') ON CONFLICT (email) DO NOTHING`, [a.email.toLowerCase()]);
     for (const k of r.kiosks) {

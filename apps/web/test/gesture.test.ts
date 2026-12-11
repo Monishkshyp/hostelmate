@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {pageTarget,dockTarget,boundedPosition,captureLossCancels} from '../src/components/gesture.ts';
+import {pageTarget,dockTarget,boundedPosition,captureLossCancels,dockCompactState} from '../src/components/gesture.ts';
 
 test('paused page drags settle by distance and return when short',()=>{
  assert.equal(pageTarget(1,-70,390,0,4),1);
@@ -41,4 +41,26 @@ test('dock icon capture transfers do not cancel, but losing the actual owner doe
  assert.equal(captureLossCancels(dock,dock,8,8,false),true);
  assert.equal(captureLossCancels(dock,dock,9,8,false),false);
  assert.equal(captureLossCancels(dock,dock,8,undefined,false),false);
+});
+
+test('bottom-bar collapses on a real scroll down and ignores the end-of-page bounce',()=>{
+ const max=1000;
+ let s=dockCompactState(false,0,0,0,max);
+ s=dockCompactState(s.compact,200,s.y,s.anchor,max);assert.equal(s.compact,true);
+ s=dockCompactState(s.compact,1000,s.y,s.anchor,max);assert.equal(s.compact,true);
+ // iOS rubber band: positions beyond the end, then settling back to the end
+ for(const raw of [1030,1080,1120,1060,1010,1000,1000]){s=dockCompactState(s.compact,raw,s.y,s.anchor,max);assert.equal(s.compact,true,'bounce at '+raw)}
+ // small wobble near the end is still ignored
+ for(const raw of [995,990,1000]){s=dockCompactState(s.compact,raw,s.y,s.anchor,max);assert.equal(s.compact,true,'wobble at '+raw)}
+ // a deliberate scroll up expands it
+ s=dockCompactState(s.compact,940,s.y,s.anchor,max);assert.equal(s.compact,false);
+});
+
+test('bottom-bar: top bounce keeps it expanded, small scroll-ups keep it collapsed',()=>{
+ const max=1000;
+ let s=dockCompactState(true,300,250,300,max);assert.equal(s.compact,true);
+ s=dockCompactState(s.compact,280,s.y,s.anchor,max);assert.equal(s.compact,true,'20px up is not enough');
+ s=dockCompactState(s.compact,255,s.y,s.anchor,max);assert.equal(s.compact,false,'45px up expands');
+ s=dockCompactState(true,-60,300,300,max);assert.equal(s.compact,false,'pulling past the top expands');
+ const short=dockCompactState(false,15,0,0,10);assert.equal(short.compact,false,'page shorter than the screen never collapses');
 });
