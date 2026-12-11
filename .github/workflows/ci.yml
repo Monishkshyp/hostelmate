@@ -17,7 +17,21 @@ jobs:
   checks:
     name: Repository, tests and build
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: hostelmate_test
+          POSTGRES_PASSWORD: ci-only-fictional-password
+          POSTGRES_DB: hostelmate_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U hostelmate_test -d hostelmate_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - name: Check out source
         uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
@@ -28,12 +42,33 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
+      - name: Record runtime versions
+        run: |
+          node --version
+          npm --version
+          node -p 'JSON.stringify(process.versions)'
       - name: Install locked dependencies
         run: npm ci
+      - name: Audit locked dependencies
+        run: npm audit --audit-level=high
       - name: Check repository contents
         run: npm run check:repo
       - name: Run automated tests
         run: npm test
+      - name: Prepare disposable PostgreSQL tools and TLS
+        run: |
+          node scripts/ci-pg-tools.mjs
+          node scripts/ci-pg-tls.mjs
+        env:
+          TEST_POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+      - name: Verify authentication, authorization and recovery against PostgreSQL
+        run: node --import tsx --test apps/api/test/otp.test.ts apps/api/test/sessions.test.ts apps/api/test/authorization.test.ts apps/api/test/hardening.test.ts apps/api/test/recovery.test.ts
+        env:
+          TEST_PG_TOOLS: '1'
+          TEST_POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+          TEST_POSTGRES_URL: postgresql://127.0.0.1:5432/hostelmate_test
+          PGUSER: hostelmate_test
+          PGPASSWORD: ci-only-fictional-password
       - name: Type-check and build
         run: npm run build
       - name: Verify HTTP, live updates and restart persistence

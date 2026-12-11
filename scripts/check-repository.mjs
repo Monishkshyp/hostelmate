@@ -15,7 +15,7 @@ const tokenPatterns=[
 ];
 for(const name of new Set(files)){
  const parts=name.split('/'),base=path.basename(name);
- if(parts.some(part=>['.local','node_modules','dist','backups','coverage'].includes(part))||base==='.env'||base.startsWith('.env.')&&base!=='.env.example'||/\.(?:pem|key|p12|pfx|tar\.gz|zip)$/i.test(base))findings.push(`${name}: runtime, credential or generated file must not be tracked`);
+ if(parts.some(part=>['.local','node_modules','dist','backups','coverage'].includes(part))||base==='.env'||base.startsWith('.env.')&&base!=='.env.example'||/\.(?:pem|key|p12|pfx|tar\.gz|zip|hmbak)$/i.test(base))findings.push(`${name}: runtime, credential or generated file must not be tracked`);
  const full=path.join(root,name);if(!fs.existsSync(full)||!fs.statSync(full).isFile())continue;
  if(/\.(?:png|jpe?g|gif|ico|woff2?)$/i.test(name))continue;
  const text=fs.readFileSync(full,'utf8');
