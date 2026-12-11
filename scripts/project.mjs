@@ -5,8 +5,8 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
-function run(args){
- const result=spawnSync(process.execPath,args,{cwd:root,stdio:'inherit',env:process.env});
+function run(args,extraEnv={}){
+ const result=spawnSync(process.execPath,args,{cwd:root,stdio:'inherit',env:{...process.env,...extraEnv}});
  if(result.error){console.error(result.error.message);process.exit(1);}
  if(result.status!==0)process.exit(result.status??1);
 }
@@ -33,5 +33,6 @@ switch(process.argv[2]){
  }
  case 'seed':case 'migrate':run(['--import','tsx','apps/api/src/cli.ts',process.argv[2]]);break;
  case 'start':run(['--import','tsx','apps/api/src/server.ts']);break;
+ case 'dev:api':run(['--import','tsx','--watch','apps/api/src/server.ts'],{APP_ENV:'development',DEV_MAILBOX_ENABLED:'true'});break;
  default:console.error('Usage: node scripts/project.mjs test|test:api|test:web|typecheck|build|seed|migrate|start');process.exit(1);
 }

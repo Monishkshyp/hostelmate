@@ -4,6 +4,14 @@ import type {Config} from './config.ts';
 import {hmac,randomToken} from './crypto.ts';
 
 export const sessionCookie=(cfg:Config)=>cfg.env==='production'?'__Host-sid':'sid';
+export function loopbackRequest(req:{raw:{socket:{remoteAddress?:string}}}){
+ const address=req.raw.socket.remoteAddress?.replace(/^::ffff:/,'');
+ return address==='::1'||address==='127.0.0.1';
+}
+/** A local reverse proxy must not turn a remote caller into a loopback mailbox caller. */
+export function directLoopbackRequest(req:{raw:{socket:{remoteAddress?:string}};headers:Record<string,unknown>}){
+ return loopbackRequest(req)&&!req.headers['x-forwarded-for']&&!req.headers.forwarded&&!req.headers['x-real-ip'];
+}
 export function installHttpSecurity(app:FastifyInstance,cfg:Config){
  const production=cfg.env==='production',cookieName=production?'__Host-csrf':'csrf';
  const sign=(nonce:string,sid:string)=>hmac(cfg.secret,'csrf',`${sid.length}:${sid}:${nonce}`);
@@ -30,7 +38,7 @@ export function installHttpSecurity(app:FastifyInstance,cfg:Config){
   if(req.headers['sec-fetch-site']==='cross-site'&&req.url.startsWith('/api/'))return deny('bad_origin','Cross-site API access is not allowed.');
   if(['GET','HEAD','OPTIONS'].includes(req.method)||!req.url.startsWith('/api/'))return;
   // Gate requests authenticate with a non-cookie bearer key, never ambient browser authority.
-  if(req.url.startsWith('/api/gate/')&&typeof req.headers['x-kiosk-key']==='string')return;
+  if(req.routeOptions.url?.startsWith('/api/gate/')&&typeof req.headers['x-kiosk-key']==='string')return;
   const token=req.headers['x-csrf-token'],sid=req.cookies[sessionCookie(cfg)]??'';
   if(token!==req.cookies[cookieName]||!valid(token,sid))return deny('csrf_invalid','Refresh the page and try again.');
  });
@@ -38,6 +46,6 @@ export function installHttpSecurity(app:FastifyInstance,cfg:Config){
   const sid=req.cookies[sessionCookie(cfg)]??'',existing=req.cookies[cookieName];
   const nonce=Date.now()+'.'+randomToken(),token=valid(existing,sid)?existing!:nonce+'.'+sign(nonce,sid);
   reply.setCookie(cookieName,token,{httpOnly:true,secure:production,sameSite:'strict',path:'/',maxAge:3600});
-  return {token};
+  return {token,developmentMailbox:!production&&cfg.env==='development'&&cfg.devMailboxEnabled&&directLoopbackRequest(req)};
  });
 }

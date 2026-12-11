@@ -8,8 +8,9 @@ import { Admin } from './pages/Admin';
 import {AdminMfa} from './pages/AdminMfa';
 import { Gate } from './pages/Gate';
 import { Mess } from './pages/Mess';
+import { Transport } from './pages/Transport';
 
-export interface Me { email: string; role: 'student' | 'security' | 'mess' | 'admin'; hostelId: string | null; registrationStage: string; student: any; duty: any; mfa?:{enabled:boolean;verified:boolean};session?:{expiresAt:string;fresh:boolean;passwordFresh?:boolean;emailFresh?:boolean;mfaFresh?:boolean} }
+export interface Me { email: string; role: 'student' | 'security' | 'mess' | 'admin' | 'transport'; hostelId: string | null; registrationStage: string; student: any; duty: any; mfa?:{enabled:boolean;verified:boolean};session?:{expiresAt:string;fresh:boolean;passwordFresh?:boolean;emailFresh?:boolean;mfaFresh?:boolean} }
 
 export function App() {
   // The gate is a separate, public-facing screen. It has no staff navigation and no role switcher.
@@ -46,5 +47,6 @@ function Authed() {
     case 'security': return <Security me={me} signOut={signOut} />;
     case 'admin': return <Admin me={me} signOut={signOut} refreshMe={refresh} />;
     case 'mess': return <Mess me={me} signOut={signOut} />;
+    case 'transport': return <Transport me={me} signOut={signOut} />;
   }
 }
