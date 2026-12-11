@@ -232,3 +232,29 @@ was observed directly in that session's command output. App code only: no migrat
 Rollback target: `4453681` on the host and in the bucket (no schema difference). Not tested: booking as a signed-in student
 (hostel drop, 20-minute cutoff), the in-charge's per-hostel view, and any phone.
 
+
+## Release 0a28b58 deployed to staging (30 Nov 2026, web-only, no migration)
+
+Source: Claude Code on the owner's Mac with the owner's `hostelmate` profile, same procedure and rules as for `2ff5936`.
+Every item below was observed directly in that session's command output.
+
+- Commit `0a28b589941051a3d3fe1e64ff4f05681c95241d` (`chore/staging-readiness`, PR #28 Noir V1.1 UI and self-hosted fonts).
+  Changes since `2ff5936` are web and docs only; `apps/api`, `database`, `infra` and the lockfile are unchanged.
+  Built from a clean detached worktree with Node 24.22.3: `npm ci`, `check:repo`, `typecheck` and `build` passed; tests 154/154.
+- **No migration applied.** Read-only status check before anything else: `operator.mts <config> status` through the SSM tunnel
+  (skips migrate, seed and grants) reported 13 of 13 migrations applied by name, matching the 13 files in the commit. TLS 1.3;
+  runtime checks passed; runtime DDL refused; wrong TLS CA and wrong hostname refused. Tunnel closed straight afterwards.
+- Artifact SHA-256 `c8ca95d8db5d83311a29f3b3e9ea2c584ed0fd809130691b4ded6a3e59f47343` (56 files; manifest commit equals the SHA above),
+  uploaded as `releases/0a28b58-20261130.tar.gz` (+ `.json`), re-hashed from S3, and hash-verified on the host before unpacking.
+  Dependencies installed as the unprivileged user; release files root-owned afterwards.
+- Release ID updated to the full 0a28b58 SHA in S3 `config/host.json` (previous version kept in the versioned bucket), the local private
+  host config and `/etc/hostelmate/staging-config.json`. Each previous copy was backed up (`-2ff5936` suffix) and checked to differ only in `releaseId`.
+- Host: `host-install.py` from the new release; `current` → `/opt/hostelmate/releases/0a28b58…`; API and Nginx active, 0 restarts,
+  listening only on 127.0.0.1:3000; `nginx.conf` and the systemd unit hashes identical to before the install.
+- Public checks: `/api/health` and `/api/ready` 200 `{"ok":true}`; `/fonts/inter-400.woff2` 200 `font/woff2`, hash equal to the repo file;
+  live index serves the new build assets; `/api/_ip-probe` and `/api/dev/mailbox` 404; plain HTTP 403. Account plan still FREE / ACTIVE.
+
+Deviations and leftovers:
+- No manual RDS snapshot (nothing touched the database). The RDS CA bundle was not re-downloaded; the existing one was kept.
+- Rollback targets on the host and in the bucket: `2ff5936` and `6308f02` (also `5d3c667`). No database rollback is needed for either.
+- Not tested: the new UI on a physical phone, sign-in and the student/guard/mess flows (server code unchanged, not re-run).
