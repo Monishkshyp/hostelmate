@@ -16,7 +16,7 @@
   the missing morning departure in historical data.
 - College-day calendar controls morning checks. Evening verification remains daily except recorded approved leave;
   active outpass exemptions will be implemented with the outpass module.
-- Notifications are currently in-app; real email, Google and OS push require later provider setup.
+- Notifications are in-app, with opt-in phone push (Web Push, 12 Dec 2026, see PUSH.md); real email still needs SES production access.
 - Offline gate queuing supports an action selected shortly after online identification, with automatic syncing.
   Full disconnected identification needs a validated local hardware/cache design later.
 - Keep secrets, official records and future biometric data outside source control.
@@ -52,7 +52,7 @@
   the missing morning departure in historical data.
 - College-day calendar controls morning checks. Evening verification remains daily except recorded approved leave;
   departed outpasses use their own planned-return follow-up instead of ordinary evening follow-up.
-- Notifications are currently in-app; real email, Google and OS push require later provider setup.
+- Notifications are in-app, with opt-in phone push (Web Push, 12 Dec 2026, see PUSH.md); real email still needs SES production access.
 - Offline gate queuing supports an action selected shortly after online identification, with automatic syncing.
   Full disconnected identification needs a validated local hardware/cache design later.
 - Keep secrets, official records and future biometric data outside source control.
