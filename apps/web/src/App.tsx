@@ -9,6 +9,7 @@ import {AdminMfa} from './pages/AdminMfa';
 import { Gate } from './pages/Gate';
 import { Mess } from './pages/Mess';
 import { Transport } from './pages/Transport';
+import { forgetPush, relinkPush } from './push';
 
 export interface Me { email: string; role: 'student' | 'security' | 'mess' | 'admin' | 'transport'; hostelId: string | null; registrationStage: string; student: any; duty: any; mfa?:{enabled:boolean;verified:boolean};session?:{expiresAt:string;fresh:boolean;passwordFresh?:boolean;emailFresh?:boolean;mfaFresh?:boolean} }
 
@@ -36,9 +37,12 @@ function Authed() {
     events.forEach(name=>document.addEventListener(name,report,{passive:true,capture:true}));
     return()=>events.forEach(name=>document.removeEventListener(name,report,{capture:true}));
   },[me?.email]);
+  // Re-link this phone's notification opt-in to the current sign-in (hooks must run before any early return).
+  const ready=!!me&&!['password_needed','mfa_setup','mfa_verify'].includes(me.registrationStage);
+  useEffect(()=>{if(ready)void relinkPush();},[ready,me?.email]);
   if (me === undefined) return <div className="auth-app"><span className="brand">hostelmate.</span><p className="status-banner">{failure||'Connecting…'}</p>{failure&&<button onClick={refresh}>Retry connection</button>}</div>;
   if (me === null) return <Auth onDone={refresh} />;
-  const signOut = async () => { await api('POST', '/api/auth/logout', {}); authVersion.current++;setMe(null); };
+  const signOut = async () => { await forgetPush(); await api('POST', '/api/auth/logout', {}); authVersion.current++;setMe(null); };
   if (me.registrationStage === 'password_needed') return <Auth onDone={refresh} resumeEmail={me.email} />;
   if(me.registrationStage==='mfa_setup'||me.registrationStage==='mfa_verify')return <AdminMfa me={me} onRefresh={refresh} onDone={refresh} signOut={signOut}/>;
   // The backend decides what each account may call; this only chooses which screen to draw.

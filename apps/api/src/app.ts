@@ -17,6 +17,7 @@ import { devOutbox, type EmailProvider } from './email.ts';
 import { bus, publish, type LiveEvent } from './bus.ts';
 import { STATUSES, GUARD_TRANSITIONS, MAX_REOPENS, MAX_OPEN_PER_STUDENT, MAX_NEW_PER_HOUR, UUID, SERVICE_CONTACTS, COMPLAINT_SELECT, parseNew, parseOptionalText, clean, studentView, securityView } from './complaints.ts';
 import * as bus_ from './transport.ts';
+import * as push_ from './push.ts';
 import { clock, dayAt, at, validDay, dailyRoster, processDaily, createNotice } from './daily.ts';
 import { OutpassError, validId, listOutpasses, openOutpass, outpassDto, createOutpass, cancelOutpass, transitionOutpass } from './outpasses.ts';
 import { enrolmentCode, gatePin, hashPassword, passwordNeedsUpgrade, PASSWORD_MAX_LENGTH, hmac, normaliseCode, numericCode, randomToken, verifyPassword } from './crypto.ts';
@@ -434,6 +435,7 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
         await lockAccounts(q,[row.account_id]);
         await q.query('UPDATE sessions SET revoked_at=COALESCE(revoked_at,clock_timestamp()) WHERE id=$1',[row.id]);
         await q.query('DELETE FROM duty_assignments WHERE session_id=$1',[row.id]);
+        await push_.removeSessionSubscriptions(q,row.id);
         await audit(q,{accountId:row.account_id,sessionId:row.id},'auth.logged_out');
       });
     }
@@ -446,6 +448,7 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
       await q.query('UPDATE accounts SET session_epoch=session_epoch+1 WHERE id=$1',[a.accountId]);
       await q.query('UPDATE sessions SET revoked_at=clock_timestamp() WHERE account_id=$1 AND revoked_at IS NULL',[a.accountId]);
       await q.query('DELETE FROM duty_assignments WHERE account_id=$1',[a.accountId]);
+      await q.query('DELETE FROM push_subscriptions WHERE account_id=$1',[a.accountId]);
       await audit(q,a,'auth.logged_out_everywhere');
     });
     reply.clearCookie(sessionCookie(cfg),{path:'/',secure:cfg.env==='production',httpOnly:true,sameSite:'lax'});publish({type:'session'});return {ok:true};
@@ -1170,6 +1173,37 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
     const cleanup=()=>{if(closed)return;closed=true;clearInterval(ping);bus.off('live',on);closeStreams.delete(close);const left=(streamCounts.get(a.sessionId)??1)-1;if(left<=0)streamCounts.delete(a.sessionId);else streamCounts.set(a.sessionId,left);const acct=(accountStreams.get(a.accountId)??1)-1;if(acct<=0)accountStreams.delete(a.accountId);else accountStreams.set(a.accountId,acct);};
     const close=()=>{cleanup();reply.raw.end();};
     closeStreams.add(close);req.raw.on('close',cleanup);
+  });
+
+  // ---------- phone notifications (Web Push; see docs/PUSH.md) ----------
+  const pushKeys=push_.vapidKeys(cfg.secret);
+  app.get('/api/push/key',{preHandler:need()},async()=>({publicKey:pushKeys.publicKey}));
+  app.post('/api/push/subscribe',{preHandler:need()},async(req,reply)=>{
+    const target=push_.validSubscription((req.body as any)?.subscription);
+    if(!target)return err(reply,400,'bad_subscription','This browser gave an unsupported notification address.');
+    const now=await appNow();
+    const ok=await authTx(req,async(q,a)=>{
+      if(!await consumeOtpQuota(q,H('push-subscribe',a.accountId),30,3600_000))return false;
+      await push_.saveSubscription(q,{accountId:a.accountId,sessionId:a.sessionId,target,now});return true;
+    });
+    if(!ok)return err(reply,429,'rate_limited','Too many attempts. Try again later.');
+    return {ok:true};
+  });
+  app.post('/api/push/unsubscribe',{preHandler:need()},async(req,reply)=>{
+    const endpoint=(req.body as any)?.endpoint;
+    if(typeof endpoint!=='string'||endpoint.length>1000)return err(reply,400,'bad_request','Unknown notification address.');
+    await authTx(req,async(q,a)=>{await push_.removeSubscription(q,a.accountId,endpoint);});
+    return {ok:true};
+  });
+  app.post('/api/push/test',{preHandler:need()},async(req,reply)=>{
+    const now=await appNow();
+    const r=await authTx(req,async(q,a)=>{
+      if(!await consumeOtpQuota(q,H('push-test',a.accountId),3,600_000))return null;
+      return push_.queueTest(q,a.accountId,now);
+    });
+    if(r===null)return err(reply,429,'rate_limited','You can send 3 test notifications every 10 minutes.');
+    if(!r)return err(reply,409,'not_subscribed','Turn on notifications on this phone first.');
+    return {queued:r};
   });
 
   // ---------- college bus (see docs/TRANSPORT.md) ----------

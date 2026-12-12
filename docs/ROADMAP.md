@@ -11,7 +11,7 @@ Status at 30 November 2026:
 | --- | --- | --- |
 | [#1](https://github.com/Monishkshyp/hostelmate/issues/1) | Outpass departure and return | Done and deployed to staging |
 | [#2](https://github.com/Monishkshyp/hostelmate/issues/2) | Complaints and guard service contacts | Done and deployed to staging |
-| [#3](https://github.com/Monishkshyp/hostelmate/issues/3) | Real notifications and durable mess sending | Mess queue and corrections done; real email delivery limited by SES sandbox; OS push not started |
+| [#3](https://github.com/Monishkshyp/hostelmate/issues/3) | Real notifications and durable mess sending | Mess queue and corrections done; real email delivery limited by SES sandbox; phone push (Web Push) live on staging, verified on iPhone; Android check pending |
 | [#4](https://github.com/Monishkshyp/hostelmate/issues/4) | Roster updates, transfers and graduation | Not started |
 | [#5](https://github.com/Monishkshyp/hostelmate/issues/5) | Hosted deployment, recovery and validation | Free-plan staging live; recovery drills and production validation pending |
 | [#6](https://github.com/Monishkshyp/hostelmate/issues/6) | Gate hardware and offline identification | Not started (demo PIN in use) |

@@ -27,3 +27,5 @@ Read [SETUP](SETUP.md) first if you are joining the project, then [ARCHITECTURE]
 
 Source code determines actual implemented behaviour. If a document and the code disagree, report the
 mismatch and update the relevant feature/test/document together; do not silently call a planned feature working.
+
+- `PUSH.md` — phone notifications (Web Push).

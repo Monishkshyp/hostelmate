@@ -257,3 +257,15 @@ select option{font-size:16px;color:#171719;background:#fff}
 .bus-today span{display:flex;flex-direction:column}.bus-today small{color:var(--mute);font-size:12.5px;margin-top:2px}
 
 .bus-filter{width:100%;margin:6px 0 4px}
+
+/* Phone notifications opt-in */
+.push-card{display:flex;gap:12px;align-items:flex-start;margin:12px 0;padding:14px 16px;border:1px solid var(--line);border-radius:18px;background:var(--surface)}
+.push-card.compact{border-color:var(--accent)}
+.push-icon{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:12px;background:var(--control);color:var(--accent)}
+.push-icon svg{width:19px;height:19px}
+.push-card.on .push-icon{color:var(--ok,#3fb27f)}.push-card.denied .push-icon{color:#d9a21b}
+.push-text{display:flex;flex-direction:column;gap:3px;min-width:0}
+.push-text small{color:var(--mute);font-size:12.5px;line-height:1.4}
+.push-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:10px}
+.push-actions button{min-height:38px}
+.push-actions .link{min-height:0}
