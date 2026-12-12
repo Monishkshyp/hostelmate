@@ -1,6 +1,6 @@
 # Phone notifications (Web Push)
 
-Status: **implemented and tested locally (175 tests); not yet tried on a real phone; not deployed.**
+Status: **implemented and tested locally (175 tests); deployed to staging on 12 December 2026 (release `cd230ac`); not yet tried on a real phone.**
 
 ## What users see
 - Students: a "Get alerts on this phone" card on Home (dismissible with "Not now") and in Profile.
