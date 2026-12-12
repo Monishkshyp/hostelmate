@@ -1,5 +1,9 @@
 # Implementation status
 
+## Phone notifications — 12 December 2026
+Implemented on branch `feat/web-push` (see docs/PUSH.md): opt-in Web Push for students, guards and mess; every in-app notice is
+also pushed. 175/175 tests including an encrypt/decrypt round trip and VAPID signature check. **Not yet tried on a real phone; not deployed.**
+
 ## Current state — 30 November 2026 (showcase day)
 
 Live staging runs release `64ab677` (PR #41: bus drops at the student's own hostel, per-hostel in-charge view,

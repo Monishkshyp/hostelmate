@@ -1,3 +1,4 @@
+import { queueNotice } from './push.ts';
 import type { Db, Q } from './db.ts';
 import { publish } from './bus.ts';
 
@@ -55,7 +56,10 @@ export async function createNotice(db: Q, p: { audience:string; studentId?:strin
   const r = await db.query(`INSERT INTO notifications(audience,student_id,hostel_id,dedupe_key,kind,title,body,created_at,due_at)
     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT(dedupe_key) DO UPDATE SET resolved_at=NULL WHERE notifications.resolved_at IS NOT NULL RETURNING id`,
     [p.audience,p.studentId??null,p.hostelId??null,p.key,p.kind,p.title,p.body,p.now.toISOString(),p.due?.toISOString()??null]);
-  if (r.rows.length) publish({type:'notification',studentId:p.studentId,hostelId:p.hostelId});
+  if (r.rows.length) {
+    await queueNotice(db,{id:r.rows[0].id,audience:p.audience,studentId:p.studentId,hostelId:p.hostelId,kind:p.kind,title:p.title,body:p.body,now:p.now});
+    publish({type:'notification',studentId:p.studentId,hostelId:p.hostelId});
+  }
 }
 
 export async function processDaily(db: Db, now: Date) {

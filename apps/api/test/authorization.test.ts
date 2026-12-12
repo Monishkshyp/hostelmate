@@ -123,7 +123,7 @@ test('every registered protected route rejects anonymous callers and all unrelat
  assert.ok(routes.length>=40);let protectedCount=0;
  for(const r of routes){
   const role=r.path.startsWith('/api/student/')?'student':r.path.startsWith('/api/security/')?'security':r.path.startsWith('/api/mess/')?'mess':r.path.startsWith('/api/transport/')?(/^\/api\/transport\/(mine|book|cancel)$/.test(r.path)?'student':'transport'):r.path.startsWith('/api/admin/')||r.path.startsWith('/api/auth/mfa/')?'admin':null;
-  const allRoles=r.path.startsWith('/api/notifications')||['/api/me','/api/stream','/api/auth/activity','/api/auth/password','/api/auth/logout-all'].includes(r.path);
+  const allRoles=r.path.startsWith('/api/notifications')||r.path.startsWith('/api/push/')||['/api/me','/api/stream','/api/auth/activity','/api/auth/password','/api/auth/logout-all'].includes(r.path);
   const gate=r.path.startsWith('/api/gate/');if(!role&&!allRoles&&!gate){assert.ok(['/api/health','/api/ready','/api/_ip-probe','/api/auth/csrf','/api/dev/mailbox','/api/auth/otp/request','/api/auth/otp/verify','/api/auth/login','/api/auth/logout'].includes(r.path),'Unclassified route '+r.path);continue;}
   protectedCount++;const url=r.path.replace(':id',r.path.startsWith('/api/admin/gates/')?'anna-gate-1':id);
   const anonymous=await app.inject({method:r.method as any,url,payload:r.method==='POST'?{}:undefined});assert.equal(anonymous.statusCode,401,r.path);
