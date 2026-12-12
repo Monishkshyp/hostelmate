@@ -1,8 +1,8 @@
 # Implementation status
 
 ## Phone notifications — 12 December 2026
-Implemented on branch `feat/web-push` (see docs/PUSH.md): opt-in Web Push for students, guards and mess; every in-app notice is
-also pushed. 175/175 tests including an encrypt/decrypt round trip and VAPID signature check. **Not yet tried on a real phone; not deployed.**
+Live on staging (cd230ac, then c0a490a; see docs/PUSH.md): opt-in Web Push for students, guards and mess; every in-app notice is
+also pushed. 175/175 tests including an encrypt/decrypt round trip and VAPID signature check. **Verified on a real iPhone; Android not yet tried.**
 
 ## Current state — 30 November 2026 (showcase day)
 

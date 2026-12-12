@@ -258,3 +258,15 @@ Deviations and leftovers:
 - No manual RDS snapshot (nothing touched the database). The RDS CA bundle was not re-downloaded; the existing one was kept.
 - Rollback targets on the host and in the bucket: `2ff5936` and `6308f02` (also `5d3c667`). No database rollback is needed for either.
 - Not tested: the new UI on a physical phone, sign-in and the student/guard/mess flows (server code unchanged, not re-run).
+
+## Release cd230ac deployed to staging (12 Dec 2026, ~14:35 IST)
+- PR #44: phone notifications (Web Push) and small UI fixes. Migration `015_push.sql` applied (15 of 15); `runtime-grants.sql`
+  re-run for `push_subscriptions` / `push_outbox`; `web-push` installed by `npm ci`. No Nginx, AWS resource or secret change
+  (VAPID keys derive from APP_SECRET; host egress on 443 already allowed). Rollback target: `64ab677`.
+- Read-only diagnosis after the first iPhone test: one Apple (`web.push.apple.com`) subscription, `failures` 0, a `last_success_at`
+  time, empty outbox, no push errors in the API log. Apple accepted the push; the phone was still on the previous service worker.
+
+## Release c0a490a deployed to staging (12 Dec 2026, ~15:00 IST)
+- PR #46: service worker takes over immediately (`skipWaiting` + `clients.claim`, `sw.js` fetched without HTTP cache). Web-only;
+  no migration. Rollback target: `cd230ac`.
+- Owner check on a real iPhone (Home Screen app): test notification received after the update without closing the app.
