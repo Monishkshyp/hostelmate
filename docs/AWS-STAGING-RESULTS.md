@@ -258,3 +258,61 @@ Deviations and leftovers:
 - No manual RDS snapshot (nothing touched the database). The RDS CA bundle was not re-downloaded; the existing one was kept.
 - Rollback targets on the host and in the bucket: `2ff5936` and `6308f02` (also `5d3c667`). No database rollback is needed for either.
 - Not tested: the new UI on a physical phone, sign-in and the student/guard/mess flows (server code unchanged, not re-run).
+
+## Release cd230ac deployed to staging (12 Dec 2026, ~14:35 IST)
+
+Source: Claude Code on the owner's Mac with the owner's `hostelmate` profile (staging account, plan FREE / ACTIVE); the owner
+approved each AWS, server and database step separately. Every item below was observed directly in that session's command output.
+
+- Commit `cd230acd8baf498ab713a856a5be48e345057489` (`chore/staging-readiness`, PR #44: phone notifications via Web Push).
+  Changes since `64ab677`: app code, migration `015_push.sql`, `runtime-grants.sql` (adds `push_subscriptions`, `push_outbox`) and the
+  `web-push` 4.0.0 dependency. No Nginx, `infra/` or AWS resource change; VAPID keys are derived from the existing `APP_SECRET` (no new secret).
+- Tests on Node 24.22.3 from a clean worktree: the first full run crashed inside V8 (`Check failed: end > addr`, while freeing
+  WebAssembly code from the local PGlite test database) during `otp.test.ts`; no assertion failed. That file then passed 3 of 3 runs on
+  its own and two further full runs passed **175/175** (0 skipped). Cause of the crash not established. `check:repo`, `typecheck`, `build` passed.
+- Artifact SHA-256 `83830d0a7302ecc07e15696a009068d3668d8acc97c220fc6f273d6f4b280bf6` (61 files; includes `apps/api/src/push.ts`,
+  `package-lock.json` with `web-push`, `015_push.sql`), uploaded as `releases/cd230ac-20261212.tar.gz` (+ `.json`).
+- Preflight (read-only): live `64ab677`, 0 restarts; 14 of 14 migrations; push tables absent; automatic backup restorable to 08:53 UTC.
+- Install (no switch yet): hash verified on the host; `npm ci` as the app user installed `web-push` 4.0.0.
+- Migration by the owner role through the SSM tunnel: `Owner migrations applied: 015_push.sql` and no others (15 of 15, 09:03:29 UTC).
+  Runtime role has SELECT/INSERT/UPDATE/DELETE on `push_subscriptions` and `push_outbox`; runtime DDL refused; TLS 1.3; wrong CA and
+  wrong hostname refused. 0 accounts created; the private access file's content was unchanged (backed up first).
+- Switch: release ID updated in S3 `config/host.json` (versioned), the local private host config and `/etc/hostelmate/staging-config.json`
+  (differed only in `releaseId`; previous copies kept with a `64ab677` suffix). `host-install.py` switched `current`, restarted the API
+  (09:04:46 UTC) and reloaded Nginx; `nginx -t` passed; hashes of `nginx.conf`, the systemd unit and the app environment file identical before and after.
+- Checks: `/api/health` and `/api/ready` 200 `{"ok":true}`; served `index.html`, JS and CSS bundles and `sw.js` byte-identical to the package
+  (the service worker includes the push handler); API active with 0 restarts at 09:07:21 UTC; `schema_migrations` 15 of 15 and both push
+  tables present; **0 "Push worker failed" lines** in the API log, and 0 error-level lines among the 47 written since the switch;
+  `/api/push/key` and `/api/transport/mine` 401 when signed out; `/api/_ip-probe` and `/api/dev/mailbox` 404; plain HTTP 403.
+- Outbound HTTPS from the host: `fcm.googleapis.com` answered 404 and `web.push.apple.com` 405, both with valid TLS (reachable; a bare
+  request is not a push). The npm registry was reachable for `npm ci`.
+
+Deviations and leftovers:
+- **No manual RDS snapshot**; the one-day automatic backup was restorable to 08:53 UTC before the migration.
+- Rollback target: `64ab677` on the host and in the bucket; its code tolerates migration 015 (no schema rollback needed).
+- Not tested: push delivery to a real Android phone or iPhone (Home Screen app), the permission flow, re-linking after sign-in, and
+  pushes stopping after sign-out.
+
+## Release c0a490a deployed to staging (12 Dec 2026, ~15:01 IST)
+
+Source: Claude Code on the owner's Mac with the owner's `hostelmate` profile (staging account, plan FREE / ACTIVE); the owner approved
+the install step. Every item below was observed directly in that session's command output. Web only: no migration, dependency,
+Nginx, `infra/` or AWS change (confirmed by diff against `cd230ac`: only `apps/web/public/sw.js` and `apps/web/src/main.tsx`).
+
+- Commit `c0a490a34664c3b772346d663fd8f4e0b89a8d2b` (`chore/staging-readiness`, PR #46: the service worker becomes
+  `hostelmate-shell-v3`, calls `skipWaiting()` and `clients.claim()`, and is registered with `updateViaCache: 'none'` and an immediate update check).
+  Node 24.22.3 from a clean worktree: tests **175/175** (0 skipped, no crash); `npm ci`, `check:repo`, `typecheck`, `build` passed.
+- Artifact SHA-256 `04150aca534c34a5a6b9a634294fed6da6780faeb18e0be39b8fb04b13915658` (61 files), uploaded as
+  `releases/c0a490a-20261212.tar.gz` (+ `.json`) and hash-verified on the host before unpacking.
+- Preflight (read-only): live `cd230ac`, 0 restarts; 15 of 15 migrations.
+- Host: `host-install.py` switched `current` to `c0a490a`, restarted the API (09:31:17 UTC) and reloaded Nginx; `nginx -t` passed.
+  Hashes of `nginx.conf`, the systemd unit and the app environment file identical before and after. Release ID updated in S3
+  `config/host.json` (versioned), the local private host config and `/etc/hostelmate/staging-config.json` (differed only in `releaseId`);
+  previous copies kept with a `cd230ac` suffix.
+- Checks: `/api/health` and `/api/ready` 200 `{"ok":true}`; `/` 200; plain HTTP 403; served `index.html`, JS and CSS bundles and `sw.js`
+  byte-identical to the build; the served `sw.js` contains `hostelmate-shell-v3` and `clients.claim` and is sent with
+  `cache-control: public, max-age=0`; API active with 0 restarts at 09:33:13 UTC; `schema_migrations` still 15 of 15; 0 "Push worker failed" lines.
+
+Rollback target: `cd230ac` on the host and in the bucket (no schema difference). Not tested: a real phone picking up the new worker
+and taking over an open app, and push still reaching the iPhone after the update.
+
