@@ -7,8 +7,8 @@ also pushed. 175/175 tests including an encrypt/decrypt round trip and VAPID sig
 
 ## Current state — 30 November 2026 (showcase day)
 
-Live staging runs release `cd230ac` (PR #44: phone notifications; deployed 12 December 2026, see
-[AWS-STAGING-RESULTS.md](AWS-STAGING-RESULTS.md)) on the AWS Free plan, on top of PR #41's hostel-only bus drop and PR #39's bus
+Live staging runs release `c0a490a` (PR #46: the service worker takes over open apps at once; on top of PR #44's phone
+notifications; deployed 12 December 2026, see [AWS-STAGING-RESULTS.md](AWS-STAGING-RESULTS.md)) on the AWS Free plan, on top of PR #41's hostel-only bus drop and PR #39's bus
 module and phone-network 403 fix. Database migrations 001–015 are all applied. Automated tests: 175 pass. The bus module and the phone-network fix are not yet checked on a physical phone.
 The sections below are a dated log; where they disagree with this section, this section wins.
 
