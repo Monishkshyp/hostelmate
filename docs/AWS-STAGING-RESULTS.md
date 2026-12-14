@@ -270,3 +270,17 @@ Deviations and leftovers:
 - PR #46: service worker takes over immediately (`skipWaiting` + `clients.claim`, `sw.js` fetched without HTTP cache). Web-only;
   no migration. Rollback target: `cd230ac`.
 - Owner check on a real iPhone (Home Screen app): test notification received after the update without closing the app.
+
+## Swipe release aac0bef deployed on 14 December 2026
+
+- Owner authorized staging deployment of PR #49. No merge to main.
+- Commit aac0bef8aacef6e22140abc1ccd2c10c6c1ecd29, artifact SHA-256
+  51d8a83afa354d40928be7ed6ed9ccc80dd12268761ed25f6cce09443582f015.
+- CI passed on that commit. Local full suite 175/176, stream-cap test passed alone afterwards.
+- Hash verified on host. Dependencies installed as hostelmate, then release made root-owned.
+- Current symlink switched to new release and existing service restarted. Active, zero restarts.
+- Public shell, JS/CSS byte equality with build, worker byte equality, health endpoint passed.
+  Development mailbox and diagnostic IP probe return 404.
+- S3 versioned host configuration and protected host configuration updated to the deployed release.
+- Previous c0a490a release retained for rollback. No database migrations or infrastructure changes.
+- Physical iPhone swipe feel remains pending. Reopen the Home Screen app or refresh to load the new bundle.
