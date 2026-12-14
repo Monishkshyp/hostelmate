@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {pageTarget,dockTarget,boundedPosition,captureLossCancels,dockCompactState} from '../src/components/gesture.ts';
+import {pageTarget,dockTarget,boundedPosition,captureLossCancels,dockCompactState,dragVelocity} from '../src/components/gesture.ts';
 
 test('paused page drags settle by distance and return when short',()=>{
  assert.equal(pageTarget(1,-70,390,0,4),1);
@@ -63,4 +63,14 @@ test('bottom-bar: top bounce keeps it expanded, small scroll-ups keep it collaps
  s=dockCompactState(s.compact,255,s.y,s.anchor,max);assert.equal(s.compact,false,'45px up expands');
  s=dockCompactState(true,-60,300,300,max);assert.equal(s.compact,false,'pulling past the top expands');
  const short=dockCompactState(false,15,0,0,10);assert.equal(short.compact,false,'page shorter than the screen never collapses');
+});
+
+
+test('a held touch discards old velocity and builds fresh flick speed on movement',()=>{
+ assert.equal(dragVelocity(-.8,0,500),0);
+ const first=dragVelocity(-.8,-8,500);
+ const resumed=dragVelocity(first,-12,16);
+ assert.equal(pageTarget(1,-25,390,resumed,4),2);
+ assert.equal(dragVelocity(.7,10,0),.7);
+ assert.equal(dragVelocity(-.8,8,500),0,'idle time cannot preserve the previous direction');
 });

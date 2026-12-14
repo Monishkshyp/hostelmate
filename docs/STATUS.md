@@ -1,5 +1,12 @@
 # Implementation status
 
+## Swipe responsiveness candidate — 14 December 2026
+
+An owner-supplied iPhone recording reports sticky swiping during the hosted rehearsal. The candidate
+uses one pending animation frame with the latest drag position, reuses the gesture width while painting,
+and discards stale velocity after a held touch. Gesture regression tests cover resuming a flick after a hold.
+This change has not been deployed or verified on a physical iPhone. Keep navigation rehearsal pending.
+
 ## Phone notifications — 12 December 2026
 Live on staging (cd230ac, then c0a490a; see docs/PUSH.md): opt-in Web Push for students, guards and mess; every in-app notice is
 also pushed. 175/175 tests including an encrypt/decrypt round trip and VAPID signature check. **Verified on a real iPhone; Android not yet tried.**

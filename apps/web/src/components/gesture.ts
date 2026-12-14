@@ -1,3 +1,10 @@
+/** Ignore idle time before a movement sample so a held touch cannot turn a new flick into a slow drag. */
+export function dragVelocity(previous:number,delta:number,elapsed:number){
+ if(elapsed<=0)return previous;
+ if(elapsed>90)return 0;
+ return previous*.25+(delta/elapsed)*.75;
+}
+
 // Distances are CSS pixels. A paused drag uses distance; only a recent, deliberate flick uses velocity.
 export function pageTarget(index:number, displacement:number, width:number, velocity:number, count:number){
  const distance=Math.abs(displacement), direction=displacement<0?1:-1;

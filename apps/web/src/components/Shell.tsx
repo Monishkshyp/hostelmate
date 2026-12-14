@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type PointerEvent as ReactPointerEvent } from 'react';
-import { boundedPosition, captureLossCancels, dockCompactState, dockTarget, pageTarget } from './gesture';
+import { boundedPosition, captureLossCancels, dockCompactState, dockTarget, pageTarget, dragVelocity } from './gesture';
 import { currentTheme, setTheme, type Theme } from '../theme';
 
 const paths:Record<string,ReactNode>={
@@ -54,21 +54,21 @@ export function Shell({children,renderPage,tab,tabs,onTab,profile,onProfile,titl
   return transform==='none'?0:new DOMMatrixReadOnly(transform).m41;
  };
  const cancelFinish=()=>{clearTimeout(finishTimer.current);pendingFinish.current=null;settlingElement.current=null;};
- const finish=()=>{cancelAnimationFrame(frame.current);const done=pendingFinish.current;cancelFinish();body.current?.removeAttribute('data-settling');done?.();};
+ const finish=()=>{cancelAnimationFrame(frame.current);frame.current=0;const done=pendingFinish.current;cancelFinish();body.current?.removeAttribute('data-settling');done?.();};
  const selection=(fraction:number,animate=false)=>{
   const selected=nav.current?.querySelector<HTMLElement>('.dock-selection');if(!selected)return;
   selected.style.transition=animate&&!reduced()?'transform 240ms cubic-bezier(.2,.75,.25,1)':'none';
   selected.style.transform=`translateX(${fraction*100}%)`;
  };
- const paint=(x:number)=>{
+ const paint=(x:number,w=width())=>{
   painted.current=x;if(track.current)track.current.style.transform=`translate3d(${x}px,0,0)`;
-  selection(Math.max(0,Math.min(tabs.length-1,-x/width())));
+  selection(Math.max(0,Math.min(tabs.length-1,-x/w)));
  };
  const freeze=(el:HTMLElement|null)=>{
   const x=readX(el);if(el){el.style.transition='none';el.style.transform=`translate3d(${x}px,0,0)`;}return x;
  };
  const settle=(el:HTMLElement|null,x:number,done?:()=>void)=>{
-  cancelAnimationFrame(frame.current);cancelFinish();
+  cancelAnimationFrame(frame.current);frame.current=0;cancelFinish();
   if(!el){done?.();return;}
   const start=freeze(el);
   if(reduced()||Math.abs(start-x)<.5){el.style.transform=`translate3d(${x}px,0,0)`;done?.();return;}
@@ -116,12 +116,12 @@ export function Shell({children,renderPage,tab,tabs,onTab,profile,onProfile,titl
   let lastWidth=width();
   const observer=new ResizeObserver(()=>{
    const w=width();if(Math.abs(w-lastWidth)<1)return;lastWidth=w;
-   gesture.current=null;cancelAnimationFrame(frame.current);cancelFinish();body.current?.removeAttribute('data-dragging');
+   gesture.current=null;cancelAnimationFrame(frame.current);frame.current=0;cancelFinish();body.current?.removeAttribute('data-dragging');
    if(track.current)track.current.style.transition='none';paint(-Math.max(0,current.current.tabs.indexOf(current.current.tab))*w);
    if(layer.current){layer.current.style.transition='none';layer.current.style.transform='translate3d(0,0,0)';}
   });
   if(viewport.current)observer.observe(viewport.current);
-  return()=>{observer.disconnect();cancelAnimationFrame(frame.current);cancelFinish()};
+  return()=>{observer.disconnect();cancelAnimationFrame(frame.current);frame.current=0;cancelFinish()};
  },[]);
 
  const start=(e:ReactPointerEvent<HTMLElement>,kind:Gesture['kind'])=>{
@@ -151,23 +151,24 @@ export function Shell({children,renderPage,tab,tabs,onTab,profile,onProfile,titl
   }
   if(g.axis!=='x')return;
   e.preventDefault();const now=performance.now(),dt=now-g.lastAt;
-  if(dt>0){const sample=(e.clientX-g.lastX)/dt;g.velocity=dt>100?sample:g.velocity*.25+sample*.75;}
+  g.velocity=dragVelocity(g.velocity,e.clientX-g.lastX,dt);
   g.lastX=e.clientX;g.lastAt=now;
   if(g.kind==='detail')g.position=Math.max(0,Math.min(g.width,g.base+dx));
   else if(g.kind==='dock'){
    const rect=nav.current!.getBoundingClientRect(),cell=(rect.width-12)/tabs.length;
    const fraction=Math.max(0,Math.min(tabs.length-1,(e.clientX-rect.left-6)/cell-.5));g.position=-fraction*g.width;
   }else g.position=boundedPosition(g.base+dx,g.width,tabs.length);
-  cancelAnimationFrame(frame.current);
+  if(frame.current)return;
   frame.current=requestAnimationFrame(()=>{
+   frame.current=0;
    if(gesture.current!==g)return;
    if(g.kind==='detail'){if(layer.current)layer.current.style.transform=`translate3d(${g.position}px,0,0)`;}
-   else paint(g.position);
+   else paint(g.position,g.width);
   });
  };
  const end=(e:ReactPointerEvent<HTMLElement>,cancelled=false)=>{
   const g=gesture.current;if(!g||g.id!==e.pointerId)return;
-  gesture.current=null;cancelAnimationFrame(frame.current);body.current?.removeAttribute('data-dragging');
+  gesture.current=null;cancelAnimationFrame(frame.current);frame.current=0;body.current?.removeAttribute('data-dragging');
   if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId);
   if(g.axis!=='x')return;
   const velocity=performance.now()-g.lastAt>90?0:g.velocity;
