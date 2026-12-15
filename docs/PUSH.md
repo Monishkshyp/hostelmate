@@ -1,6 +1,6 @@
 # Phone notifications (Web Push)
 
-Status: **implemented and tested locally (175 tests); deployed to staging on 12 December 2026 (release `cd230ac`, then `c0a490a` so a new service worker takes over open apps at once); not yet tried on a real phone.**
+Status: **live on staging (release c0a490a, 12 Dec 2026). Verified on a real iPhone (Home Screen app): test notification received, including after an update without closing the app. Android not yet tried.**
 
 ## What users see
 - Students: a "Get alerts on this phone" card on Home (dismissible with "Not now") and in Profile.
@@ -34,4 +34,9 @@ Same audience rules as `GET /api/notifications`; a notice is pushed once (re-ope
 
 ## Limits
 Delivery is best effort: battery savers, Focus modes or blocked notifications can hide alerts. The in-app inbox remains the record.
-Not tested: real Android/iPhone delivery (headless test browsers cannot subscribe), behaviour with many thousands of subscriptions.
+Not tested: Android delivery, behaviour with many thousands of subscriptions.
+
+## Lesson from the first iPhone test
+The first test after deploying cd230ac did not appear although Apple accepted it: the phone was still running the previous
+service worker (no push handler). PR #46 (c0a490a) makes new service-worker versions take over immediately (`skipWaiting` + `clients.claim`)
+and bypasses the HTTP cache for `sw.js`; after that deploy the test arrived without closing the app.

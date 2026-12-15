@@ -10,7 +10,7 @@ export interface Outpass {
  plannedOut:string;plannedIn:string;status:'created'|'departed'|'returned'|'cancelled'|'expired';
  createdAt:string;departedAt:string|null;returnedAt:string|null;late:boolean;overdue:boolean;
 }
-const labels={created:'Ready for gate',departed:'Outpass',returned:'Returned',cancelled:'Cancelled',expired:'Expired'};
+const labels={created:'Ready for gate',departed:'Outside',returned:'Returned',cancelled:'Cancelled',expired:'Expired'};
 export function OutpassCard({pass,guard=false}:{pass:Outpass;guard?:boolean}){
  return <article className="panel outpass-card">
   <div className="row between"><h2>{guard?pass.studentName:pass.destination}</h2><span className={`badge ${pass.status==='returned'?'green':'grey'}`}>{labels[pass.status]}</span></div>
