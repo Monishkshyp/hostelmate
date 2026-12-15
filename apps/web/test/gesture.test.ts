@@ -1,11 +1,11 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {pageTarget,dockTarget,boundedPosition,captureLossCancels,dockCompactState,dragVelocity,settleDuration} from '../src/components/gesture.ts';
+import {pageTarget,dockTarget,boundedPosition,captureLossCancels,dockCompactState,dragVelocity,settleDuration,pageSpring} from '../src/components/gesture.ts';
 
 test('paused page drags settle by distance and return when short',()=>{
  assert.equal(pageTarget(1,-70,390,0,4),1);
- assert.equal(pageTarget(1,-110,390,0,4),2);
- assert.equal(pageTarget(2,110,390,0,4),1);
+ assert.equal(pageTarget(1,-210,390,0,4),2);
+ assert.equal(pageTarget(2,210,390,0,4),1);
  assert.equal(pageTarget(2,0,390,0,4),2);
 });
 test('deliberate flicks, reversals and screen edges have bounded outcomes',()=>{
@@ -18,8 +18,8 @@ test('deliberate flicks, reversals and screen edges have bounded outcomes',()=>{
  assert.ok(boundedPosition(200,390,4)>0&&boundedPosition(200,390,4)<50);
  assert.ok(boundedPosition(-1400,390,4)<-1170&&boundedPosition(-1400,390,4)>-1220);
 });
-test('short deliberate swipes commit sooner while tiny movements still cancel',()=>{
- assert.equal(pageTarget(1,-80,390,0,4),2);
+test('paused partial drags return and deliberate flicks complete',()=>{
+ assert.equal(pageTarget(1,-80,390,0,4),1);
  assert.equal(pageTarget(1,-22,390,-.4,4),2);
  assert.equal(pageTarget(1,-10,390,-.9,4),1);
  assert.equal(pageTarget(1,-100,390,.6,4),1);
@@ -44,7 +44,7 @@ test('implicit touch capture transferred from a card to the pager must not cance
  // The card emits lostpointercapture and bubbles to the pager. Previously this cleared activeId.
  if(captureLossCancels(card,pager,41,activeId,true))activeId=undefined;
  assert.equal(activeId,41,'child capture loss must leave the current touch active');
- assert.equal(pageTarget(0,-150,390,0,4),1,'the same held touch can finish on the next page');
+ assert.equal(pageTarget(0,-210,390,0,4),1,'the same held touch can finish on the next page');
 });
 test('dock icon capture transfers do not cancel, but losing the actual owner does',()=>{
  const dock={},icon={};
@@ -85,4 +85,29 @@ test('a held touch discards old velocity and builds fresh flick speed on movemen
  assert.equal(pageTarget(1,-25,390,resumed,4),2);
  assert.equal(dragVelocity(.7,10,0),.7);
  assert.equal(dragVelocity(-.8,8,500),0,'idle time cannot preserve the previous direction');
+});
+
+
+test('page motion starts at the held position with continuous release velocity and no overshoot',()=>{
+ const start=-180,target=-390,v=-.8;
+ const initial=pageSpring(start,target,v,0);
+ assert.equal(initial.position,start);
+ assert.ok(Math.abs(initial.velocity-v)<1e-9);
+ let last=start;
+ for(let t=0;t<=600;t+=8){
+  const s=pageSpring(start,target,v,t);
+  assert.ok(s.position<=last+1e-9);
+  assert.ok(s.position>=target);
+  last=s.position;
+ }
+ assert.ok(Math.abs(last-target)<.001);
+});
+test('a return spring and interrupted trajectory stay continuous',()=>{
+ const midway=pageSpring(0,-390,-1,70);
+ assert.equal(pageSpring(midway.position,0,midway.velocity,0).position,midway.position);
+ assert.ok(Math.abs(pageSpring(midway.position,0,midway.velocity,600).position)<.001);
+ for(const v of [-20,20]){
+  const end=pageSpring(-380,-390,v,600);
+  assert.ok(Math.abs(end.position+390)<.001);
+ }
 });

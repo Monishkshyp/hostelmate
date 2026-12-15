@@ -9,7 +9,7 @@ export function dragVelocity(previous:number,delta:number,elapsed:number){
 export function pageTarget(index:number, displacement:number, width:number, velocity:number, count:number){
  const distance=Math.abs(displacement), direction=displacement<0?1:-1;
  const reversed=velocity*displacement<0&&Math.abs(velocity)>.35;
- const passed=distance>=width*.18;
+ const passed=distance>=width*.5;
  const flick=distance>=18&&Math.abs(velocity)>=.35&&!reversed;
  return Math.max(0,Math.min(count-1,index+((passed&&!reversed)||flick?direction:0)));
 }
@@ -47,4 +47,14 @@ export function dockCompactState(compact:boolean,rawY:number,previous:number,anc
 /** Short remaining distances should not consume a full tab animation. */
 export function settleDuration(distance:number,width:number){
  return Math.round(90+100*Math.min(1,Math.abs(distance)/Math.max(1,width)));
+}
+
+/** Critically damped page motion, in CSS pixels and milliseconds.
+ * Keep the release velocity, but prevent overshooting the selected page. */
+export function pageSpring(start:number,target:number,velocity:number,elapsed:number){
+ const omega=.03,offset=start-target;
+ const limit=omega*Math.abs(offset);
+ const initial=Math.max(-limit,Math.min(limit,velocity));
+ const b=initial+omega*offset,t=Math.max(0,elapsed),decay=Math.exp(-omega*t);
+ return {position:target+(offset+b*t)*decay,velocity:(b-omega*(offset+b*t))*decay};
 }

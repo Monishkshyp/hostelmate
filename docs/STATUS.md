@@ -1,5 +1,14 @@
 # Implementation status
 
+## Continuous page completion — 15 December 2026
+
+Follow-up to the owner's Instagram reference recording. Page swipes now use one critically damped,
+velocity-aware trajectory after release. The active page commits only when the slide reaches its resting position,
+instead of changing React page state at release and starting a second transition. The dock marker follows the
+same actual position throughout. A paused drag returns unless it crosses half a page; a deliberate flick can
+complete a shorter movement. Held drags, reversals and interrupted motion remain interactive. Rotation fix retained.
+Physical iPhone confirmation of the resulting feel remains pending.
+
 ## Rotation recovery and swipe response — 15 December 2026
 
 Deployed to staging as bbd062c after the owner reported a shifted/clipped screen following phone rotation and continued swipe resistance.

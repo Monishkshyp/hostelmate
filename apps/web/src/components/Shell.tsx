@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type PointerEvent as ReactPointerEvent } from 'react';
-import { boundedPosition, captureLossCancels, dockCompactState, dockTarget, pageTarget, dragVelocity, settleDuration } from './gesture';
+import { boundedPosition, captureLossCancels, dockCompactState, dockTarget, pageTarget, dragVelocity, settleDuration, pageSpring } from './gesture';
 import { viewportLayout } from '../viewport';
 import { currentTheme, setTheme, type Theme } from '../theme';
 
@@ -46,6 +46,7 @@ export function Shell({children,renderPage,tab,tabs,onTab,profile,onProfile,titl
  const body=useRef<HTMLDivElement>(null),viewport=useRef<HTMLDivElement>(null),track=useRef<HTMLDivElement>(null),layer=useRef<HTMLDivElement>(null),nav=useRef<HTMLElement>(null);
  const gesture=useRef<Gesture|null>(null),suppressClick=useRef(false),scrolls=useRef(new Map<string,number>()),anchors=useRef(new Map<string,number>());
  const frame=useRef<number>(0),finishTimer=useRef<number>(0),pendingFinish=useRef<(()=>void)|null>(null),settlingElement=useRef<HTMLElement|null>(null),previousDetail=useRef<string|null>(null),painted=useRef(0);
+ const completedTab=useRef<string|null>(null);
  const current=useRef({tab,tabs,detail,onTab,onBack});current.current={tab,tabs,detail,onTab,onBack};
  const index=Math.max(0,tabs.indexOf(tab));
  const width=()=>viewport.current?.clientWidth??body.current?.clientWidth??1;
@@ -54,7 +55,7 @@ export function Shell({children,renderPage,tab,tabs,onTab,profile,onProfile,titl
   if(!el)return 0;const transform=getComputedStyle(el).transform;
   return transform==='none'?0:new DOMMatrixReadOnly(transform).m41;
  };
- const cancelFinish=()=>{clearTimeout(finishTimer.current);pendingFinish.current=null;settlingElement.current=null;};
+ const cancelFinish=()=>{cancelAnimationFrame(frame.current);frame.current=0;clearTimeout(finishTimer.current);pendingFinish.current=null;settlingElement.current=null;};
  const finish=()=>{cancelAnimationFrame(frame.current);frame.current=0;const done=pendingFinish.current;cancelFinish();body.current?.removeAttribute('data-settling');done?.();};
  const selection=(fraction:number,animate=false)=>{
   const selected=nav.current?.querySelector<HTMLElement>('.dock-selection');if(!selected)return;
@@ -68,12 +69,26 @@ export function Shell({children,renderPage,tab,tabs,onTab,profile,onProfile,titl
  const freeze=(el:HTMLElement|null)=>{
   const x=readX(el);if(el){el.style.transition='none';el.style.transform=`translate3d(${x}px,0,0)`;}return x;
  };
- const settle=(el:HTMLElement|null,x:number,done?:()=>void)=>{
+ const settle=(el:HTMLElement|null,x:number,done?:()=>void,velocity=0)=>{
   cancelAnimationFrame(frame.current);frame.current=0;cancelFinish();
   if(!el){done?.();return;}
   const start=freeze(el);
   if(reduced()||Math.abs(start-x)<.5){el.style.transform=`translate3d(${x}px,0,0)`;done?.();return;}
   body.current?.setAttribute('data-settling','true');
+  if(el===track.current){
+   const began=performance.now(),w=width();
+   pendingFinish.current=done??(()=>{});settlingElement.current=el;
+   // One trajectory drives both pages and the dock. React commits the active page only at rest.
+   const tick=(now:number)=>{
+    const state=pageSpring(start,x,velocity,now-began);
+    if(Math.abs(state.position-x)<.25&&Math.abs(state.velocity)<.01||now-began>=600){
+     paint(x,w);finish();return;
+    }
+    paint(state.position,w);frame.current=requestAnimationFrame(tick);
+   };
+   frame.current=requestAnimationFrame(tick);
+   return;
+  }
   // Start from the actual interrupted position, including a drag reversed during an earlier transition.
   void el.offsetWidth;
   const duration=settleDuration(x-start,width());
@@ -81,13 +96,13 @@ export function Shell({children,renderPage,tab,tabs,onTab,profile,onProfile,titl
   el.style.transform=`translate3d(${x}px,0,0)`;
   pendingFinish.current=done??(()=>{});settlingElement.current=el;finishTimer.current=window.setTimeout(finish,duration+60);
  };
- const snapTo=(next:number)=>{
-  const x=-next*width();painted.current=x;settle(track.current,x);selection(next,true);
- };
- const chooseTab=(next:number)=>{
+ const snapTo=(next:number)=>settle(track.current,-next*width());
+ const chooseTab=(next:number,velocity=0)=>{
   if(next<0||next>=tabs.length)return;
-  if(tabs[next]===current.current.tab)snapTo(next);
-  else current.current.onTab(tabs[next]);
+  const name=tabs[next];
+  settle(track.current,-next*width(),()=>{
+   if(current.current.tab!==name){completedTab.current=name;current.current.onTab(name);}
+  },velocity);
  };
  const closeDetail=()=>settle(layer.current,width(),()=>current.current.onBack?.());
 
@@ -122,7 +137,9 @@ export function Shell({children,renderPage,tab,tabs,onTab,profile,onProfile,titl
   };
  },[]);
  useLayoutEffect(()=>{
-  setCompact(false);snapTo(index);
+  setCompact(false);
+  if(completedTab.current===tab){completedTab.current=null;paint(-index*width());}
+  else{completedTab.current=null;snapTo(index);}
   const focused=document.activeElement as HTMLElement|null;
   if(focused?.closest('.pager-panel[inert]'))focused.blur();
  },[tab]);
@@ -202,7 +219,7 @@ export function Shell({children,renderPage,tab,tabs,onTab,profile,onProfile,titl
   }else{
    paint(g.position);
    const target=cancelled?Math.max(0,tabs.indexOf(current.current.tab)):g.kind==='dock'?dockTarget(g.anchor,-g.position/g.width,tabs.length):pageTarget(g.anchor,g.position+g.anchor*g.width,g.width,velocity,tabs.length);
-   chooseTab(target);
+   chooseTab(target,cancelled||g.kind==='dock'?0:velocity);
   }
  };
  const captureLost=(e:ReactPointerEvent<HTMLElement>)=>{
