@@ -260,15 +260,65 @@ Deviations and leftovers:
 - Not tested: the new UI on a physical phone, sign-in and the student/guard/mess flows (server code unchanged, not re-run).
 
 ## Release cd230ac deployed to staging (12 Dec 2026, ~14:35 IST)
-- PR #44: phone notifications (Web Push) and small UI fixes. Migration `015_push.sql` applied (15 of 15); `runtime-grants.sql`
-  re-run for `push_subscriptions` / `push_outbox`; `web-push` installed by `npm ci`. No Nginx, AWS resource or secret change
-  (VAPID keys derive from APP_SECRET; host egress on 443 already allowed). Rollback target: `64ab677`.
-- Read-only diagnosis after the first iPhone test: one Apple (`web.push.apple.com`) subscription, `failures` 0, a `last_success_at`
-  time, empty outbox, no push errors in the API log. Apple accepted the push; the phone was still on the previous service worker.
 
-## Release c0a490a deployed to staging (12 Dec 2026, ~15:00 IST)
-- PR #46: service worker takes over immediately (`skipWaiting` + `clients.claim`, `sw.js` fetched without HTTP cache). Web-only;
-  no migration. Rollback target: `cd230ac`.
+Source: Claude Code on the owner's Mac with the owner's `hostelmate` profile (staging account, plan FREE / ACTIVE); the owner
+approved each AWS, server and database step separately. Every item below was observed directly in that session's command output.
+
+- Commit `cd230acd8baf498ab713a856a5be48e345057489` (`chore/staging-readiness`, PR #44: phone notifications via Web Push).
+  Changes since `64ab677`: app code, migration `015_push.sql`, `runtime-grants.sql` (adds `push_subscriptions`, `push_outbox`) and the
+  `web-push` 4.0.0 dependency. No Nginx, `infra/` or AWS resource change; VAPID keys are derived from the existing `APP_SECRET` (no new secret).
+- Tests on Node 24.22.3 from a clean worktree: the first full run crashed inside V8 (`Check failed: end > addr`, while freeing
+  WebAssembly code from the local PGlite test database) during `otp.test.ts`; no assertion failed. That file then passed 3 of 3 runs on
+  its own and two further full runs passed **175/175** (0 skipped). Cause of the crash not established. `check:repo`, `typecheck`, `build` passed.
+- Artifact SHA-256 `83830d0a7302ecc07e15696a009068d3668d8acc97c220fc6f273d6f4b280bf6` (61 files; includes `apps/api/src/push.ts`,
+  `package-lock.json` with `web-push`, `015_push.sql`), uploaded as `releases/cd230ac-20261212.tar.gz` (+ `.json`).
+- Preflight (read-only): live `64ab677`, 0 restarts; 14 of 14 migrations; push tables absent; automatic backup restorable to 08:53 UTC.
+- Install (no switch yet): hash verified on the host; `npm ci` as the app user installed `web-push` 4.0.0.
+- Migration by the owner role through the SSM tunnel: `Owner migrations applied: 015_push.sql` and no others (15 of 15, 09:03:29 UTC).
+  Runtime role has SELECT/INSERT/UPDATE/DELETE on `push_subscriptions` and `push_outbox`; runtime DDL refused; TLS 1.3; wrong CA and
+  wrong hostname refused. 0 accounts created; the private access file's content was unchanged (backed up first).
+- Switch: release ID updated in S3 `config/host.json` (versioned), the local private host config and `/etc/hostelmate/staging-config.json`
+  (differed only in `releaseId`; previous copies kept with a `64ab677` suffix). `host-install.py` switched `current`, restarted the API
+  (09:04:46 UTC) and reloaded Nginx; `nginx -t` passed; hashes of `nginx.conf`, the systemd unit and the app environment file identical before and after.
+- Checks: `/api/health` and `/api/ready` 200 `{"ok":true}`; served `index.html`, JS and CSS bundles and `sw.js` byte-identical to the package
+  (the service worker includes the push handler); API active with 0 restarts at 09:07:21 UTC; `schema_migrations` 15 of 15 and both push
+  tables present; **0 "Push worker failed" lines** in the API log, and 0 error-level lines among the 47 written since the switch;
+  `/api/push/key` and `/api/transport/mine` 401 when signed out; `/api/_ip-probe` and `/api/dev/mailbox` 404; plain HTTP 403.
+- Outbound HTTPS from the host: `fcm.googleapis.com` answered 404 and `web.push.apple.com` 405, both with valid TLS (reachable; a bare
+  request is not a push). The npm registry was reachable for `npm ci`.
+
+Deviations and leftovers:
+- **No manual RDS snapshot**; the one-day automatic backup was restorable to 08:53 UTC before the migration.
+- Rollback target: `64ab677` on the host and in the bucket; its code tolerates migration 015 (no schema rollback needed).
+- Not tested: push delivery to a real Android phone or iPhone (Home Screen app), the permission flow, re-linking after sign-in, and
+  pushes stopping after sign-out.
+- Later the same day, read-only diagnosis after the first iPhone test: one Apple (`web.push.apple.com`) subscription, `failures` 0,
+  a `last_success_at` time, empty outbox, no push errors in the API log. Apple accepted the push; the phone was still on the previous service worker.
+
+## Release c0a490a deployed to staging (12 Dec 2026, ~15:01 IST)
+
+Source: Claude Code on the owner's Mac with the owner's `hostelmate` profile (staging account, plan FREE / ACTIVE); the owner approved
+the install step. Every item below was observed directly in that session's command output. Web only: no migration, dependency,
+Nginx, `infra/` or AWS change (confirmed by diff against `cd230ac`: only `apps/web/public/sw.js` and `apps/web/src/main.tsx`).
+
+- Commit `c0a490a34664c3b772346d663fd8f4e0b89a8d2b` (`chore/staging-readiness`, PR #46: the service worker becomes
+  `hostelmate-shell-v3`, calls `skipWaiting()` and `clients.claim()`, and is registered with `updateViaCache: 'none'` and an immediate update check).
+  Node 24.22.3 from a clean worktree: tests **175/175** (0 skipped, no crash); `npm ci`, `check:repo`, `typecheck`, `build` passed.
+- Artifact SHA-256 `04150aca534c34a5a6b9a634294fed6da6780faeb18e0be39b8fb04b13915658` (61 files), uploaded as
+  `releases/c0a490a-20261212.tar.gz` (+ `.json`) and hash-verified on the host before unpacking.
+- Preflight (read-only): live `cd230ac`, 0 restarts; 15 of 15 migrations.
+- Host: `host-install.py` switched `current` to `c0a490a`, restarted the API (09:31:17 UTC) and reloaded Nginx; `nginx -t` passed.
+  Hashes of `nginx.conf`, the systemd unit and the app environment file identical before and after. Release ID updated in S3
+  `config/host.json` (versioned), the local private host config and `/etc/hostelmate/staging-config.json` (differed only in `releaseId`);
+  previous copies kept with a `cd230ac` suffix.
+- Checks: `/api/health` and `/api/ready` 200 `{"ok":true}`; `/` 200; plain HTTP 403; served `index.html`, JS and CSS bundles and `sw.js`
+  byte-identical to the build; the served `sw.js` contains `hostelmate-shell-v3` and `clients.claim` and is sent with
+  `cache-control: public, max-age=0`; API active with 0 restarts at 09:33:13 UTC; `schema_migrations` still 15 of 15; 0 "Push worker failed" lines.
+
+Rollback target: `cd230ac` on the host and in the bucket (no schema difference). Not tested in the deployment session: a real phone picking up the new
+worker and taking over an open app, and push still reaching the iPhone after the update. The owner's later check below covers the iPhone.
+
+Later:
 - Owner check on a real iPhone (Home Screen app): test notification received after the update without closing the app.
 
 ## Swipe release aac0bef deployed on 14 December 2026
@@ -319,3 +369,51 @@ Deviations and leftovers:
   checks passed. Chromium touch tracking and native vertical scrolling passed.
 - Physical iPhone feel remains pending. CI was running during rollout.
 - Previous bbd062c retained for rollback. No database or infrastructure change.
+
+## Swipe glitch fix release 1561f7c deployed on 15 December 2026
+
+Source: Claude Code on the owner's Mac with the owner's `hostelmate` profile (staging account, plan FREE / ACTIVE); the owner approved
+the install step. Every item below was observed directly in that session's command output. Web only: no migration, dependency,
+Nginx, `infra/` or AWS change (diff against `49c1399`: `apps/web/src/components/Shell.tsx`, `gesture.ts`, the gesture test and docs).
+
+- Commit `1561f7c4b97602ce4d6ffec6c24c703e64cffd15` (`chore/staging-readiness`, merge of PR #49 with #50–#52: release kick,
+  slides undone by a touch, dock label lag). Node 24.22.3 from a clean worktree: tests **187/187** (0 skipped, no crash);
+  `npm ci`, `check:repo`, `typecheck`, `build` passed. The HTTP smoke test was not run for this release.
+- Artifact SHA-256 `2e4061c506429980ae52eb78642d061387e6151f99944a888718f931b29895cc` (61 files), uploaded as
+  `releases/1561f7c-20261215.tar.gz` (+ `.json`) and hash-verified on the host before unpacking.
+- Preflight (read-only): live `49c1399`, 0 restarts; 15 of 15 migrations. The operator's local private host config still named
+  `c0a490a` (the three releases in between were deployed another way); it differed from the live S3 config only in `releaseId`,
+  so the new config was built from the live S3 copy and the local copy brought up to date.
+- Host: `host-install.py` switched `current` to `1561f7c`, restarted the API (09:42:12 UTC) and reloaded Nginx; `nginx -t` passed.
+  Hashes of `nginx.conf`, the systemd unit and the app environment file identical before and after. Release ID updated in S3
+  `config/host.json` (versioned), the local private host config and `/etc/hostelmate/staging-config.json` (differed only in `releaseId`);
+  previous copies kept with a `49c1399` suffix.
+- Checks: `/api/health` and `/api/ready` 200 `{"ok":true}`; `/` 200; plain HTTP 403; served `index.html`, JS and CSS bundles and `sw.js`
+  byte-identical to the build; API active with 0 restarts at 09:44:04 UTC; `schema_migrations` still 15 of 15; 0 "Push worker failed" lines.
+
+Rollback target: `49c1399` on the host and in the bucket (no schema difference). Not tested: the swipe fixes on a physical phone.
+
+## Swipe speed and dock tap release 17f7b07 deployed on 15 December 2026
+
+Source: Claude Code on the owner's Mac with the owner's `hostelmate` profile (staging account, plan FREE / ACTIVE); the owner asked for
+PR #53 to be merged and deployed and approved the install step. Every item below was observed directly in that session's command output.
+Web only: no migration, dependency, Nginx, `infra/` or AWS change (diff against `1561f7c`: `Shell.tsx`, `gesture.ts`, the gesture test, STATUS).
+
+- Commit `17f7b07a25dae961fcaf3a093f958ff1ba780c9e` (`chore/staging-readiness`, merge of PR #53: dock and bell taps switch straight to
+  the page; release glide capped at 340 ms, stiffer settle spring). Its tree is identical to the tested PR commit `645c7ef`.
+- Tests on Node 24.22.3 from a clean worktree: the first full run hit the intermittent V8 crash (`Check failed: end > addr`) in the
+  unchanged `transport.test.ts`; two further full runs passed **188/188** and that file passed alone. PR CI likewise crashed once
+  (`jit_page.has_value()`, in `otp.test.ts`) and passed on rerun. `npm ci`, `check:repo`, `typecheck`, `build` passed. The HTTP smoke
+  test was not run for this release.
+- Artifact SHA-256 `a112fce243e551f40196f2c1168b096a848934c956752c9eca503e199cc4b608` (61 files), uploaded as
+  `releases/17f7b07-20261215.tar.gz` (+ `.json`) and hash-verified on the host before unpacking.
+- Preflight (read-only): live `1561f7c`, 0 restarts; 15 of 15 migrations; S3 and local host configs identical.
+- Host: `host-install.py` switched `current` to `17f7b07`, restarted the API (10:07:15 UTC) and reloaded Nginx; `nginx -t` passed.
+  Hashes of `nginx.conf`, the systemd unit and the app environment file identical before and after. Release ID updated in S3
+  `config/host.json` (versioned), the local private host config and `/etc/hostelmate/staging-config.json` (differed only in `releaseId`);
+  previous copies kept with a `1561f7c` suffix.
+- Checks: `/api/health` and `/api/ready` 200 `{"ok":true}`; `/` 200; plain HTTP 403; served `index.html`, JS and CSS bundles and `sw.js`
+  byte-identical to the build; API active with 0 restarts at 10:09:08 UTC; `schema_migrations` still 15 of 15; 0 "Push worker failed" lines.
+
+Rollback target: `1561f7c` on the host and in the bucket (no schema difference). Not tested: the new swipe and dock feel on a physical phone.
+
