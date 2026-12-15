@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {pageTarget,dockTarget,boundedPosition,captureLossCancels,dockCompactState,dragVelocity} from '../src/components/gesture.ts';
+import {pageTarget,dockTarget,boundedPosition,captureLossCancels,dockCompactState,dragVelocity,settleDuration} from '../src/components/gesture.ts';
 
 test('paused page drags settle by distance and return when short',()=>{
  assert.equal(pageTarget(1,-70,390,0,4),1);
@@ -17,6 +17,18 @@ test('deliberate flicks, reversals and screen edges have bounded outcomes',()=>{
  assert.equal(boundedPosition(-200,390,4),-200);
  assert.ok(boundedPosition(200,390,4)>0&&boundedPosition(200,390,4)<50);
  assert.ok(boundedPosition(-1400,390,4)<-1170&&boundedPosition(-1400,390,4)>-1220);
+});
+test('short deliberate swipes commit sooner while tiny movements still cancel',()=>{
+ assert.equal(pageTarget(1,-80,390,0,4),2);
+ assert.equal(pageTarget(1,-22,390,-.4,4),2);
+ assert.equal(pageTarget(1,-10,390,-.9,4),1);
+ assert.equal(pageTarget(1,-100,390,.6,4),1);
+});
+test('settling near a destination takes less time than travelling a whole page',()=>{
+ assert.ok(settleDuration(25,390)<110);
+ assert.equal(settleDuration(390,390),190);
+ assert.equal(settleDuration(-390,390),190);
+ assert.equal(settleDuration(900,390),190);
 });
 test('dock dragging selects the neighbour after 35 percent without requiring exact icon alignment',()=>{
  assert.equal(dockTarget(0,.30,4),0);

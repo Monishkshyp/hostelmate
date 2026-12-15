@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type PointerEvent as ReactPointerEvent } from 'react';
-import { boundedPosition, captureLossCancels, dockCompactState, dockTarget, pageTarget, dragVelocity } from './gesture';
+import { boundedPosition, captureLossCancels, dockCompactState, dockTarget, pageTarget, dragVelocity, settleDuration } from './gesture';
+import { viewportLayout } from '../viewport';
 import { currentTheme, setTheme, type Theme } from '../theme';
 
 const paths:Record<string,ReactNode>={
@@ -37,7 +38,7 @@ export function Row({icon='chevron',title,sub,onClick,children,notice=false}:{ic
 }
 export function Empty({title,copy}:{title:string;copy:string}){return <div className="empty"><Icon name="check"/><h2>{title}</h2><p className="mute">{copy}</p></div>}
 export function Badge({status}:{status:string}){const good=['returned','returned_late','verified','verified_late'].includes(status);return <span className={`badge ${good?'green':status==='not_verified'?'red':'grey'}`}>{({returned:'Returned',returned_late:'Returned late',verified:'Verified',verified_late:'Verified late',not_verified:'Return not verified',on_leave:'On leave',staying_back:'Staying back',not_required:'Not required',outpass:'Outpass'} as any)[status]??status}</span>}
-type Gesture={id:number;kind:'pages'|'detail'|'dock';x:number;y:number;lastX:number;lastAt:number;velocity:number;axis:'pending'|'x'|'y';base:number;anchor:number;width:number;position:number};
+type Gesture={id:number;kind:'pages'|'detail'|'dock';x:number;y:number;lastX:number;lastAt:number;velocity:number;axis:'pending'|'x'|'y';base:number;anchor:number;width:number;position:number;interrupted:boolean};
 type ShellProps={children?:ReactNode;renderPage:(page:string)=>ReactNode;tab:string;tabs:string[];onTab:(t:string)=>void;profile:string;onProfile:()=>void;title?:string;detail?:string|null;onBack?:()=>void;unread?:number};
 
 export function Shell({children,renderPage,tab,tabs,onTab,profile,onProfile,title='Student',detail,onBack,unread=0}:ShellProps){
@@ -57,7 +58,7 @@ export function Shell({children,renderPage,tab,tabs,onTab,profile,onProfile,titl
  const finish=()=>{cancelAnimationFrame(frame.current);frame.current=0;const done=pendingFinish.current;cancelFinish();body.current?.removeAttribute('data-settling');done?.();};
  const selection=(fraction:number,animate=false)=>{
   const selected=nav.current?.querySelector<HTMLElement>('.dock-selection');if(!selected)return;
-  selected.style.transition=animate&&!reduced()?'transform 240ms cubic-bezier(.2,.75,.25,1)':'none';
+  selected.style.transition=animate&&!reduced()?'transform 180ms cubic-bezier(.2,.75,.25,1)':'none';
   selected.style.transform=`translateX(${fraction*100}%)`;
  };
  const paint=(x:number,w=width())=>{
@@ -75,9 +76,10 @@ export function Shell({children,renderPage,tab,tabs,onTab,profile,onProfile,titl
   body.current?.setAttribute('data-settling','true');
   // Start from the actual interrupted position, including a drag reversed during an earlier transition.
   void el.offsetWidth;
-  el.style.transition='transform 240ms cubic-bezier(.2,.75,.25,1)';
+  const duration=settleDuration(x-start,width());
+  el.style.transition=`transform ${duration}ms cubic-bezier(.2,.75,.25,1)`;
   el.style.transform=`translate3d(${x}px,0,0)`;
-  pendingFinish.current=done??(()=>{});settlingElement.current=el;finishTimer.current=window.setTimeout(finish,300);
+  pendingFinish.current=done??(()=>{});settlingElement.current=el;finishTimer.current=window.setTimeout(finish,duration+60);
  };
  const snapTo=(next:number)=>{
   const x=-next*width();painted.current=x;settle(track.current,x);selection(next,true);
@@ -89,16 +91,35 @@ export function Shell({children,renderPage,tab,tabs,onTab,profile,onProfile,titl
  };
  const closeDetail=()=>settle(layer.current,width(),()=>current.current.onBack?.());
 
- // Preserve the previously fixed iPhone drawable viewport and the accepted font scale.
+ // CSS owns the normal drawable viewport. VisualViewport offsets apply only to an open keyboard.
  useEffect(()=>{
+  let fitFrame=0;let rotationTimers:number[]=[];
   const fit=()=>{
-   document.documentElement.style.setProperty('--app-h',`${Math.min(innerHeight,visualViewport?.height??Infinity)}px`);
-   document.documentElement.style.setProperty('--app-w',`${Math.min(innerWidth,visualViewport?.width??Infinity)}px`);
-   // iPhone keyboard: Safari slides the visible area down inside the page. Follow it so no black gap opens under the form.
-   document.documentElement.style.setProperty('--app-top',`${Math.max(0,visualViewport?.offsetTop??0)}px`);
+   const editing=!!document.activeElement?.matches('input,textarea,select,[contenteditable="true"]');
+   const v=window.visualViewport;
+   const layout=viewportLayout(innerHeight,v?.height??innerHeight,v?.offsetTop??0,v?.scale??1,editing);
+   const style=document.documentElement.style;
+   for(const [name,value] of Object.entries({'--app-h':layout.height,'--app-top':layout.top,'--app-w':'100%'})){
+    if(style.getPropertyValue(name)!==value)style.setProperty(name,value);
+   }
   };
-  fit();window.addEventListener('resize',fit);window.addEventListener('pageshow',fit);visualViewport?.addEventListener('resize',fit);visualViewport?.addEventListener('scroll',fit);
-  return()=>{window.removeEventListener('resize',fit);window.removeEventListener('pageshow',fit);visualViewport?.removeEventListener('resize',fit);visualViewport?.removeEventListener('scroll',fit)};
+  const schedule=()=>{if(!fitFrame)fitFrame=requestAnimationFrame(()=>{fitFrame=0;fit();});};
+  // iOS reports intermediate dimensions while rotating. Re-read after its viewport/safe-area updates settle.
+  const rotate=()=>{
+   rotationTimers.forEach(clearTimeout);
+   schedule();rotationTimers=[100,300,600].map(delay=>window.setTimeout(schedule,delay));
+  };
+  fit();window.addEventListener('resize',schedule);window.addEventListener('pageshow',rotate);
+  window.addEventListener('orientationchange',rotate);screen.orientation?.addEventListener('change',rotate);
+  document.addEventListener('focusin',schedule);document.addEventListener('focusout',schedule);
+  visualViewport?.addEventListener('resize',schedule);visualViewport?.addEventListener('scroll',schedule);
+  return()=>{
+   cancelAnimationFrame(fitFrame);rotationTimers.forEach(clearTimeout);
+   window.removeEventListener('resize',schedule);window.removeEventListener('pageshow',rotate);
+   window.removeEventListener('orientationchange',rotate);screen.orientation?.removeEventListener('change',rotate);
+   document.removeEventListener('focusin',schedule);document.removeEventListener('focusout',schedule);
+   visualViewport?.removeEventListener('resize',schedule);visualViewport?.removeEventListener('scroll',schedule);
+  };
  },[]);
  useLayoutEffect(()=>{
   setCompact(false);snapTo(index);
@@ -116,7 +137,7 @@ export function Shell({children,renderPage,tab,tabs,onTab,profile,onProfile,titl
   let lastWidth=width();
   const observer=new ResizeObserver(()=>{
    const w=width();if(Math.abs(w-lastWidth)<1)return;lastWidth=w;
-   gesture.current=null;cancelAnimationFrame(frame.current);frame.current=0;cancelFinish();body.current?.removeAttribute('data-dragging');
+   gesture.current=null;cancelAnimationFrame(frame.current);frame.current=0;cancelFinish();body.current?.removeAttribute('data-dragging');body.current?.removeAttribute('data-settling');setCompact(false);
    if(track.current)track.current.style.transition='none';paint(-Math.max(0,current.current.tabs.indexOf(current.current.tab))*w);
    if(layer.current){layer.current.style.transition='none';layer.current.style.transform='translate3d(0,0,0)';}
   });
@@ -134,16 +155,18 @@ export function Shell({children,renderPage,tab,tabs,onTab,profile,onProfile,titl
   if(kind==='dock'&&compact)return;
   const selectedText=window.getSelection();
   if(selectedText&&!selectedText.isCollapsed&&selectedText.containsNode(target,true))return;
-  const w=width(),base=readX(kind==='detail'?layer.current:track.current);
-  gesture.current={id:e.pointerId,kind,x:e.clientX,y:e.clientY,lastX:e.clientX,lastAt:performance.now(),velocity:0,axis:'pending',base,anchor:Math.max(0,Math.min(tabs.length-1,Math.round(-base/w))),width:w,position:base};
+  const w=width(),interrupted=kind!=='detail'&&!!pendingFinish.current;
+  const base=interrupted?freeze(track.current):readX(kind==='detail'?layer.current:track.current);
+  if(interrupted){cancelFinish();body.current?.removeAttribute('data-settling');selection(-base/w);}
+  gesture.current={id:e.pointerId,kind,x:e.clientX,y:e.clientY,lastX:e.clientX,lastAt:performance.now(),velocity:0,axis:'pending',base,anchor:Math.max(0,Math.min(tabs.length-1,Math.round(-base/w))),width:w,position:base,interrupted};
  };
  const move=(e:ReactPointerEvent<HTMLElement>)=>{
   const g=gesture.current;if(!g||g.id!==e.pointerId)return;
   const dx=e.clientX-g.x,dy=e.clientY-g.y;
   if(g.axis==='pending'){
-   if(Math.max(Math.abs(dx),Math.abs(dy))<7)return;
-   if(Math.abs(dy)>Math.abs(dx)*1.1){g.axis='y';return;}
-   if(Math.abs(dx)<=Math.abs(dy)*1.1)return;
+   if(Math.max(Math.abs(dx),Math.abs(dy))<5)return;
+   if(Math.abs(dy)>Math.abs(dx)*1.05){g.axis='y';return;}
+   if(Math.abs(dx)<=Math.abs(dy)*1.05)return;
    g.axis='x';cancelFinish();g.base=freeze(g.kind==='detail'?layer.current:track.current);
    g.anchor=Math.max(0,Math.min(tabs.length-1,Math.round(-g.base/g.width)));
    body.current?.setAttribute('data-dragging','true');suppressClick.current=true;
@@ -170,7 +193,7 @@ export function Shell({children,renderPage,tab,tabs,onTab,profile,onProfile,titl
   const g=gesture.current;if(!g||g.id!==e.pointerId)return;
   gesture.current=null;cancelAnimationFrame(frame.current);frame.current=0;body.current?.removeAttribute('data-dragging');
   if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId);
-  if(g.axis!=='x')return;
+  if(g.axis!=='x'){if(g.interrupted)snapTo(Math.max(0,tabs.indexOf(current.current.tab)));return;}
   const velocity=performance.now()-g.lastAt>90?0:g.velocity;
   if(g.kind==='detail'){
    if(layer.current)layer.current.style.transform=`translate3d(${g.position}px,0,0)`;
