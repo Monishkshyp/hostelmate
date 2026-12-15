@@ -8,7 +8,7 @@
     "migrate": "tsx src/cli.ts migrate",
     "seed": "tsx src/cli.ts seed",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test test/*.test.ts"
+    "test": "node --no-wasm-code-gc --import tsx --test test/*.test.ts"
   },
   "dependencies": {
     "@aws-sdk/client-sesv2": "3.1179.0",
