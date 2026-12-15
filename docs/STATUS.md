@@ -2,7 +2,7 @@
 
 ## Continuous page completion — 15 December 2026
 
-Follow-up to the owner's Instagram reference recording. Page swipes now use one critically damped,
+Deployed as 49c1399, following the owner's Instagram reference recording. Page swipes now use one critically damped,
 velocity-aware trajectory after release. The active page commits only when the slide reaches its resting position,
 instead of changing React page state at release and starting a second transition. The dock marker follows the
 same actual position throughout. A paused drag returns unless it crosses half a page; a deliberate flick can
