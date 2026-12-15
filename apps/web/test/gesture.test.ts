@@ -127,7 +127,7 @@ test('release motion toward the page starts at the finger speed, only slows down
 test('a paused release or one moving away uses the spring, which ends at rest on the page',()=>{
  for(const [start,target,velocity] of [[-200,-390,0],[-200,-390,0.8],[-100,0,-0.1]] as const){
   const at=pageMotion(start,target,velocity);let s=at(0);assert.ok(Math.abs(s.position-start)<1e-9);
-  let t=0;while(!s.done){t+=8;s=at(t);}assert.ok(Math.abs(s.position-target)<.3&&t<=600);
+  let t=0;while(!s.done){t+=8;s=at(t);}assert.ok(Math.abs(s.position-target)<.3&&t<=424);
  }
 });
 test('release target follows the real track position, including mid-slide',()=>{
@@ -148,3 +148,14 @@ test('a slow release far from the page starts at the finger speed and arrives wi
  while(!s.done){t+=4;s=at(t);assert.ok(s.position<=prev+1e-9,'keeps moving toward the page');assert.ok(s.position>=target-1e-9,'never passes it');prev=s.position;}
  assert.ok(Math.abs(s.position-target)<1e-6&&Math.abs(s.velocity)<1e-6);
 });
+
+const arrival=(start:number,target:number,velocity:number)=>{const at=pageMotion(start,target,velocity);let t=0;while(!at(t).done&&t<2000)t+=4;return t;};
+test('released pages keep the finger\'s pace instead of drifting in',()=>{
+ const w=390;
+ for(const [start,velocity] of [[-120,-1.2],[-200,-.8],[-60,-.6],[-30,-.35]] as const)
+  assert.ok(arrival(start,-w,velocity)<=344,`a release toward the page at ${velocity} px/ms arrives within 340 ms`);
+ assert.ok(arrival(-120,-w,-1.2)<=340&&arrival(-120,-w,-1.2)>=300,'a normal flick still glides rather than jumps');
+ assert.ok(arrival(-220,-w,0)<=260,'a paused release past half settles within about a quarter second');
+ assert.ok(arrival(-120,0,0)<=260,'a paused short drag returns within about a quarter second');
+});
+
