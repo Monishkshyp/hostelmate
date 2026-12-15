@@ -10,9 +10,15 @@ function run(args,extraEnv={}){
  if(result.error){console.error(result.error.message);process.exit(1);}
  if(result.status!==0)process.exit(result.status??1);
 }
+// Node 24 ships V8 13.6, whose WebAssembly code GC can free an import wrapper that is still being reused.
+// PGlite (WASM Postgres) instances opened and closed by API tests trigger it: the test process aborts with
+// "Check failed: jit_page.has_value()" or "end > addr". Fixed in V8 9b8ca54d5a; Node 24 backport is
+// nodejs/node#66376 (issue #66366, #67556). The flag is forwarded to every per-file test process and is not
+// allowed in NODE_OPTIONS. Remove it once the pinned Node release contains the backport (see docs/DECISIONS.md).
+const TEST_NODE_FLAGS=['--no-wasm-code-gc'];
 function tests(directories){
  const files=directories.flatMap(directory=>fs.readdirSync(path.join(root,directory)).filter(name=>name.endsWith('.test.ts')).sort().map(name=>`${directory}/${name}`));
- run(['--import','tsx','--test',...files]);
+ run([...TEST_NODE_FLAGS,'--import','tsx','--test',...files]);
 }
 function typecheck(){
  for(const config of ['apps/api/tsconfig.json','apps/web/tsconfig.json','apps/web/tsconfig.test.json'])run(['node_modules/typescript/bin/tsc','--noEmit','-p',config]);

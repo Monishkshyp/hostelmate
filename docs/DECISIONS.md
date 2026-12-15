@@ -89,3 +89,19 @@
   sign out all devices) stay behind an explicit tap and always require a reason that goes to the audit log.
 - Dropdowns, spacing and navigation labels follow one shared style across student, guard, mess and admin screens.
 
+
+## Test runner and the Node 24 WebAssembly crash (15 December 2026)
+
+- Every test command runs Node with `--no-wasm-code-gc`: `node scripts/project.mjs test|test:api|test:web`,
+  `npm test -w apps/api`, and the CI step that reruns API files against PostgreSQL. Any new command that runs
+  the API tests directly must pass it too. It is a V8 flag, so Node refuses it in `NODE_OPTIONS`.
+- Why: Node 24 (every 24.x so far, V8 13.6.233.17) has a V8 bug in WebAssembly code garbage collection. An import
+  wrapper that is already being freed can be handed out again, so V8 aborts the whole test process with
+  `Check failed: jit_page.has_value()` or `Check failed: end > addr`. API tests open and close many PGlite
+  (WebAssembly PostgreSQL) instances, which is the trigger. The file then counts as one failed test (186–187/188).
+  Upstream: V8 fix 9b8ca54d5a; Node issues nodejs/node#66366 and #67556; backport PR nodejs/node#66376 (unmerged
+  on 15 Dec 2026). Node 22 and 26 are not affected.
+- The flag only stops V8 freeing unused compiled wasm code inside each short-lived test process. No test is skipped
+  or changed, and test isolation is unchanged. The server, seed and backup commands do not use it.
+- Remove the flag once the Node release pinned in `.nvmrc` contains the backport, after the suite passes without it
+  repeatedly. Switching to another Node 24 patch release does not help until then.

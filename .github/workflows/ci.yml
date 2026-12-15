@@ -62,7 +62,7 @@ jobs:
         env:
           TEST_POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
       - name: Verify authentication, authorization and recovery against PostgreSQL
-        run: node --import tsx --test apps/api/test/otp.test.ts apps/api/test/sessions.test.ts apps/api/test/authorization.test.ts apps/api/test/hardening.test.ts apps/api/test/recovery.test.ts
+        run: node --no-wasm-code-gc --import tsx --test apps/api/test/otp.test.ts apps/api/test/sessions.test.ts apps/api/test/authorization.test.ts apps/api/test/hardening.test.ts apps/api/test/recovery.test.ts
         env:
           TEST_PG_TOOLS: '1'
           TEST_POSTGRES_CONTAINER: ${{ job.services.postgres.id }}

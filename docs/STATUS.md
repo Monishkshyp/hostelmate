@@ -1,15 +1,77 @@
 # Implementation status
 
+## Test suite no longer aborts on the Node 24 WebAssembly bug — 15 December 2026
+
+API test files sometimes died with `# Fatal error in , line 0` / `Check failed: jit_page.has_value()` (6 of 40 CI attempts
+since 6 Dec), leaving 185–187/188. This was a V8 bug in every Node 24 release, triggered by the PGlite instances the API tests
+open and close. Every test command now runs Node with `--no-wasm-code-gc`; no test was skipped or changed. Cause, upstream
+links and when to remove the flag are in [DECISIONS](DECISIONS.md#test-runner-and-the-node-24-webassembly-crash-15-december-2026).
+Checked: 10 local `node scripts/project.mjs test` runs on macOS with no V8 abort, and 11 CI runs (PR + 10 reruns on GitHub ubuntu), all green with no V8 abort. The crash never reproduced on
+this Mac without the flag either (16 runs), so the evidence comes from CI and upstream reports. Separate flake, now fixed in the test:
+`hardening.test.ts` "live-update streams are capped…" could get 200 instead of 429 (2 of 28 local suite runs) because it dropped
+each fetch `Response`; Node cancels a garbage-collected response's body, closing a counted stream early. Forcing GC reproduced it
+every time; the test now keeps the responses until it ends and passes under forced GC. Server cap logic unchanged. Not deployed.
+
+## Faster swipe settle and direct dock taps — 15 December 2026
+
+Owner feedback (screen recording): swipes felt slow, and tapping a dock icon slid through every page in between.
+- **Dock and bell taps** now switch straight to the chosen page, like a native tab bar; only the dock pill slides. Dragging along
+  the dock still scrubs through pages.
+- **Release motion** is quicker but still starts at the finger's speed and never overshoots: a flick now arrives in at most
+  340 ms (was 420 ms); a paused release settles in about 195 ms (was about 300 ms). Regression tests hold these limits.
+Checked in a phone-sized browser on a local copy (dock tap draws no in-between pages; swipes still land). Deployed to staging as
+17f7b07 on 15 December (PR #53). Not yet confirmed on a physical iPhone.
+
+## Swipe glitch fixes — 15 December 2026
+
+Owner still saw glitches after 49c1399. Reproduced with real touch input (Chromium, phone size) and fixed on PR #52:
+- **Kick after release:** the spring pulled the page to ~2.5x the finger's speed in one frame. Release now continues at exactly the
+  finger's speed and only slows down (ease-out glide; a slow release far from the page eases in from the finger's speed; spring kept
+  for paused or reversed releases). The glide clock starts at the last finger sample, so the first frame after release is not a pause.
+- **Slide undone by a touch:** tapping or starting a vertical scroll while a page was still sliding sent it back to the previous page
+  (and a scroll could leave it frozen half-way). Such a touch now lets the slide finish where it was heading.
+- **Dock label lag:** the bold label switched ~300 ms after the pill arrived; it now follows the pill.
+- A second flick during a slide moves one more page; a released swipe picks its page from the real track position; rotating
+  mid-slide finishes at the destination instead of reverting.
+Deployed to staging as 1561f7c on 15 December. Not yet confirmed on a physical iPhone.
+
+## Continuous page completion — 15 December 2026
+
+Deployed as 49c1399, following the owner's Instagram reference recording. Page swipes now use one critically damped,
+velocity-aware trajectory after release. The active page commits only when the slide reaches its resting position,
+instead of changing React page state at release and starting a second transition. The dock marker follows the
+same actual position throughout. A paused drag returns unless it crosses half a page; a deliberate flick can
+complete a shorter movement. Held drags, reversals and interrupted motion remain interactive. Rotation fix retained.
+Physical iPhone confirmation of the resulting feel remains pending.
+
+## Rotation recovery and swipe response — 15 December 2026
+
+Deployed to staging as bbd062c after the owner reported a shifted/clipped screen following phone rotation and continued swipe resistance.
+Normal screen dimensions now follow CSS dynamic viewport units. A visual viewport offset is applied only while a
+focused editor has a keyboard-sized height reduction. Orientation events trigger follow-up fitting after the browser settles.
+Swipes engage at 5 CSS pixels, commit paused drags at 18% of a page, settle in 90–190 ms according to remaining distance,
+and stop an interrupted page transition as soon as the next pointer goes down. Tiny drags and direction reversals still cancel.
+Keyboard fitting, pinch zoom and existing font sizes are preserved. Physical iPhone confirmation is still required.
+
+## Swipe responsiveness candidate — 14 December 2026
+
+An owner-supplied iPhone recording reports sticky swiping during the hosted rehearsal. The candidate
+uses one pending animation frame with the latest drag position, reuses the gesture width while painting,
+and discards stale velocity after a held touch. Gesture regression tests cover resuming a flick after a hold.
+Deployed to staging as aac0bef on 14 December. Public assets match the build and health checks pass.
+Physical iPhone swipe verification remains pending. Keep navigation rehearsal pending.
+
 ## Phone notifications — 12 December 2026
 Live on staging (cd230ac, then c0a490a; see docs/PUSH.md): opt-in Web Push for students, guards and mess; every in-app notice is
 also pushed. 175/175 tests including an encrypt/decrypt round trip and VAPID signature check. **Verified on a real iPhone; Android not yet tried.**
 
 ## Current state — 30 November 2026 (showcase day)
 
-Live staging runs release `64ab677` (PR #41: bus drops at the student's own hostel, per-hostel in-charge view,
-20-minute cutoff; on top of PR #39's bus module and phone-network 403 fix; deployed 6 December 2026, see
-[AWS-STAGING-RESULTS.md](AWS-STAGING-RESULTS.md)) on the AWS Free plan. Database migrations 001–014 are all applied.
-Automated tests: 166 pass. The bus module and the phone-network fix are not yet checked on a physical phone.
+Live staging runs release `17f7b07` (PR #53: faster swipe settle and direct dock taps; on top of PRs #49–#52's swipe and rotation fixes;
+on top of PR #46's service worker takeover and PR #44's phone notifications; deployed 15 December 2026, see
+[AWS-STAGING-RESULTS.md](AWS-STAGING-RESULTS.md)) on the AWS Free plan, on top of PR #41's hostel-only bus drop and PR #39's bus
+module and phone-network 403 fix. Database migrations 001–015 are all applied. Automated tests: 188 pass. The bus module, the
+phone-network fix and the swipe fixes are not yet checked on a physical phone (phone notifications were checked on an iPhone).
 The sections below are a dated log; where they disagree with this section, this section wins.
 
 Delivered since 29 November (PRs #28–#37, all merged into `chore/staging-readiness`, deployed by hand):

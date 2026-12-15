@@ -120,5 +120,7 @@ before starting the new app. See [security operations](SECURITY-OPERATIONS.md#de
 - **Port 3000 occupied:** stop the earlier demo process; do not start a second process on another port against the same data.
 - **No Gmail message:** use the local demo mailbox. Real delivery is not configured.
 - **No gate PIN yet:** finish the guard-issued setup flow in [DEMO](DEMO.md); gate pairing is separate from student login.
+- **A test file fails with `# Fatal error in , line 0` / `Check failed: jit_page.has_value()`:** a Node 24 V8 WebAssembly bug.
+  Run tests through `npm test` / `node scripts/project.mjs test`, which pass `--no-wasm-code-gc`; see [DECISIONS](DECISIONS.md).
 - **HTTP smoke test fails to listen:** ensure loopback port 3111 is free and local networking is allowed.
 - **A change is missing on the phone:** reload the page/app before testing; retain the accepted font and viewport settings.
