@@ -2,7 +2,7 @@
 
 ## Rotation recovery and swipe response — 15 December 2026
 
-Candidate fix after the owner reported a shifted/clipped screen following phone rotation and continued swipe resistance.
+Deployed to staging as bbd062c after the owner reported a shifted/clipped screen following phone rotation and continued swipe resistance.
 Normal screen dimensions now follow CSS dynamic viewport units. A visual viewport offset is applied only while a
 focused editor has a keyboard-sized height reduction. Orientation events trigger follow-up fitting after the browser settles.
 Swipes engage at 5 CSS pixels, commit paused drags at 18% of a page, settle in 90–190 ms according to remaining distance,

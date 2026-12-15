@@ -295,3 +295,14 @@ Deviations and leftovers:
 - Existing service restarted successfully; previous aac0bef release retained for rollback.
 - Versioned S3 and protected host configuration release IDs updated. No database or infrastructure changes.
 - Physical iPhone confirmation of the new Outside label remains pending.
+
+## Rotation and swipe release bbd062c deployed on 15 December 2026
+
+- Source bbd062c10aec9ca6d669bbae21b23b507158ec10, PR #51 stacked on #50. No merge into main.
+- Artifact SHA-256 a806cca5ec0d257e4372a79c20c348c688ee038c6b10883a4f14fbe28f77c55d, verified on host.
+- 181/181 automated tests passed locally. Type checks, build, repository hygiene and HTTP/SSE/restart smoke passed.
+- Isolated Shell fixture passed WebKit/Chromium rotation cycles, stale viewport offset, held drag,
+  interrupted settling, short-drag cancellation and rotated details checks. Chromium touch dispatch
+  passed one-to-one tracking and native vertical scrolling. Temporary fixture was removed after testing.
+- Existing service active after rollout. Previous 0073f60 retained for rollback. No database or infrastructure changes.
+- Physical iPhone orientation recovery and swipe feel still require owner verification. GitHub CI was running during rollout.
