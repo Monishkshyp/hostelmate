@@ -26,10 +26,10 @@ test('paused partial drags return and deliberate flicks complete',()=>{
  assert.equal(pageTarget(1,-100,390,.6,4),1);
 });
 test('settling near a destination takes less time than travelling a whole page',()=>{
- assert.ok(settleDuration(25,390)<110);
- assert.equal(settleDuration(390,390),190);
- assert.equal(settleDuration(-390,390),190);
- assert.equal(settleDuration(900,390),190);
+ assert.ok(settleDuration(25,390)<90);
+ assert.equal(settleDuration(390,390),150);
+ assert.equal(settleDuration(-390,390),150);
+ assert.equal(settleDuration(900,390),150);
 });
 test('dock dragging selects the neighbour after 35 percent without requiring exact icon alignment',()=>{
  assert.equal(dockTarget(0,.30,4),0);
@@ -113,21 +113,32 @@ test('a return spring and interrupted trajectory stay continuous',()=>{
  }
 });
 
-test('release motion toward the page starts at the finger speed, only slows down and never overshoots',()=>{
- for(const [start,target,velocity] of [[-120,-390,-1.2],[-300,-390,-3],[-500,-390,1.5],[-200,0,2.5]] as const){
+test('a fast release toward the page starts at the finger speed, only slows down and never overshoots',()=>{
+ for(const [start,target,velocity] of [[-300,-390,-3],[-500,-390,1.5],[-200,0,2.5]] as const){
   const at=pageMotion(start,target,velocity),first=at(0);
   assert.ok(Math.abs(first.velocity-velocity)<1e-9,`starts at release speed ${velocity}`);
   let last=first,t=0;
   while(!last.done&&t<1000){t+=8;const next=at(t);
    assert.ok(Math.abs(next.velocity)<=Math.abs(last.velocity)+1e-9,'never speeds up after release');
    assert.ok((target-next.position)*(target-start)>=-1e-6,'never passes the page');last=next;}
-  assert.ok(last.done&&Math.abs(last.position-target)<1e-6&&t<=428,`arrives within about 420 ms (took ${t})`);
+  assert.ok(last.done&&Math.abs(last.position-target)<1e-6&&t<=256,`arrives within 250 ms (took ${t})`);
+ }
+});
+test('a normal flick keeps up with the finger: at most a slight pick-up, no overshoot, ends at rest',()=>{
+ for(const [start,target,velocity] of [[-120,-390,-1.2],[-200,-390,-.8]] as const){
+  const at=pageMotion(start,target,velocity),first=at(0);
+  assert.ok(Math.abs(first.velocity-velocity)<1e-9,`starts at release speed ${velocity}`);
+  let last=first,t=0,peak=Math.abs(velocity);
+  while(!last.done&&t<1000){t+=2;const next=at(t);peak=Math.max(peak,Math.abs(next.velocity));
+   assert.ok((target-next.position)*(target-start)>=-1e-6,'never passes the page');last=next;}
+  assert.ok(peak<=Math.abs(velocity)*1.35,`peak ${peak} stays within a third of the release speed`);
+  assert.ok(last.done&&Math.abs(last.position-target)<1e-6&&Math.abs(last.velocity)<1e-6&&t<=252);
  }
 });
 test('a paused release or one moving away uses the spring, which ends at rest on the page',()=>{
  for(const [start,target,velocity] of [[-200,-390,0],[-200,-390,0.8],[-100,0,-0.1]] as const){
   const at=pageMotion(start,target,velocity);let s=at(0);assert.ok(Math.abs(s.position-start)<1e-9);
-  let t=0;while(!s.done){t+=8;s=at(t);}assert.ok(Math.abs(s.position-target)<.3&&t<=424);
+  let t=0;while(!s.done){t+=8;s=at(t);}assert.ok(Math.abs(s.position-target)<.3&&t<=324);
  }
 });
 test('release target follows the real track position, including mid-slide',()=>{
@@ -153,9 +164,9 @@ const arrival=(start:number,target:number,velocity:number)=>{const at=pageMotion
 test('released pages keep the finger\'s pace instead of drifting in',()=>{
  const w=390;
  for(const [start,velocity] of [[-120,-1.2],[-200,-.8],[-60,-.6],[-30,-.35]] as const)
-  assert.ok(arrival(start,-w,velocity)<=344,`a release toward the page at ${velocity} px/ms arrives within 340 ms`);
- assert.ok(arrival(-120,-w,-1.2)<=340&&arrival(-120,-w,-1.2)>=300,'a normal flick still glides rather than jumps');
- assert.ok(arrival(-220,-w,0)<=260,'a paused release past half settles within about a quarter second');
- assert.ok(arrival(-120,0,0)<=260,'a paused short drag returns within about a quarter second');
+  assert.ok(arrival(start,-w,velocity)<=252,`a release toward the page at ${velocity} px/ms arrives within 250 ms`);
+ assert.ok(arrival(-120,-w,-1.2)<=252&&arrival(-120,-w,-1.2)>=220,'a normal flick still glides rather than jumps');
+ assert.ok(arrival(-220,-w,0)<=200,'a paused release past half settles within about a fifth of a second');
+ assert.ok(arrival(-120,0,0)<=200,'a paused short drag returns within about a fifth of a second');
 });
 

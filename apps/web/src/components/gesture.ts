@@ -46,13 +46,13 @@ export function dockCompactState(compact:boolean,rawY:number,previous:number,anc
 
 /** Short remaining distances should not consume a full tab animation. */
 export function settleDuration(distance:number,width:number){
- return Math.round(90+100*Math.min(1,Math.abs(distance)/Math.max(1,width)));
+ return Math.round(70+80*Math.min(1,Math.abs(distance)/Math.max(1,width)));
 }
 
 /** Critically damped page motion, in CSS pixels and milliseconds.
- * Keep the release velocity, but prevent overshooting the selected page. Settles in about 220 ms for a full page. */
+ * Keep the release velocity, but prevent overshooting the selected page. Settles in about 160 ms for a full page. */
 export function pageSpring(start:number,target:number,velocity:number,elapsed:number){
- const omega=.045,offset=start-target;
+ const omega=.06,offset=start-target;
  const limit=omega*Math.abs(offset);
  const initial=Math.max(-limit,Math.min(limit,velocity));
  const b=initial+omega*offset,t=Math.max(0,elapsed),decay=Math.exp(-omega*t);
@@ -74,8 +74,8 @@ export function releaseTarget(position:number,width:number,velocity:number,moved
 /**
  * Motion from the released position to the chosen page, continuous with the finger:
  * - moving toward the page: a glide that starts at exactly the release speed and arrives at rest without overshoot.
- *   A normal flick only slows down; a slow release far from the page picks up a little so it never crawls.
- *   No glide takes longer than 340 ms, so the page keeps the finger's pace instead of drifting in;
+ *   A fast flick only slows down; a normal flick may pick up slightly (at most about a third) and a slow release
+ *   far from the page picks up more, so no glide takes longer than 250 ms and the page never drifts in;
  * - paused or moving away: the critically damped spring, which starts from the actual velocity.
  */
 export function pageMotion(start:number,target:number,velocity:number){
@@ -83,8 +83,8 @@ export function pageMotion(start:number,target:number,velocity:number){
  const toward=velocity*distance>0?Math.abs(velocity):0;
  if(abs>=.5&&toward>=.3){
   // `power` is the release speed relative to the average speed the glide needs (1.5 or more: it only slows down).
-  let duration=Math.max(90,Math.min(300,2*abs/toward));
-  if(toward*duration/abs<1.5&&1.5*abs/toward<=340)duration=1.5*abs/toward;
+  let duration=Math.max(70,Math.min(250,2*abs/toward));
+  if(toward*duration/abs<1.5&&1.5*abs/toward<=250)duration=1.5*abs/toward;
   const power=Math.min(6,toward*duration/abs);
   if(power<3){
    // Cubic Hermite from the release speed to rest; for power 2 this is the constant-deceleration curve.
@@ -101,6 +101,6 @@ export function pageMotion(start:number,target:number,velocity:number){
  }
  return (t:number)=>{
   const state=pageSpring(start,target,velocity,t);
-  return {...state,done:abs<.5||Math.abs(state.position-target)<.25&&Math.abs(state.velocity)<.01||t>=420};
+  return {...state,done:abs<.5||Math.abs(state.position-target)<.25&&Math.abs(state.velocity)<.01||t>=320};
  };
 }
