@@ -417,3 +417,27 @@ Web only: no migration, dependency, Nginx, `infra/` or AWS change (diff against 
 
 Rollback target: `1561f7c` on the host and in the bucket (no schema difference). Not tested: the new swipe and dock feel on a physical phone.
 
+## Quicker swipe release 70108dc deployed on 15 December 2026
+
+Source: Claude Code on the owner's Mac with the owner's `hostelmate` profile (staging account, plan FREE / ACTIVE); the owner asked for
+PR #57 to be merged and deployed and approved the install step. Every item below was observed directly in that session's command output.
+First release deployed from `main` (which now matches `chore/staging-readiness` plus PR #57). Web only at runtime: no migration,
+dependency, Nginx, `infra/` or AWS change. The diff against `17f7b07` also carries the test-only PRs #54 (`--no-wasm-code-gc` for test
+commands, including the `test` script in `apps/api/package.json`) and #55 (stream-cap test fix), which do not run on the host.
+
+- Commit `70108dc3e2a6610c9ef213c694bb0dd584de58fb` (`main`, merge of PR #57: release glide capped at 250 ms, stiffer paused-release
+  spring).
+- Tests on Node 24.22.3 from a clean worktree: **189/189** on the first run, with no V8 crash. PR CI passed. `npm ci`, `check:repo`,
+  `typecheck`, `build` passed. The HTTP smoke test was not run for this release.
+- Artifact SHA-256 `99d51f90ba8d2f5a60a13ee5bdcac68b59269957adca74f88defa28b5b0e3d08` (61 files), uploaded as
+  `releases/70108dc-20261215.tar.gz` (+ `.json`) and hash-verified on the host before unpacking.
+- Preflight (read-only): live `17f7b07`, 0 restarts; 15 of 15 migrations; S3 and local host configs identical.
+- Host: `host-install.py` switched `current` to `70108dc`, restarted the API (12:04:38 UTC) and reloaded Nginx; `nginx -t` passed.
+  Hashes of `nginx.conf`, the systemd unit and the app environment file identical before and after. Release ID updated in S3
+  `config/host.json` (versioned), the local private host config and `/etc/hostelmate/staging-config.json` (differed only in `releaseId`);
+  previous copies kept with a `17f7b07` suffix.
+- Checks: `/api/health` and `/api/ready` 200 `{"ok":true}`; `/` 200; plain HTTP 403; served `index.html`, both assets and `sw.js`
+  byte-identical to the build. About two minutes after the switch: API active, 0 restarts, 15 of 15 migrations (`015_push.sql`),
+  0 "Push worker failed" lines.
+- Rollback target: `17f7b07`. **Not verified:** how the quicker swipes feel on a physical phone.
+
