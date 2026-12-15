@@ -306,3 +306,16 @@ Deviations and leftovers:
   passed one-to-one tracking and native vertical scrolling. Temporary fixture was removed after testing.
 - Existing service active after rollout. Previous 0073f60 retained for rollback. No database or infrastructure changes.
 - Physical iPhone orientation recovery and swipe feel still require owner verification. GitHub CI was running during rollout.
+
+## Continuous page-motion release 49c1399 deployed on 15 December 2026
+
+- Owner confirmed rotation fix but requested the swipe behavior demonstrated in their Instagram recording.
+- Source 49c13993dc52eb38d6707eba43fdca0398726c49, PR #52 stacked on #51. No merge into main.
+- Artifact SHA-256 48a82b7085ed2daaca6d64dc6fbb3148aea7264b04fb8da72aa314facc78db67 verified on host.
+- Page state now commits at rest after one velocity-aware trajectory. Dock follows actual page position.
+- 183/183 tests, type checks, build, repository hygiene and HTTP/SSE/restart smoke passed locally.
+- WebKit/Chromium isolated Shell checks verified no page commitment while held past halfway or while
+  release motion is unfinished, then commitment at rest. Rotation, interruption, details and short cancellation
+  checks passed. Chromium touch tracking and native vertical scrolling passed.
+- Physical iPhone feel remains pending. CI was running during rollout.
+- Previous bbd062c retained for rollback. No database or infrastructure change.
