@@ -284,3 +284,38 @@ Deviations and leftovers:
 - S3 versioned host configuration and protected host configuration updated to the deployed release.
 - Previous c0a490a release retained for rollback. No database migrations or infrastructure changes.
 - Physical iPhone swipe feel remains pending. Reopen the Home Screen app or refresh to load the new bundle.
+
+## Outpass wording release 0073f60 deployed on 15 December 2026
+
+- Owner authorized staging deployment of PR #50. No merge to main.
+- Commit 0073f60f8b4a7613a59c2440789694eb3fcf8f95 changes the shared departed outpass card label to Outside.
+- Artifact SHA-256 634b9e90c2af7a5bf3b3f8a926f55fb43837ef1fa36e23c683081c512166fc18 verified on host.
+- Local build, type checks and repository hygiene passed. GitHub CI still running at deployment time.
+- Public shell and JS/CSS byte equality, worker byte equality, health and disabled diagnostic endpoints passed.
+- Existing service restarted successfully; previous aac0bef release retained for rollback.
+- Versioned S3 and protected host configuration release IDs updated. No database or infrastructure changes.
+- Physical iPhone confirmation of the new Outside label remains pending.
+
+## Rotation and swipe release bbd062c deployed on 15 December 2026
+
+- Source bbd062c10aec9ca6d669bbae21b23b507158ec10, PR #51 stacked on #50. No merge into main.
+- Artifact SHA-256 a806cca5ec0d257e4372a79c20c348c688ee038c6b10883a4f14fbe28f77c55d, verified on host.
+- 181/181 automated tests passed locally. Type checks, build, repository hygiene and HTTP/SSE/restart smoke passed.
+- Isolated Shell fixture passed WebKit/Chromium rotation cycles, stale viewport offset, held drag,
+  interrupted settling, short-drag cancellation and rotated details checks. Chromium touch dispatch
+  passed one-to-one tracking and native vertical scrolling. Temporary fixture was removed after testing.
+- Existing service active after rollout. Previous 0073f60 retained for rollback. No database or infrastructure changes.
+- Physical iPhone orientation recovery and swipe feel still require owner verification. GitHub CI was running during rollout.
+
+## Continuous page-motion release 49c1399 deployed on 15 December 2026
+
+- Owner confirmed rotation fix but requested the swipe behavior demonstrated in their Instagram recording.
+- Source 49c13993dc52eb38d6707eba43fdca0398726c49, PR #52 stacked on #51. No merge into main.
+- Artifact SHA-256 48a82b7085ed2daaca6d64dc6fbb3148aea7264b04fb8da72aa314facc78db67 verified on host.
+- Page state now commits at rest after one velocity-aware trajectory. Dock follows actual page position.
+- 183/183 tests, type checks, build, repository hygiene and HTTP/SSE/restart smoke passed locally.
+- WebKit/Chromium isolated Shell checks verified no page commitment while held past halfway or while
+  release motion is unfinished, then commitment at rest. Rotation, interruption, details and short cancellation
+  checks passed. Chromium touch tracking and native vertical scrolling passed.
+- Physical iPhone feel remains pending. CI was running during rollout.
+- Previous bbd062c retained for rollback. No database or infrastructure change.
