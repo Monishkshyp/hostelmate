@@ -99,7 +99,17 @@ export function Shell({children,renderPage,tab,tabs,onTab,profile,onProfile,titl
   el.style.transform=`translate3d(${x}px,0,0)`;
   pendingFinish.current=done??(()=>{});settlingElement.current=el;finishTimer.current=window.setTimeout(finish,duration+60);
  };
- const snapTo=(next:number)=>settle(track.current,-next*width());
+ // A tap on the dock (or the inbox bell) goes straight to that page, like a native tab bar: sliding the track there
+ // would sweep through every page in between. Only the dock pill moves.
+ const jumpTo=(next:number)=>{
+  if(next<0||next>=tabs.length)return;
+  heading.current=null;cancelAnimationFrame(frame.current);frame.current=0;cancelFinish();body.current?.removeAttribute('data-settling');
+  const x=-next*width();painted.current=x;
+  if(track.current){track.current.style.transition='none';track.current.style.transform=`translate3d(${x}px,0,0)`;}
+  selection(next,true);
+  const name=tabs[next];
+  if(current.current.tab!==name){completedTab.current=name;current.current.onTab(name);}
+ };
  const chooseTab=(next:number,velocity=0,since?:number)=>{
   if(next<0||next>=tabs.length)return;
   const name=tabs[next];heading.current=next;
@@ -143,7 +153,7 @@ export function Shell({children,renderPage,tab,tabs,onTab,profile,onProfile,titl
  useLayoutEffect(()=>{
   setCompact(false);
   if(completedTab.current===tab){completedTab.current=null;paint(-index*width());}
-  else{completedTab.current=null;snapTo(index);}
+  else{completedTab.current=null;jumpTo(index);}
   const focused=document.activeElement as HTMLElement|null;
   if(focused?.closest('.pager-panel[inert]'))focused.blur();
  },[tab]);
@@ -262,7 +272,7 @@ export function Shell({children,renderPage,tab,tabs,onTab,profile,onProfile,titl
     <nav ref={nav} className={`dock ${compact?'compact':''}`} aria-label={`${title} navigation`}
      onPointerDown={e=>{e.stopPropagation();start(e,'dock')}} onPointerMove={e=>{e.stopPropagation();move(e)}} onPointerUp={e=>{e.stopPropagation();end(e)}} onPointerCancel={e=>{e.stopPropagation();end(e,true)}} onLostPointerCapture={e=>{e.stopPropagation();captureLost(e)}}>
      <span className="dock-selection" aria-hidden="true" style={{width:`calc((100% - 12px) / ${tabs.length})`}}/>
-     {tabs.map((name,i)=><button key={name} aria-label={compact?`${name[0].toUpperCase()+name.slice(1)}, show all tabs`:name[0].toUpperCase()+name.slice(1)} className={`dock-button ${tab===name?'on':''}`} aria-current={tab===name?'page':undefined} onClick={()=>compact?setCompact(false):chooseTab(i)}><Icon name={name}/><span>{name[0].toUpperCase()+name.slice(1)}</span></button>)}
+     {tabs.map((name,i)=><button key={name} aria-label={compact?`${name[0].toUpperCase()+name.slice(1)}, show all tabs`:name[0].toUpperCase()+name.slice(1)} className={`dock-button ${tab===name?'on':''}`} aria-current={tab===name?'page':undefined} onClick={()=>compact?setCompact(false):jumpTo(i)}><Icon name={name}/><span>{name[0].toUpperCase()+name.slice(1)}</span></button>)}
     </nav>
    </div>
    {detail&&<div ref={layer} className="detail-layer" onTransitionEnd={e=>{if(e.target===layer.current&&settlingElement.current===layer.current&&e.propertyName==='transform')finish();}}><main className="main-scroll detail-scroll" aria-label={detail}><button className="back" onClick={closeDetail}><Icon name="back"/><span>{detail}</span></button><div className="page">{children}</div></main></div>}

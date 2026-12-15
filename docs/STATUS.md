@@ -1,5 +1,15 @@
 # Implementation status
 
+## Faster swipe settle and direct dock taps — 15 December 2026
+
+Owner feedback (screen recording): swipes felt slow, and tapping a dock icon slid through every page in between.
+- **Dock and bell taps** now switch straight to the chosen page, like a native tab bar; only the dock pill slides. Dragging along
+  the dock still scrubs through pages.
+- **Release motion** is quicker but still starts at the finger's speed and never overshoots: a flick now arrives in at most
+  340 ms (was 420 ms); a paused release settles in about 195 ms (was about 300 ms). Regression tests hold these limits.
+Checked in a phone-sized browser on a local copy (dock tap draws no in-between pages; swipes still land). Not yet on staging
+or a physical iPhone.
+
 ## Swipe glitch fixes — 15 December 2026
 
 Owner still saw glitches after 49c1399. Reproduced with real touch input (Chromium, phone size) and fixed on PR #52:
