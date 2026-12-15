@@ -1,5 +1,13 @@
 # Implementation status
 
+## Quicker page swipes — 15 December 2026
+
+After a swipe is released, pages now arrive about a quarter sooner (`apps/web/src/components/gesture.ts`):
+flick 338 → 250 ms, swipe 300 → 250 ms, paused release past half 196 → 154 ms, short drag back 188 → 146 ms. A normal
+flick may now pick up slightly (at most about a third above the release speed) so it can finish in 250 ms; fast flicks
+still only slow down, and nothing overshoots the page. `apps/web/test/gesture.test.ts` checks these bounds (189 tests).
+**Not deployed** and not yet tried on a physical phone.
+
 ## Test suite no longer aborts on the Node 24 WebAssembly bug — 15 December 2026
 
 API test files sometimes died with `# Fatal error in , line 0` / `Check failed: jit_page.has_value()` (6 of 40 CI attempts
