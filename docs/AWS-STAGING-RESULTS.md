@@ -369,3 +369,27 @@ Later:
   checks passed. Chromium touch tracking and native vertical scrolling passed.
 - Physical iPhone feel remains pending. CI was running during rollout.
 - Previous bbd062c retained for rollback. No database or infrastructure change.
+
+## Swipe glitch fix release 1561f7c deployed on 15 December 2026
+
+Source: Claude Code on the owner's Mac with the owner's `hostelmate` profile (staging account, plan FREE / ACTIVE); the owner approved
+the install step. Every item below was observed directly in that session's command output. Web only: no migration, dependency,
+Nginx, `infra/` or AWS change (diff against `49c1399`: `apps/web/src/components/Shell.tsx`, `gesture.ts`, the gesture test and docs).
+
+- Commit `1561f7c4b97602ce4d6ffec6c24c703e64cffd15` (`chore/staging-readiness`, merge of PR #49 with #50–#52: release kick,
+  slides undone by a touch, dock label lag). Node 24.22.3 from a clean worktree: tests **187/187** (0 skipped, no crash);
+  `npm ci`, `check:repo`, `typecheck`, `build` passed. The HTTP smoke test was not run for this release.
+- Artifact SHA-256 `2e4061c506429980ae52eb78642d061387e6151f99944a888718f931b29895cc` (61 files), uploaded as
+  `releases/1561f7c-20261215.tar.gz` (+ `.json`) and hash-verified on the host before unpacking.
+- Preflight (read-only): live `49c1399`, 0 restarts; 15 of 15 migrations. The operator's local private host config still named
+  `c0a490a` (the three releases in between were deployed another way); it differed from the live S3 config only in `releaseId`,
+  so the new config was built from the live S3 copy and the local copy brought up to date.
+- Host: `host-install.py` switched `current` to `1561f7c`, restarted the API (09:42:12 UTC) and reloaded Nginx; `nginx -t` passed.
+  Hashes of `nginx.conf`, the systemd unit and the app environment file identical before and after. Release ID updated in S3
+  `config/host.json` (versioned), the local private host config and `/etc/hostelmate/staging-config.json` (differed only in `releaseId`);
+  previous copies kept with a `49c1399` suffix.
+- Checks: `/api/health` and `/api/ready` 200 `{"ok":true}`; `/` 200; plain HTTP 403; served `index.html`, JS and CSS bundles and `sw.js`
+  byte-identical to the build; API active with 0 restarts at 09:44:04 UTC; `schema_migrations` still 15 of 15; 0 "Push worker failed" lines.
+
+Rollback target: `49c1399` on the host and in the bucket (no schema difference). Not tested: the swipe fixes on a physical phone.
+

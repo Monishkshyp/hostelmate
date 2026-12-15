@@ -11,7 +11,7 @@ Owner still saw glitches after 49c1399. Reproduced with real touch input (Chromi
 - **Dock label lag:** the bold label switched ~300 ms after the pill arrived; it now follows the pill.
 - A second flick during a slide moves one more page; a released swipe picks its page from the real track position; rotating
   mid-slide finishes at the destination instead of reverting.
-Not yet confirmed on a physical iPhone.
+Deployed to staging as 1561f7c on 15 December. Not yet confirmed on a physical iPhone.
 
 ## Continuous page completion — 15 December 2026
 
@@ -45,9 +45,11 @@ also pushed. 175/175 tests including an encrypt/decrypt round trip and VAPID sig
 
 ## Current state — 30 November 2026 (showcase day)
 
-Live staging runs release `c0a490a` (PR #46: the service worker takes over open apps at once; on top of PR #44's phone
-notifications; deployed 12 December 2026, see [AWS-STAGING-RESULTS.md](AWS-STAGING-RESULTS.md)) on the AWS Free plan, on top of PR #41's hostel-only bus drop and PR #39's bus
-module and phone-network 403 fix. Database migrations 001–015 are all applied. Automated tests: 175 pass. The bus module and the phone-network fix are not yet checked on a physical phone.
+Live staging runs release `1561f7c` (PRs #49–#52: swipe and rotation fixes, including the 15 December swipe glitch fixes above;
+on top of PR #46's service worker takeover and PR #44's phone notifications; deployed 15 December 2026, see
+[AWS-STAGING-RESULTS.md](AWS-STAGING-RESULTS.md)) on the AWS Free plan, on top of PR #41's hostel-only bus drop and PR #39's bus
+module and phone-network 403 fix. Database migrations 001–015 are all applied. Automated tests: 187 pass. The bus module, the
+phone-network fix and the swipe fixes are not yet checked on a physical phone (phone notifications were checked on an iPhone).
 The sections below are a dated log; where they disagree with this section, this section wins.
 
 Delivered since 29 November (PRs #28–#37, all merged into `chore/staging-readiness`, deployed by hand):
