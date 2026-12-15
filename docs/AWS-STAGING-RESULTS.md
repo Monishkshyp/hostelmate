@@ -284,3 +284,14 @@ Deviations and leftovers:
 - S3 versioned host configuration and protected host configuration updated to the deployed release.
 - Previous c0a490a release retained for rollback. No database migrations or infrastructure changes.
 - Physical iPhone swipe feel remains pending. Reopen the Home Screen app or refresh to load the new bundle.
+
+## Outpass wording release 0073f60 deployed on 15 December 2026
+
+- Owner authorized staging deployment of PR #50. No merge to main.
+- Commit 0073f60f8b4a7613a59c2440789694eb3fcf8f95 changes the shared departed outpass card label to Outside.
+- Artifact SHA-256 634b9e90c2af7a5bf3b3f8a926f55fb43837ef1fa36e23c683081c512166fc18 verified on host.
+- Local build, type checks and repository hygiene passed. GitHub CI still running at deployment time.
+- Public shell and JS/CSS byte equality, worker byte equality, health and disabled diagnostic endpoints passed.
+- Existing service restarted successfully; previous aac0bef release retained for rollback.
+- Versioned S3 and protected host configuration release IDs updated. No database or infrastructure changes.
+- Physical iPhone confirmation of the new Outside label remains pending.
