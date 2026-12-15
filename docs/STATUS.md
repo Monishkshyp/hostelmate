@@ -7,8 +7,10 @@ since 6 Dec), leaving 185–187/188. This was a V8 bug in every Node 24 release,
 open and close. Every test command now runs Node with `--no-wasm-code-gc`; no test was skipped or changed. Cause, upstream
 links and when to remove the flag are in [DECISIONS](DECISIONS.md#test-runner-and-the-node-24-webassembly-crash-15-december-2026).
 Checked: 10 local `node scripts/project.mjs test` runs on macOS with no V8 abort, and 11 CI runs (PR + 10 reruns on GitHub ubuntu), all green with no V8 abort. The crash never reproduced on
-this Mac without the flag either (16 runs), so the evidence comes from CI and upstream reports. Separate known flake, still open:
-`hardening.test.ts` "live-update streams are capped…" can get 200 instead of 429 (2 of 28 local suite runs). Not deployed.
+this Mac without the flag either (16 runs), so the evidence comes from CI and upstream reports. Separate flake, now fixed in the test:
+`hardening.test.ts` "live-update streams are capped…" could get 200 instead of 429 (2 of 28 local suite runs) because it dropped
+each fetch `Response`; Node cancels a garbage-collected response's body, closing a counted stream early. Forcing GC reproduced it
+every time; the test now keeps the responses until it ends and passes under forced GC. Server cap logic unchanged. Not deployed.
 
 ## Faster swipe settle and direct dock taps — 15 December 2026
 
