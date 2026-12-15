@@ -1,5 +1,18 @@
 # Implementation status
 
+## Swipe glitch fixes — 15 December 2026
+
+Owner still saw glitches after 49c1399. Reproduced with real touch input (Chromium, phone size) and fixed on PR #52:
+- **Kick after release:** the spring pulled the page to ~2.5x the finger's speed in one frame. Release now continues at exactly the
+  finger's speed and only slows down (ease-out glide; a slow release far from the page eases in from the finger's speed; spring kept
+  for paused or reversed releases). The glide clock starts at the last finger sample, so the first frame after release is not a pause.
+- **Slide undone by a touch:** tapping or starting a vertical scroll while a page was still sliding sent it back to the previous page
+  (and a scroll could leave it frozen half-way). Such a touch now lets the slide finish where it was heading.
+- **Dock label lag:** the bold label switched ~300 ms after the pill arrived; it now follows the pill.
+- A second flick during a slide moves one more page; a released swipe picks its page from the real track position; rotating
+  mid-slide finishes at the destination instead of reverting.
+Not yet confirmed on a physical iPhone.
+
 ## Continuous page completion — 15 December 2026
 
 Deployed as 49c1399, following the owner's Instagram reference recording. Page swipes now use one critically damped,

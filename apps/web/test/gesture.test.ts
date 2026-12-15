@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {pageTarget,dockTarget,boundedPosition,captureLossCancels,dockCompactState,dragVelocity,settleDuration,pageSpring} from '../src/components/gesture.ts';
+import {pageMotion,releaseTarget} from '../src/components/gesture.ts';
 
 test('paused page drags settle by distance and return when short',()=>{
  assert.equal(pageTarget(1,-70,390,0,4),1);
@@ -110,4 +111,40 @@ test('a return spring and interrupted trajectory stay continuous',()=>{
   const end=pageSpring(-380,-390,v,600);
   assert.ok(Math.abs(end.position+390)<.001);
  }
+});
+
+test('release motion toward the page starts at the finger speed, only slows down and never overshoots',()=>{
+ for(const [start,target,velocity] of [[-120,-390,-1.2],[-300,-390,-3],[-500,-390,1.5],[-200,0,2.5]] as const){
+  const at=pageMotion(start,target,velocity),first=at(0);
+  assert.ok(Math.abs(first.velocity-velocity)<1e-9,`starts at release speed ${velocity}`);
+  let last=first,t=0;
+  while(!last.done&&t<1000){t+=8;const next=at(t);
+   assert.ok(Math.abs(next.velocity)<=Math.abs(last.velocity)+1e-9,'never speeds up after release');
+   assert.ok((target-next.position)*(target-start)>=-1e-6,'never passes the page');last=next;}
+  assert.ok(last.done&&Math.abs(last.position-target)<1e-6&&t<=428,`arrives within about 420 ms (took ${t})`);
+ }
+});
+test('a paused release or one moving away uses the spring, which ends at rest on the page',()=>{
+ for(const [start,target,velocity] of [[-200,-390,0],[-200,-390,0.8],[-100,0,-0.1]] as const){
+  const at=pageMotion(start,target,velocity);let s=at(0);assert.ok(Math.abs(s.position-start)<1e-9);
+  let t=0;while(!s.done){t+=8;s=at(t);}assert.ok(Math.abs(s.position-target)<.3&&t<=600);
+ }
+});
+test('release target follows the real track position, including mid-slide',()=>{
+ const w=390,n=4;
+ assert.equal(releaseTarget(-120,w,-1.2,-120,n),1,'flick left goes to the next page');
+ assert.equal(releaseTarget(-120,w,0,-120,n),0,'paused short drag returns');
+ assert.equal(releaseTarget(-240,w,0,-240,n),1,'paused drag past half completes');
+ assert.equal(releaseTarget(-450,w,1.4,60,n),1,'flick right mid-slide stops at the page it passes');
+ assert.equal(releaseTarget(-150,w,1.2,-30,n),0,'reversed flick: the flick direction wins');
+ assert.equal(releaseTarget(-1200,w,-2,-30,n),3,'never past the last page');
+ assert.equal(releaseTarget(40,w,2,40,n),0,'never before the first page');
+ assert.equal(releaseTarget(-100,w,-1,-10,n),0,'tiny movement is not a flick');
+});
+test('a slow release far from the page starts at the finger speed and arrives without overshoot',()=>{
+ const start=-60,target=-390,velocity=-0.6,at=pageMotion(start,target,velocity);
+ assert.ok(Math.abs(at(0).velocity-velocity)<1e-9);
+ let prev=start,t=0,s=at(0);
+ while(!s.done){t+=4;s=at(t);assert.ok(s.position<=prev+1e-9,'keeps moving toward the page');assert.ok(s.position>=target-1e-9,'never passes it');prev=s.position;}
+ assert.ok(Math.abs(s.position-target)<1e-6&&Math.abs(s.velocity)<1e-6);
 });

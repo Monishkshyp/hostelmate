@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type PointerEvent as ReactPointerEvent } from 'react';
-import { boundedPosition, captureLossCancels, dockCompactState, dockTarget, pageTarget, dragVelocity, settleDuration, pageSpring } from './gesture';
+import { boundedPosition, captureLossCancels, dockCompactState, dockTarget, pageTarget, dragVelocity, settleDuration, pageMotion, releaseTarget } from './gesture';
 import { viewportLayout } from '../viewport';
 import { currentTheme, setTheme, type Theme } from '../theme';
 
@@ -38,7 +38,7 @@ export function Row({icon='chevron',title,sub,onClick,children,notice=false}:{ic
 }
 export function Empty({title,copy}:{title:string;copy:string}){return <div className="empty"><Icon name="check"/><h2>{title}</h2><p className="mute">{copy}</p></div>}
 export function Badge({status}:{status:string}){const good=['returned','returned_late','verified','verified_late'].includes(status);return <span className={`badge ${good?'green':status==='not_verified'?'red':'grey'}`}>{({returned:'Returned',returned_late:'Returned late',verified:'Verified',verified_late:'Verified late',not_verified:'Return not verified',on_leave:'On leave',staying_back:'Staying back',not_required:'Not required',outpass:'Outpass'} as any)[status]??status}</span>}
-type Gesture={id:number;kind:'pages'|'detail'|'dock';x:number;y:number;lastX:number;lastAt:number;velocity:number;axis:'pending'|'x'|'y';base:number;anchor:number;width:number;position:number;interrupted:boolean};
+type Gesture={id:number;kind:'pages'|'detail'|'dock';x:number;y:number;lastX:number;lastAt:number;velocity:number;axis:'pending'|'x'|'y';base:number;anchor:number;width:number;position:number;interrupted:boolean;resume:number|null};
 type ShellProps={children?:ReactNode;renderPage:(page:string)=>ReactNode;tab:string;tabs:string[];onTab:(t:string)=>void;profile:string;onProfile:()=>void;title?:string;detail?:string|null;onBack?:()=>void;unread?:number};
 
 export function Shell({children,renderPage,tab,tabs,onTab,profile,onProfile,title='Student',detail,onBack,unread=0}:ShellProps){
@@ -47,6 +47,8 @@ export function Shell({children,renderPage,tab,tabs,onTab,profile,onProfile,titl
  const gesture=useRef<Gesture|null>(null),suppressClick=useRef(false),scrolls=useRef(new Map<string,number>()),anchors=useRef(new Map<string,number>());
  const frame=useRef<number>(0),finishTimer=useRef<number>(0),pendingFinish=useRef<(()=>void)|null>(null),settlingElement=useRef<HTMLElement|null>(null),previousDetail=useRef<string|null>(null),painted=useRef(0);
  const completedTab=useRef<string|null>(null);
+ // The page an unfinished slide is heading to. Survives an interrupting touch so a tap or a scroll resumes it instead of undoing it.
+ const heading=useRef<number|null>(null);
  const current=useRef({tab,tabs,detail,onTab,onBack});current.current={tab,tabs,detail,onTab,onBack};
  const index=Math.max(0,tabs.indexOf(tab));
  const width=()=>viewport.current?.clientWidth??body.current?.clientWidth??1;
@@ -59,6 +61,8 @@ export function Shell({children,renderPage,tab,tabs,onTab,profile,onProfile,titl
  const finish=()=>{cancelAnimationFrame(frame.current);frame.current=0;const done=pendingFinish.current;cancelFinish();body.current?.removeAttribute('data-settling');done?.();};
  const selection=(fraction:number,animate=false)=>{
   const selected=nav.current?.querySelector<HTMLElement>('.dock-selection');if(!selected)return;
+  // The highlighted label follows the pill during motion instead of waiting for the page to come to rest.
+  const near=Math.round(fraction);nav.current!.querySelectorAll<HTMLElement>('.dock-button').forEach((b,i)=>b.classList.toggle('on',i===near));
   selected.style.transition=animate&&!reduced()?'transform 180ms cubic-bezier(.2,.75,.25,1)':'none';
   selected.style.transform=`translateX(${fraction*100}%)`;
  };
@@ -69,21 +73,20 @@ export function Shell({children,renderPage,tab,tabs,onTab,profile,onProfile,titl
  const freeze=(el:HTMLElement|null)=>{
   const x=readX(el);if(el){el.style.transition='none';el.style.transform=`translate3d(${x}px,0,0)`;}return x;
  };
- const settle=(el:HTMLElement|null,x:number,done?:()=>void,velocity=0)=>{
+ const settle=(el:HTMLElement|null,x:number,done?:()=>void,velocity=0,since?:number)=>{
   cancelAnimationFrame(frame.current);frame.current=0;cancelFinish();
   if(!el){done?.();return;}
   const start=freeze(el);
   if(reduced()||Math.abs(start-x)<.5){el.style.transform=`translate3d(${x}px,0,0)`;done?.();return;}
   body.current?.setAttribute('data-settling','true');
   if(el===track.current){
-   const began=performance.now(),w=width();
+   // Time runs from the last finger sample, so the first frame after release already moves at the finger's speed.
+   const began=Math.min(performance.now(),since??Infinity),w=width(),motion=pageMotion(start,x,velocity);
    pendingFinish.current=done??(()=>{});settlingElement.current=el;
    // One trajectory drives both pages and the dock. React commits the active page only at rest.
    const tick=(now:number)=>{
-    const state=pageSpring(start,x,velocity,now-began);
-    if(Math.abs(state.position-x)<.25&&Math.abs(state.velocity)<.01||now-began>=600){
-     paint(x,w);finish();return;
-    }
+    const state=motion(now-began);
+    if(state.done){paint(x,w);finish();return;}
     paint(state.position,w);frame.current=requestAnimationFrame(tick);
    };
    frame.current=requestAnimationFrame(tick);
@@ -97,12 +100,13 @@ export function Shell({children,renderPage,tab,tabs,onTab,profile,onProfile,titl
   pendingFinish.current=done??(()=>{});settlingElement.current=el;finishTimer.current=window.setTimeout(finish,duration+60);
  };
  const snapTo=(next:number)=>settle(track.current,-next*width());
- const chooseTab=(next:number,velocity=0)=>{
+ const chooseTab=(next:number,velocity=0,since?:number)=>{
   if(next<0||next>=tabs.length)return;
-  const name=tabs[next];
+  const name=tabs[next];heading.current=next;
   settle(track.current,-next*width(),()=>{
+   heading.current=null;
    if(current.current.tab!==name){completedTab.current=name;current.current.onTab(name);}
-  },velocity);
+  },velocity,since);
  };
  const closeDetail=()=>settle(layer.current,width(),()=>current.current.onBack?.());
 
@@ -154,8 +158,13 @@ export function Shell({children,renderPage,tab,tabs,onTab,profile,onProfile,titl
   let lastWidth=width();
   const observer=new ResizeObserver(()=>{
    const w=width();if(Math.abs(w-lastWidth)<1)return;lastWidth=w;
+   const headed=heading.current;heading.current=null;
    gesture.current=null;cancelAnimationFrame(frame.current);frame.current=0;cancelFinish();body.current?.removeAttribute('data-dragging');body.current?.removeAttribute('data-settling');setCompact(false);
-   if(track.current)track.current.style.transition='none';paint(-Math.max(0,current.current.tabs.indexOf(current.current.tab))*w);
+   const {tabs:names,tab:active,onTab:select}=current.current;
+   if(track.current)track.current.style.transition='none';
+   // A rotation during a slide finishes it at its destination rather than undoing it.
+   if(headed!==null&&names[headed]&&names[headed]!==active){paint(-headed*w);completedTab.current=names[headed];select(names[headed]);}
+   else paint(-Math.max(0,names.indexOf(active))*w);
    if(layer.current){layer.current.style.transition='none';layer.current.style.transform='translate3d(0,0,0)';}
   });
   if(viewport.current)observer.observe(viewport.current);
@@ -172,17 +181,18 @@ export function Shell({children,renderPage,tab,tabs,onTab,profile,onProfile,titl
   if(kind==='dock'&&compact)return;
   const selectedText=window.getSelection();
   if(selectedText&&!selectedText.isCollapsed&&selectedText.containsNode(target,true))return;
-  const w=width(),interrupted=kind!=='detail'&&!!pendingFinish.current;
+  const w=width(),interrupted=kind!=='detail'&&!!pendingFinish.current&&settlingElement.current===track.current;
+  const resume=interrupted?heading.current:null;
   const base=interrupted?freeze(track.current):readX(kind==='detail'?layer.current:track.current);
   if(interrupted){cancelFinish();body.current?.removeAttribute('data-settling');selection(-base/w);}
-  gesture.current={id:e.pointerId,kind,x:e.clientX,y:e.clientY,lastX:e.clientX,lastAt:performance.now(),velocity:0,axis:'pending',base,anchor:Math.max(0,Math.min(tabs.length-1,Math.round(-base/w))),width:w,position:base,interrupted};
+  gesture.current={id:e.pointerId,kind,x:e.clientX,y:e.clientY,lastX:e.clientX,lastAt:performance.now(),velocity:0,axis:'pending',base,anchor:Math.max(0,Math.min(tabs.length-1,Math.round(-base/w))),width:w,position:base,interrupted,resume};
  };
  const move=(e:ReactPointerEvent<HTMLElement>)=>{
   const g=gesture.current;if(!g||g.id!==e.pointerId)return;
   const dx=e.clientX-g.x,dy=e.clientY-g.y;
   if(g.axis==='pending'){
    if(Math.max(Math.abs(dx),Math.abs(dy))<5)return;
-   if(Math.abs(dy)>Math.abs(dx)*1.05){g.axis='y';return;}
+   if(Math.abs(dy)>Math.abs(dx)*1.05){g.axis='y';if(g.interrupted){g.interrupted=false;resumeSlide(g);}return;}
    if(Math.abs(dx)<=Math.abs(dy)*1.05)return;
    g.axis='x';cancelFinish();g.base=freeze(g.kind==='detail'?layer.current:track.current);
    g.anchor=Math.max(0,Math.min(tabs.length-1,Math.round(-g.base/g.width)));
@@ -208,9 +218,10 @@ export function Shell({children,renderPage,tab,tabs,onTab,profile,onProfile,titl
  };
  const end=(e:ReactPointerEvent<HTMLElement>,cancelled=false)=>{
   const g=gesture.current;if(!g||g.id!==e.pointerId)return;
-  gesture.current=null;cancelAnimationFrame(frame.current);frame.current=0;body.current?.removeAttribute('data-dragging');
+  // Only a horizontal drag owns the animation frame; otherwise it may belong to a slide that this touch resumed.
+  gesture.current=null;if(g.axis==='x'){cancelAnimationFrame(frame.current);frame.current=0;}body.current?.removeAttribute('data-dragging');
   if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId);
-  if(g.axis!=='x'){if(g.interrupted)snapTo(Math.max(0,tabs.indexOf(current.current.tab)));return;}
+  if(g.axis!=='x'){if(g.interrupted)resumeSlide(g);return;}
   const velocity=performance.now()-g.lastAt>90?0:g.velocity;
   if(g.kind==='detail'){
    if(layer.current)layer.current.style.transform=`translate3d(${g.position}px,0,0)`;
@@ -218,10 +229,14 @@ export function Shell({children,renderPage,tab,tabs,onTab,profile,onProfile,titl
    if(complete)closeDetail();else settle(layer.current,0);
   }else{
    paint(g.position);
-   const target=cancelled?Math.max(0,tabs.indexOf(current.current.tab)):g.kind==='dock'?dockTarget(g.anchor,-g.position/g.width,tabs.length):pageTarget(g.anchor,g.position+g.anchor*g.width,g.width,velocity,tabs.length);
-   chooseTab(target,cancelled||g.kind==='dock'?0:velocity);
+   let target=cancelled?(g.resume??Math.max(0,tabs.indexOf(current.current.tab))):g.kind==='dock'?dockTarget(g.anchor,-g.position/g.width,tabs.length):releaseTarget(g.position,g.width,velocity,g.position-g.base,tabs.length);
+   // A second flick in the same direction while a slide is still running adds one more page.
+   if(!cancelled&&g.kind==='pages'&&g.resume!==null&&target===g.resume&&Math.abs(velocity)>=.35&&Math.sign(-velocity)===Math.sign(g.resume+g.position/g.width))target=Math.max(0,Math.min(tabs.length-1,g.resume+Math.sign(-velocity)));
+   chooseTab(target,cancelled||g.kind==='dock'?0:velocity,velocity?g.lastAt:undefined);
   }
  };
+ // A touch that stopped a slide but did not become a horizontal drag (a tap, a vertical scroll) lets the slide carry on.
+ const resumeSlide=(g:Gesture)=>chooseTab(g.resume??Math.max(0,Math.min(tabs.length-1,Math.round(-readX(track.current)/g.width))));
  const captureLost=(e:ReactPointerEvent<HTMLElement>)=>{
   // Ignore a child's implicit touch capture being transferred to this owner.
   if(captureLossCancels(e.target,e.currentTarget,e.pointerId,gesture.current?.id,e.currentTarget.hasPointerCapture(e.pointerId)))end(e,true);
