@@ -240,8 +240,10 @@ test('live-update streams are capped per session and per account',async t=>{
  await db.query('INSERT INTO accounts(email,role,student_id,hostel_id,email_verified_at,password_hash) SELECT email,role,student_id,hostel_id,now(),$1 FROM approved_accounts WHERE email=$2',[await hashPassword(PW),'alex@example.com']);
  const address=app.server.address();assert.ok(address&&typeof address!=='string');
  const sessions:string[]=[];for(let i=0;i<3;i++){const r=await app.inject({method:'POST',url:'/api/auth/login',remoteAddress:'192.0.2.'+(100+i),headers:await proof(app),payload:{email:'alex@example.com',password:PW}});assert.equal(r.statusCode,200);sessions.push(String(r.headers['set-cookie']).split(';')[0]);}
- const aborts:AbortController[]=[];t.after(()=>aborts.forEach(a=>a.abort()));
- const open=async(cookie:string)=>{const c=new AbortController();aborts.push(c);return fetch(`http://127.0.0.1:${address.port}/api/stream`,{headers:{cookie},signal:c.signal});};
+ // Keep every Response reachable until the test ends: Node's fetch cancels the body of a garbage-collected Response,
+ // which would close a counted stream early and let a request that should hit the cap get 200.
+ const aborts:AbortController[]=[],held:Response[]=[];t.after(()=>{aborts.forEach(a=>a.abort());held.length=0;});
+ const open=async(cookie:string)=>{const c=new AbortController();aborts.push(c);const r=await fetch(`http://127.0.0.1:${address.port}/api/stream`,{headers:{cookie},signal:c.signal});held.push(r);return r;};
  for(let i=0;i<3;i++)assert.equal((await open(sessions[0])).status,200);
  assert.equal((await open(sessions[0])).status,429,'per-session cap');
  for(let i=0;i<3;i++)assert.equal((await open(sessions[1])).status,200);
