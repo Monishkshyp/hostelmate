@@ -393,3 +393,27 @@ Nginx, `infra/` or AWS change (diff against `49c1399`: `apps/web/src/components/
 
 Rollback target: `49c1399` on the host and in the bucket (no schema difference). Not tested: the swipe fixes on a physical phone.
 
+## Swipe speed and dock tap release 17f7b07 deployed on 15 December 2026
+
+Source: Claude Code on the owner's Mac with the owner's `hostelmate` profile (staging account, plan FREE / ACTIVE); the owner asked for
+PR #53 to be merged and deployed and approved the install step. Every item below was observed directly in that session's command output.
+Web only: no migration, dependency, Nginx, `infra/` or AWS change (diff against `1561f7c`: `Shell.tsx`, `gesture.ts`, the gesture test, STATUS).
+
+- Commit `17f7b07a25dae961fcaf3a093f958ff1ba780c9e` (`chore/staging-readiness`, merge of PR #53: dock and bell taps switch straight to
+  the page; release glide capped at 340 ms, stiffer settle spring). Its tree is identical to the tested PR commit `645c7ef`.
+- Tests on Node 24.22.3 from a clean worktree: the first full run hit the intermittent V8 crash (`Check failed: end > addr`) in the
+  unchanged `transport.test.ts`; two further full runs passed **188/188** and that file passed alone. PR CI likewise crashed once
+  (`jit_page.has_value()`, in `otp.test.ts`) and passed on rerun. `npm ci`, `check:repo`, `typecheck`, `build` passed. The HTTP smoke
+  test was not run for this release.
+- Artifact SHA-256 `a112fce243e551f40196f2c1168b096a848934c956752c9eca503e199cc4b608` (61 files), uploaded as
+  `releases/17f7b07-20261215.tar.gz` (+ `.json`) and hash-verified on the host before unpacking.
+- Preflight (read-only): live `1561f7c`, 0 restarts; 15 of 15 migrations; S3 and local host configs identical.
+- Host: `host-install.py` switched `current` to `17f7b07`, restarted the API (10:07:15 UTC) and reloaded Nginx; `nginx -t` passed.
+  Hashes of `nginx.conf`, the systemd unit and the app environment file identical before and after. Release ID updated in S3
+  `config/host.json` (versioned), the local private host config and `/etc/hostelmate/staging-config.json` (differed only in `releaseId`);
+  previous copies kept with a `1561f7c` suffix.
+- Checks: `/api/health` and `/api/ready` 200 `{"ok":true}`; `/` 200; plain HTTP 403; served `index.html`, JS and CSS bundles and `sw.js`
+  byte-identical to the build; API active with 0 restarts at 10:09:08 UTC; `schema_migrations` still 15 of 15; 0 "Push worker failed" lines.
+
+Rollback target: `1561f7c` on the host and in the bucket (no schema difference). Not tested: the new swipe and dock feel on a physical phone.
+

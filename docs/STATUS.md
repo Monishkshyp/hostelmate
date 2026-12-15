@@ -7,8 +7,8 @@ Owner feedback (screen recording): swipes felt slow, and tapping a dock icon sli
   the dock still scrubs through pages.
 - **Release motion** is quicker but still starts at the finger's speed and never overshoots: a flick now arrives in at most
   340 ms (was 420 ms); a paused release settles in about 195 ms (was about 300 ms). Regression tests hold these limits.
-Checked in a phone-sized browser on a local copy (dock tap draws no in-between pages; swipes still land). Not yet on staging
-or a physical iPhone.
+Checked in a phone-sized browser on a local copy (dock tap draws no in-between pages; swipes still land). Deployed to staging as
+17f7b07 on 15 December (PR #53). Not yet confirmed on a physical iPhone.
 
 ## Swipe glitch fixes — 15 December 2026
 
@@ -55,10 +55,10 @@ also pushed. 175/175 tests including an encrypt/decrypt round trip and VAPID sig
 
 ## Current state — 30 November 2026 (showcase day)
 
-Live staging runs release `1561f7c` (PRs #49–#52: swipe and rotation fixes, including the 15 December swipe glitch fixes above;
+Live staging runs release `17f7b07` (PR #53: faster swipe settle and direct dock taps; on top of PRs #49–#52's swipe and rotation fixes;
 on top of PR #46's service worker takeover and PR #44's phone notifications; deployed 15 December 2026, see
 [AWS-STAGING-RESULTS.md](AWS-STAGING-RESULTS.md)) on the AWS Free plan, on top of PR #41's hostel-only bus drop and PR #39's bus
-module and phone-network 403 fix. Database migrations 001–015 are all applied. Automated tests: 187 pass. The bus module, the
+module and phone-network 403 fix. Database migrations 001–015 are all applied. Automated tests: 188 pass. The bus module, the
 phone-network fix and the swipe fixes are not yet checked on a physical phone (phone notifications were checked on an iPhone).
 The sections below are a dated log; where they disagree with this section, this section wins.
 
