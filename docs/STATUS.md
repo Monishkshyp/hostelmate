@@ -6,7 +6,7 @@ After a swipe is released, pages now arrive about a quarter sooner (`apps/web/sr
 flick 338 → 250 ms, swipe 300 → 250 ms, paused release past half 196 → 154 ms, short drag back 188 → 146 ms. A normal
 flick may now pick up slightly (at most about a third above the release speed) so it can finish in 250 ms; fast flicks
 still only slow down, and nothing overshoots the page. `apps/web/test/gesture.test.ts` checks these bounds (189 tests).
-**Not deployed** and not yet tried on a physical phone.
+Deployed to staging as `70108dc` on 15 December (PR #57). Not yet tried on a physical phone.
 
 ## Test suite no longer aborts on the Node 24 WebAssembly bug — 15 December 2026
 
@@ -75,10 +75,10 @@ also pushed. 175/175 tests including an encrypt/decrypt round trip and VAPID sig
 
 ## Current state — 30 November 2026 (showcase day)
 
-Live staging runs release `17f7b07` (PR #53: faster swipe settle and direct dock taps; on top of PRs #49–#52's swipe and rotation fixes;
+Live staging runs release `70108dc` (`main`, PR #57: quicker page swipes; on top of PR #53's direct dock taps and PRs #49–#52's swipe and rotation fixes;
 on top of PR #46's service worker takeover and PR #44's phone notifications; deployed 15 December 2026, see
 [AWS-STAGING-RESULTS.md](AWS-STAGING-RESULTS.md)) on the AWS Free plan, on top of PR #41's hostel-only bus drop and PR #39's bus
-module and phone-network 403 fix. Database migrations 001–015 are all applied. Automated tests: 188 pass. The bus module, the
+module and phone-network 403 fix. Database migrations 001–015 are all applied. Automated tests: 189 pass. The bus module, the
 phone-network fix and the swipe fixes are not yet checked on a physical phone (phone notifications were checked on an iPhone).
 The sections below are a dated log; where they disagree with this section, this section wins.
 
