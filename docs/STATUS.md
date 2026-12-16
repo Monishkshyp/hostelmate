@@ -207,8 +207,9 @@ are now built and live on staging (issues #1, #2 and #3 are closed). What is sti
    substitute.
 4. **Before real students use it (issue #5).** Production deployment is not verified. Staging runs on AWS with HTTPS and a private
    PostgreSQL database, but still needs:
-   - client-IP attribution: corrected and checked from a hotspot and an AWS host on 29 November; the home Wi-Fi recheck and
-     behaviour with many students behind one shared campus IP are still pending;
+   - client-IP attribution: corrected and checked from a hotspot and an AWS host on 29 November, and from home Wi-Fi over IPv4 and
+     IPv6 on 16 December (all forged headers refused; see CLIENT-IP-CHECK.md); a phone on mobile data and behaviour with many
+     students behind one shared campus IP are still pending;
    - email: SES is in sandbox mode, so delivery to arbitrary student inboxes and a proper sender domain are unconfirmed;
    - production-equivalent load (1,000–2,000 users) and recovery checks, and a full security review;
    - backups: staging has a one-day RDS automatic backup only; production retention and a restore drill are not designed or
