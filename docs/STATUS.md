@@ -194,16 +194,27 @@ send queue and announcement correction workflow are still pending.
 
 ## Remaining
 
-1. Outpass creation/approval/card verification/departure/return and 7:30 PM / 9 PM rules; food-collection logging.
-2. Complaints, service contacts and their guard actions.
-3. College source import/connection, hostel/year transfers, graduation and biometric provisioning/deletion.
-4. Real email, Google sign-in, OS push notifications, durable mess queue and announcement corrections.
-5. Real fingerprint/card hardware; PIN remains a shareable demo substitute.
-6. Production deployment is not verified. Staging runs on AWS with HTTPS and a private PostgreSQL database,
-   but still needs client-IP attribution diagnosis, SES inbox confirmation, production-equivalent load/recovery
-   checks and a full security review before real students use it.
-7. A staging-only one-day RDS automatic backup is configured. Production backup retention and a restore drill
-   remain to be designed and verified; the private GitHub remote backs up source only.
+Refreshed 16 December 2026 against the code, the migrations applied on staging (001–015) and the GitHub issues. The earlier list
+named outpasses, complaints and service contacts, OS push, the durable mess queue and announcement corrections as missing; those
+are now built and live on staging (issues #1, #2 and #3 are closed). What is still open:
+
+1. **Physical-phone checks.** Not yet confirmed on a real phone: the quicker swipes and direct dock taps (70108dc), the bus module,
+   the phone-network 403 fix and the outpass form. Phone notifications are verified on an iPhone only; Android is untried.
+2. **Features not built.** Food-collection logging; Google sign-in; college source import/connection, approved roster updates,
+   hostel/year transfers, graduation and biometric provisioning/deletion (issue #4). Service contacts are demo placeholders until
+   the college supplies real ones, which stay outside Git.
+3. **Gate hardware (issue #6).** Real fingerprint/card hardware and offline identification; the PIN remains a shareable demo
+   substitute.
+4. **Before real students use it (issue #5).** Production deployment is not verified. Staging runs on AWS with HTTPS and a private
+   PostgreSQL database, but still needs:
+   - client-IP attribution: corrected and checked from a hotspot and an AWS host on 29 November; the home Wi-Fi recheck and
+     behaviour with many students behind one shared campus IP are still pending;
+   - email: SES is in sandbox mode, so delivery to arbitrary student inboxes and a proper sender domain are unconfirmed;
+   - production-equivalent load (1,000–2,000 users) and recovery checks, and a full security review;
+   - backups: staging has a one-day RDS automatic backup only; production retention and a restore drill are not designed or
+     verified. The private GitHub remote backs up source only.
+5. **Smaller clean-ups.** Remove the old enrolment-code endpoints (below); live event delivery is in-process and supports one API
+   instance only.
 
 The old student-generated enrolment-code endpoints remain for compatibility with the inherited test slice;
 they are not exposed by the current UI. Remove them after the new workflow replaces all old callers.
