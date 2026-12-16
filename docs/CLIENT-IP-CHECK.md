@@ -64,3 +64,23 @@ the installer's Nginx only understood `[IPv6]:port`, and AWS does not document w
 An unbracketed `2401:...:port` made the viewer address unreadable, so the request was treated as private and refused.
 The installer now extracts the address itself (IPv4, `[IPv6]:port` and unbracketed `IPv6:port`), still requires the private ALB peer,
 and `test-proxy.py` covers all three. **Staging must be redeployed (host install) and rechecked from a phone on mobile data.**
+
+## Home Wi-Fi recheck — 16 December 2026
+
+Release `70108dc` (includes the 6 December IPv6 parsing fix). The probe was enabled with a one-time 48-character key (delivered
+through a temporary S3 object whose only version was deleted at once; never on a command line or in chat), checked from the
+owner's Mac on home Wi-Fi, then removed.
+
+- **Home Wi-Fi, IPv4: PASS.** Two independent public-IP services agreed, and the app's `req.ip` matched them.
+- **Home Wi-Fi, IPv6: PASS.** The app's `req.ip` matched an independent IPv6 public-IP check, so CloudFront's unbracketed or
+  bracketed IPv6 viewer address is parsed correctly on the live path.
+- **Forged headers: PASS on both families.** Forged `X-Forwarded-For` (IPv4 and IPv6), `X-Real-IP`, `Forwarded` and
+  `CloudFront-Viewer-Address` (IPv4 and IPv6) never replaced the real address: 12 of 12 attempts.
+- **Second network: not run.** The owner chose to skip the iPhone-hotspot-on-mobile-data run, so this session did not compare two
+  networks, and mobile-data access after the IPv6 fix is still unconfirmed. The 29 November hotspot and AWS-host runs passed before
+  that fix.
+- Removed: the key line deleted (environment file byte-identical to before, mode 600), API restarted (0 restarts since), keyed and
+  unkeyed probe both 404; health, ready and CSRF 200; local key files deleted. No addresses or key were recorded.
+
+Still open: a phone on mobile data, and behaviour with many students behind one shared campus IP (per-IP quotas would be shared).
+
