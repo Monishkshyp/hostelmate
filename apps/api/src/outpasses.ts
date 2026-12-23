@@ -42,7 +42,7 @@ export async function openOutpass(q: Q, studentId: string, hostelId: string, now
   return (await q.query(`SELECT * FROM outpasses WHERE student_id=$1 AND hostel_id=$2
     AND (status='departed' OR (status='created' AND planned_in>$3 AND ${cutoffSql}>=$3)) LIMIT 1`, [studentId,hostelId,now.toISOString()])).rows[0];
 }
-export async function createOutpass(db: Db, studentId: string, accountId: string, b: any, now: Date, readNow?:(q:Q)=>Promise<Date>) {
+export async function createOutpass(db: Pick<Db,'tx'>, studentId: string, accountId: string, b: any, now: Date, readNow?:(q:Q)=>Promise<Date>) {
   if (!b || typeof b !== 'object') fail(400,'bad_outpass','Enter the outpass details.');
   const clientId = text(b.clientId,'request ID',64);
   if (!/^[A-Za-z0-9_-]{8,64}$/.test(clientId)) fail(400,'bad_outpass','Missing request ID.');
@@ -80,7 +80,7 @@ export async function createOutpass(db: Db, studentId: string, accountId: string
     return {duplicate:false,outpass:outpassDto(p,now)};
   });
 }
-export async function cancelOutpass(db: Db, studentId: string, accountId: string, id: string, now: Date) {
+export async function cancelOutpass(db: Pick<Db,'tx'>, studentId: string, accountId: string, id: string, now: Date) {
   if(!validId(id))fail(400,'bad_id','Invalid outpass.');
   return db.tx(async q=>{
     await q.query('SELECT id FROM students WHERE id=$1 FOR UPDATE',[studentId]);

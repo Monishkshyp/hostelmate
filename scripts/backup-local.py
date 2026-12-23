@@ -13,7 +13,12 @@ local=ROOT/'.local'
 if not (local/'pgdata').exists():raise SystemExit('No local database to back up.')
 a.directory.mkdir(parents=True,mode=0o700,exist_ok=True)
 out=a.directory/f"hostelmate-data-{datetime.datetime.now().strftime('%Y%m%d-%H%M%S')}.tar.gz"
-with tarfile.open(out,'x:gz') as archive:
-    for name in ['pgdata','dev-secret','kiosk-keys.json']:
-        if (local/name).exists():archive.add(local/name,arcname=name)
-out.chmod(0o600);print(out)
+# Create the file private (0600) before any database or secret bytes are written; remove it if anything fails.
+fd=os.open(out,os.O_WRONLY|os.O_CREAT|os.O_EXCL|getattr(os,'O_NOFOLLOW',0),0o600)
+try:
+    with os.fdopen(fd,'wb') as raw, tarfile.open(fileobj=raw,mode='w:gz') as archive:
+        for name in ['pgdata','dev-secret','kiosk-keys.json']:
+            if (local/name).exists():archive.add(local/name,arcname=name)
+except BaseException:
+    out.unlink(missing_ok=True);raise
+print(out)

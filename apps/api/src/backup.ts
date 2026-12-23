@@ -3,7 +3,7 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import crypto from 'node:crypto';
-import {Readable,Transform} from 'node:stream';
+import {Readable,Transform,Writable} from 'node:stream';
 import {pipeline} from 'node:stream/promises';
 import {spawn} from 'node:child_process';
 import {create,list,extract} from 'tar';
@@ -13,9 +13,14 @@ const MAX_ARCHIVE=4*1024**3;
 type Kind='pglite'|'postgres';
 export function createBackupKey(file:string){fs.writeFileSync(file,crypto.randomBytes(32),{mode:0o600,flag:'wx'});}
 export function readBackupKey(file:string){
- const stat=fs.lstatSync(file);
- if(!stat.isFile()||stat.isSymbolicLink()||(stat.mode&0o077)!==0||(process.getuid&&stat.uid!==process.getuid()))throw new Error('Backup key must be an owned regular file with mode 0600');
- const key=fs.readFileSync(file);if(key.length!==32)throw new Error('Backup key must contain exactly 32 random bytes');return key;
+ // Check and read the same open file (no symlink at the end), so the file that passed the checks is the one read.
+ let fd:number;
+ try{fd=fs.openSync(file,fs.constants.O_RDONLY|(fs.constants.O_NOFOLLOW??0));}catch{throw new Error('Backup key must be an owned regular file with mode 0600');}
+ try{
+  const stat=fs.fstatSync(fd);
+  if(!stat.isFile()||(stat.mode&0o077)!==0||(process.getuid&&stat.uid!==process.getuid())||stat.size!==32)throw new Error('Backup key must be an owned regular file with mode 0600 holding exactly 32 random bytes');
+  const key=Buffer.alloc(32);if(fs.readSync(fd,key,0,32,0)!==32)throw new Error('Backup key must contain exactly 32 random bytes');return key;
+ }finally{fs.closeSync(fd);}
 }
 /** Write only ciphertext; publish output exclusively, after the complete source succeeded. */
 export async function encryptBackup(source:Readable,output:string,key:Buffer,kind:Kind){
@@ -23,13 +28,26 @@ export async function encryptBackup(source:Readable,output:string,key:Buffer,kin
  const header=Buffer.concat([MAGIC,length,metadata]),cipher=crypto.createCipheriv('aes-256-gcm',key,nonce);cipher.setAAD(header);
  const temp=output+'.partial-'+crypto.randomUUID();
  try{
-  await fsp.writeFile(temp,header,{mode:0o600,flag:'wx'});
-  let bytes=header.length+16;const bound=new Transform({transform(chunk,_encoding,next){bytes+=chunk.length;next(bytes>MAX_ARCHIVE?new Error('Archive exceeds the supported 4 GiB limit'):null,chunk);}});
-  await pipeline(source,bound,cipher,fs.createWriteStream(temp,{flags:'a',mode:0o600}));
-  await fsp.appendFile(temp,cipher.getAuthTag());
-  const handle=await fsp.open(temp,'r+');try{await handle.sync();}finally{await handle.close();}
+  // One descriptor, created exclusively, carries the header, the stream, the tag and the sync, so a replaced
+  // directory entry cannot redirect any of the writes.
+  let written:{ino:number;dev:number};
+  const handle=await fsp.open(temp,fs.constants.O_WRONLY|fs.constants.O_CREAT|fs.constants.O_EXCL|(fs.constants.O_NOFOLLOW??0),0o600);
+  try{
+   await handle.write(header,0,header.length,0);
+   let bytes=header.length+16;const bound=new Transform({transform(chunk,_encoding,next){bytes+=chunk.length;next(bytes>MAX_ARCHIVE?new Error('Archive exceeds the supported 4 GiB limit'):null,chunk);}});
+   let at=header.length;
+   const writeAll=async(chunk:Buffer)=>{let done=0;while(done<chunk.length){const {bytesWritten}=await handle.write(chunk,done,chunk.length-done,at);if(!bytesWritten)throw new Error('Backup write made no progress');done+=bytesWritten;at+=bytesWritten;}};
+   await pipeline(source,bound,cipher,new Writable({write(chunk,_encoding,next){writeAll(chunk).then(()=>next(),next);}}));
+   await writeAll(cipher.getAuthTag());
+   await handle.sync();
+   const mine=await handle.stat(),entry=await fsp.lstat(temp);
+   if(!entry.isFile()||entry.ino!==mine.ino||entry.dev!==mine.dev)throw new Error('The backup file was replaced while it was being written');
+   written=mine;
+  }finally{await handle.close();}
   // Hard-link publication cannot overwrite an existing backup, unlike rename on POSIX.
   await fsp.link(temp,output);
+  const published=await fsp.lstat(output);
+  if(published.ino!==written!.ino||published.dev!==written!.dev)throw new Error('The published backup does not match the file that was written');
   return {kind,createdAt:JSON.parse(metadata.toString()).createdAt,bytes:(await fsp.stat(output)).size};
  }finally{await fsp.rm(temp,{force:true});}
 }
