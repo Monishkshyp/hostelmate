@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import type {Db,Q} from './db.ts';
+import {validSession} from './sessionSecurity.ts';
 
 /**
  * Phone notifications over Web Push (no third-party account). Every in-app notice is also queued for the
@@ -36,6 +37,9 @@ export function validSubscription(s:any):PushTarget|null{
 }
 
 export async function saveSubscription(q:Q,p:{accountId:string;sessionId:string;target:PushTarget;now:Date}){
+ // A phone moving to another account or sign-in must never receive notices queued for the previous one.
+ await q.query(`DELETE FROM push_outbox WHERE subscription_id IN (SELECT id FROM push_subscriptions WHERE endpoint=$1 AND (account_id<>$2 OR session_id<>$3))`,
+  [p.target.endpoint,p.accountId,p.sessionId]);
  await q.query(`INSERT INTO push_subscriptions(account_id,session_id,endpoint,p256dh,auth,created_at) VALUES($1,$2,$3,$4,$5,$6)
   ON CONFLICT(endpoint) DO UPDATE SET account_id=EXCLUDED.account_id,session_id=EXCLUDED.session_id,p256dh=EXCLUDED.p256dh,auth=EXCLUDED.auth,failures=0`,
   [p.accountId,p.sessionId,p.target.endpoint,p.target.p256dh,p.target.auth,p.now.toISOString()]);
@@ -45,21 +49,27 @@ export async function saveSubscription(q:Q,p:{accountId:string;sessionId:string;
 export const removeSubscription=(q:Q,accountId:string,endpoint:string)=>q.query('DELETE FROM push_subscriptions WHERE account_id=$1 AND endpoint=$2',[accountId,endpoint]);
 export const removeSessionSubscriptions=(q:Q,sessionId:string)=>q.query('DELETE FROM push_subscriptions WHERE session_id=$1',[sessionId]);
 
-const LIVE=`JOIN sessions se ON se.id=s.session_id AND se.revoked_at IS NULL AND se.expires_at>clock_timestamp()`;
+// The same sign-in rule the rest of the app uses (revoked, absolute and idle limits, account still approved),
+// applied when queueing and again just before sending. Aliases: ps = subscription, s = session, a = account.
+let sessionCapMs=30*24*3600_000;
+/** Set once from config so push uses the same overall session cap as HTTP sign-in. */
+export const setPushSessionCap=(ms:number)=>{sessionCapMs=ms;};
+const live=(param:number)=>`JOIN sessions s ON s.id=ps.session_id JOIN accounts a ON a.id=s.account_id AND a.id=ps.account_id
+  WHERE ${validSession.replaceAll('$2::bigint',`$${param}::bigint`)}`;
 const TTL_MS=6*3600_000;
 const clip=(s:string,n:number)=>s.length>n?s.slice(0,n-1)+'…':s;
 
 /** Queue a notice for every opted-in phone that may see it (same audience rules as GET /api/notifications). */
 export async function queueNotice(q:Q,n:{id:string;audience:string;studentId?:string|null;hostelId?:string|null;kind:string;title:string;body:string;now:Date}){
  await q.query(`INSERT INTO push_outbox(subscription_id,notification_id,title,body,tag,created_at,available_at,expires_at)
-  SELECT s.id,$1,$2,$3,$4,$5,$5,$6 FROM push_subscriptions s JOIN accounts a ON a.id=s.account_id ${LIVE}
-  WHERE a.role=$7 AND (($7='student' AND a.student_id=$8) OR ($7<>'student' AND (a.hostel_id=$9 OR ($7='admin' AND $9::text IS NULL))))`,
-  [n.id,clip(n.title,120),clip(n.body,400),clip(`hm-${n.kind}`,120),n.now.toISOString(),new Date(+n.now+TTL_MS).toISOString(),n.audience,n.studentId??null,n.hostelId??null]);
+  SELECT ps.id,$1,$2,$3,$4,$5,$5,$6 FROM push_subscriptions ps ${live(10)}
+  AND a.role=$7 AND (($7='student' AND a.student_id=$8) OR ($7<>'student' AND (a.hostel_id=$9 OR ($7='admin' AND $9::text IS NULL))))`,
+  [n.id,clip(n.title,120),clip(n.body,400),clip(`hm-${n.kind}`,120),n.now.toISOString(),new Date(+n.now+TTL_MS).toISOString(),n.audience,n.studentId??null,n.hostelId??null,String(sessionCapMs)]);
 }
 export async function queueTest(q:Q,accountId:string,now:Date){
  const r=await q.query(`INSERT INTO push_outbox(subscription_id,title,body,tag,created_at,available_at,expires_at)
-  SELECT s.id,'Notifications are on','You will get Hostel Mate alerts on this phone.','hm-test',$2,$2,$3 FROM push_subscriptions s ${LIVE} WHERE s.account_id=$1 RETURNING id`,
-  [accountId,now.toISOString(),new Date(+now+600_000).toISOString()]);
+  SELECT ps.id,'Notifications are on','You will get Hostel Mate alerts on this phone.','hm-test',$3,$3,$4 FROM push_subscriptions ps ${live(2)} AND ps.account_id=$1 RETURNING id`,
+  [accountId,String(sessionCapMs),now.toISOString(),new Date(+now+600_000).toISOString()]);
  return r.rows.length;
 }
 
@@ -68,8 +78,7 @@ export async function deliverPush(db:Db,send:PushSender,limit=20):Promise<number
  const rows=await db.tx(async q=>{
   await q.query('DELETE FROM push_outbox WHERE expires_at<=clock_timestamp()');
   // A phone whose sign-in ended must not receive more notices.
-  await q.query(`DELETE FROM push_outbox o USING push_subscriptions s LEFT JOIN sessions se ON se.id=s.session_id
-   WHERE o.subscription_id=s.id AND (se.id IS NULL OR se.revoked_at IS NOT NULL OR se.expires_at<=clock_timestamp())`);
+  await q.query(`DELETE FROM push_outbox o WHERE NOT EXISTS(SELECT 1 FROM push_subscriptions ps ${live(1)} AND ps.id=o.subscription_id)`,[String(sessionCapMs)]);
   const r=(await q.query(`SELECT o.id,o.title,o.body,o.tag,o.attempts,s.id sub,s.endpoint,s.p256dh,s.auth FROM push_outbox o JOIN push_subscriptions s ON s.id=o.subscription_id
    WHERE o.available_at<=clock_timestamp() AND (o.lease_until IS NULL OR o.lease_until<=clock_timestamp()) ORDER BY o.created_at LIMIT $1 FOR UPDATE OF o SKIP LOCKED`,[limit])).rows;
   for(const x of r)await q.query(`UPDATE push_outbox SET lease_until=clock_timestamp()+interval '60 seconds',attempts=attempts+1 WHERE id=$1`,[x.id]);

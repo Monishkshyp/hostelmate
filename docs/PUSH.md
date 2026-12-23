@@ -24,6 +24,8 @@ Same audience rules as `GET /api/notifications`; a notice is pushed once (re-ope
 - A subscription is tied to the **sign-in session** that created it. Sign out, "sign out all devices", session expiry or a guard-phone
   takeover stops pushes to that phone immediately (also checked again at send time). Signing out also unsubscribes the browser.
   On the next sign-in on a phone that already allowed notifications, the app re-links it automatically (so guards need not re-enable each shift).
+- Since 23 Dec 2026 push uses the full HTTP sign-in rule, including the **idle limit** (2 h for guards and mess, 7 days for students):
+  an idle-expired sign-in receives nothing until someone signs in again on that phone.
 - Only real push-service hosts are accepted as endpoints (Google, Mozilla, Apple, Microsoft), so the server cannot be pointed at arbitrary URLs.
 - Payload is short notice text only (never codes or PINs), encrypted end to end to the phone.
 

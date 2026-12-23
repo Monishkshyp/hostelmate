@@ -1,5 +1,24 @@
 # Implementation status
 
+
+## Security findings fixed — 23 December 2026
+
+A CodeRabbit scan (AI-generated, 11 open: 0 critical, 0 high, 4 medium, 7 low) was checked finding by finding against the code; all 11
+were real and are fixed on branch `fix/security-findings-1223`. Regression tests are in `apps/api/test/security-findings.test.ts`.
+- **F-001 (DoS):** an anonymous `/api/auth/logout` woke every live stream into a database check. Only a real sign-out is announced now,
+  and session events name their account, so only that account's streams re-check; overlapping re-checks on one stream are shared.
+- **F-003 / F-008 (push):** push now applies the same sign-in rule as HTTP (revoked, absolute and **idle** limits, account still approved),
+  when queueing and again before sending. A phone moved to another account or sign-in drops anything queued for the previous one.
+  Consequence: an idle-expired guard phone stops receiving pushes until someone signs in again.
+- **F-005 (gate):** the once-a-day rule now checks every movement in the day window (and the 00:00–00:01 carry-over), so a delayed
+  offline upload cannot slip past a later movement. Logic moved to `apps/api/src/movementLock.ts`.
+- **F-007 (outpasses):** create and cancel run inside the authenticated transaction, so a session revoked meanwhile cannot still write.
+- **F-002 / F-006 / F-011 (backups, operator machine only):** the key is checked and read through one open file (no final symlink); the
+  encrypted backup is written through one exclusively created descriptor and verified before and after publication; the local Python
+  backup is private (0600) from its first byte and removed on failure.
+- **F-010:** the source archiver never includes `DATA_DIR` or runtime files (`pgdata`, `dev-secret`, `kiosk-keys.json`).
+- **F-004 / F-009:** the retired `docs/archive/inherited-smoke.sh` was removed (superseded by `scripts/http-smoke.mjs`).
+Not deployed.
 ## Quicker page swipes — 15 December 2026
 
 After a swipe is released, pages now arrive about a quarter sooner (`apps/web/src/components/gesture.ts`):

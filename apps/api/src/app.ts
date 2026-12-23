@@ -18,6 +18,7 @@ import { bus, publish, type LiveEvent } from './bus.ts';
 import { STATUSES, GUARD_TRANSITIONS, MAX_REOPENS, MAX_OPEN_PER_STUDENT, MAX_NEW_PER_HOUR, UUID, SERVICE_CONTACTS, COMPLAINT_SELECT, parseNew, parseOptionalText, clean, studentView, securityView } from './complaints.ts';
 import * as bus_ from './transport.ts';
 import * as push_ from './push.ts';
+import { movementLock } from './movementLock.ts';
 import { clock, dayAt, at, validDay, dailyRoster, processDaily, createNotice } from './daily.ts';
 import { OutpassError, validId, listOutpasses, openOutpass, outpassDto, createOutpass, cancelOutpass, transitionOutpass } from './outpasses.ts';
 import { enrolmentCode, gatePin, hashPassword, passwordNeedsUpgrade, PASSWORD_MAX_LENGTH, hmac, normaliseCode, numericCode, randomToken, verifyPassword } from './crypto.ts';
@@ -126,6 +127,8 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
       req.auth=a;return fn(q,a);
     });
   }
+  /** A transaction that re-checks the student's session (after locks) before the work runs. */
+  const studentTx=(req:FastifyRequest)=>({tx:<T>(fn:(q:Q)=>Promise<T>)=>authTx(req,async(q,a)=>{if(a.studentId!==req.auth!.studentId)throw new SessionFault(401,'unauthenticated','Your session ended. Please sign in again.');return fn(q);},['student'])});
   async function startSession(reply: FastifyReply, accountId: string, ua: string | undefined, resetOk: boolean, q: Q = db) {
     const token = randomToken();
     const role=(await q.query('SELECT role FROM accounts WHERE id=$1',[accountId])).rows[0].role as Role;
@@ -151,12 +154,7 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
     }
   }
   /** "Going to college" and "Return to hostel" are each allowed once per IST day: after one is recorded it stays locked until 00:01 the next day. */
-  async function movementLockedUntil(q: Q, studentId: string, action: 'OUT_COLLEGE' | 'IN_HOSTEL', when: Date): Promise<Date | null> {
-    const last = (await q.query(`SELECT max(occurred_at) last FROM gate_events WHERE student_id=$1 AND action=$2`, [studentId, action])).rows[0]?.last;
-    if (!last) return null;
-    const dayStart = at(dayAt(new Date(last)), '00:00'), until = new Date(+dayStart + 86_400_000 + 60_000);
-    return +when >= +dayStart && +when < +until ? until : null;
-  }
+  const movementLockedUntil=(q:Q,studentId:string,action:'OUT_COLLEGE'|'IN_HOSTEL',when:Date)=>movementLock(q,studentId,action,when);
   const goingOutLockedUntil = (q: Q, studentId: string, when: Date) => movementLockedUntil(q, studentId, 'OUT_COLLEGE', when);
   async function presenceFor(q: Q, ids: string[]) {
     const out = new Map<string, { presence: 'inside' | 'outside' | 'unknown'; since: string | null; action: string | null }>();
@@ -302,7 +300,7 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
       await audit(q,a,'auth.password_set');return {token,until:current.absoluteUntil};
     });
     setSessionCookie(reply,rotated.token,(Date.parse(rotated.until)-Date.now())/1000);
-    publish({type:'session',hostelId:a.hostelId,studentId:a.studentId});
+    publish({type:'session',hostelId:a.hostelId,studentId:a.studentId,accountId:a.accountId});
     return { ok: true };
   });
 
@@ -366,7 +364,7 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
     });
     if(result.limited)return err(reply,429,'rate_limited','Too many attempts. Try again later.');
     if(result.invalid)return err(reply,401,'invalid_credentials','Password is incorrect.');
-    setSessionCookie(reply,result.token!, (Date.parse(result.until!)-Date.now())/1000);publish({type:'session'});return {ok:true};
+    setSessionCookie(reply,result.token!, (Date.parse(result.until!)-Date.now())/1000);publish({type:'session',accountId:req.auth!.accountId});return {ok:true};
   });
   app.post('/api/auth/mfa/enrol',{preHandler:needAuth('admin')},async(req,reply)=>{
     const result=await db.tx(async q=>{
@@ -400,7 +398,7 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
     });
     if(result.limited)return err(reply,429,'rate_limited','Too many attempts. Try again later.');
     if(result.invalid)return err(reply,400,'invalid_code','Setup expired or the code is incorrect.');
-    setSessionCookie(reply,result.token!, (Date.parse(result.until!)-Date.now())/1000);publish({type:'session'});return {recoveryCodes:result.recoveryCodes};
+    setSessionCookie(reply,result.token!, (Date.parse(result.until!)-Date.now())/1000);publish({type:'session',accountId:req.auth!.accountId});return {recoveryCodes:result.recoveryCodes};
   });
   app.post('/api/auth/mfa/verify',{preHandler:needAuth('admin')},async(req,reply)=>{
     const result=await db.tx(async q=>{
@@ -420,7 +418,7 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
     });
     if(result.limited)return err(reply,429,'rate_limited','Too many attempts. Try again later.');
     if(result.invalid)return err(reply,400,'invalid_code','Code not valid or already used. Check the next authenticator code or use a recovery code.');
-    setSessionCookie(reply,result.token!, (Date.parse(result.until!)-Date.now())/1000);publish({type:'session'});return {ok:true};
+    setSessionCookie(reply,result.token!, (Date.parse(result.until!)-Date.now())/1000);publish({type:'session',accountId:req.auth!.accountId});return {ok:true};
   });
 
   app.post('/api/auth/activity', {preHandler:needAuth()},async(req,reply)=>{
@@ -431,15 +429,17 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
     const token=req.cookies[sessionCookie(cfg)];
     if(token){
       const row=(await db.query('SELECT account_id,id FROM sessions WHERE token_hash=$1',[H('session',token)])).rows[0];
-      if(row)await db.tx(async q=>{
+      if(row){await db.tx(async q=>{
         await lockAccounts(q,[row.account_id]);
         await q.query('UPDATE sessions SET revoked_at=COALESCE(revoked_at,clock_timestamp()) WHERE id=$1',[row.id]);
         await q.query('DELETE FROM duty_assignments WHERE session_id=$1',[row.id]);
         await push_.removeSessionSubscriptions(q,row.id);
         await audit(q,{accountId:row.account_id,sessionId:row.id},'auth.logged_out');
       });
+      // Only a real sign-out is announced, and only to that account's streams (an anonymous logout costs nothing).
+      publish({type:'session',accountId:row.account_id});}
     }
-    reply.clearCookie(sessionCookie(cfg),{path:'/',secure:cfg.env==='production',httpOnly:true,sameSite:'lax'});publish({type:'session'});return {ok:true};
+    reply.clearCookie(sessionCookie(cfg),{path:'/',secure:cfg.env==='production',httpOnly:true,sameSite:'lax'});return {ok:true};
   });
   app.post('/api/auth/logout-all',{preHandler:need()},async(req,reply)=>{
     await db.tx(async q=>{
@@ -451,7 +451,7 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
       await q.query('DELETE FROM push_subscriptions WHERE account_id=$1',[a.accountId]);
       await audit(q,a,'auth.logged_out_everywhere');
     });
-    reply.clearCookie(sessionCookie(cfg),{path:'/',secure:cfg.env==='production',httpOnly:true,sameSite:'lax'});publish({type:'session'});return {ok:true};
+    reply.clearCookie(sessionCookie(cfg),{path:'/',secure:cfg.env==='production',httpOnly:true,sameSite:'lax'});publish({type:'session',accountId:req.auth!.accountId});return {ok:true};
   });
 
   app.get('/api/me', { preHandler: needAuth() }, async (req) => {
@@ -515,14 +515,15 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
   });
   app.post('/api/student/outpasses', {preHandler:need('student')}, async(req,reply)=>{
     try{
-      const result=await createOutpass(db,req.auth!.studentId!,req.auth!.accountId,req.body,await appNow(),q=>clock(q,cfg.env==='production'));
+      // The write runs inside the caller's authenticated transaction, so a session revoked meanwhile cannot still create one.
+      const result=await createOutpass(studentTx(req),req.auth!.studentId!,req.auth!.accountId,req.body,await appNow(),q=>clock(q,cfg.env==='production'));
       publish({type:'outpass',studentId:req.auth!.studentId,hostelId:result.outpass.hostelId});
       return result;
     }catch(e){if(e instanceof OutpassError)return err(reply,e.status,e.code,e.message);throw e;}
   });
   app.post('/api/student/outpasses/:id/cancel', {preHandler:need('student')}, async(req,reply)=>{
     try{
-      const result=await cancelOutpass(db,req.auth!.studentId!,req.auth!.accountId,(req.params as any).id,await appNow());
+      const result=await cancelOutpass(studentTx(req),req.auth!.studentId!,req.auth!.accountId,(req.params as any).id,await appNow());
       publish({type:'outpass',studentId:req.auth!.studentId,hostelId:result.hostelId});
       return {ok:true};
     }catch(e){if(e instanceof OutpassError)return err(reply,e.status,e.code,e.message);throw e;}
@@ -903,7 +904,7 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
     });
     if(!result)return err(reply,404,'not_found','Account not found.');
     if(id===req.auth!.accountId)reply.clearCookie(sessionCookie(cfg),{path:'/',secure:cfg.env==='production',httpOnly:true,sameSite:'lax'});
-    publish({type:'session'});return result;
+    publish({type:'session',accountId:id});return result;
   });
   app.get('/api/admin/security',{preHandler:need('admin')},async()=>securitySummary(db));
   app.get('/api/admin/overview', { preHandler: need('admin') }, async () => {
@@ -1154,8 +1155,10 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
       'Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
       'Permissions-Policy':'camera=(), microphone=(), geolocation=(), payment=(), usb=()',...(cfg.env==='production'?{'Strict-Transport-Security':'max-age=31536000'}:{}) });
     reply.raw.write('retry: 3000\n\n');
-    let closed=false;
-    const recheck=async()=>{
+    let closed=false,inflight:Promise<boolean>|null=null;
+    // Overlapping events share one sign-in check per stream instead of queueing duplicate database work.
+    const recheck=()=>inflight??=checkSession().finally(()=>{inflight=null;});
+    const checkSession=async()=>{
       if(closed)return false;
       try{const current=await loadAuth(req);if(current&&(current.role!=='admin'||current.mfaVerified))return !closed;}catch{}
       if(!closed){reply.raw.write('event: session-ended\ndata: {}\n\n');close();}
@@ -1164,7 +1167,7 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
     const on = async(e: LiveEvent) => {
       const mine = a.role === 'admin' || (e.type === 'transport' && (a.role === 'transport' || a.role === 'student')) || (a.role === 'mess' && e.hostelId === a.hostelId) || (a.role === 'student' && e.studentId === a.studentId) || (a.role === 'security' && e.hostelId === a.hostelId);
       // Revalidate delivered signals and revocations; unrelated student traffic must not query every session.
-      if(!mine&&e.type!=='session')return;
+      if(!mine&&(e.type!=='session'||(e.accountId&&e.accountId!==a.accountId)))return;
       if(!await recheck())return;
       if (mine) reply.raw.write(`data: ${JSON.stringify({ type: e.type })}\n\n`);   // no payload: clients refetch through authorised endpoints
     };
@@ -1177,6 +1180,7 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
 
   // ---------- phone notifications (Web Push; see docs/PUSH.md) ----------
   const pushKeys=push_.vapidKeys(cfg.secret);
+  push_.setPushSessionCap(cfg.sessionTtlMs);
   app.get('/api/push/key',{preHandler:need()},async()=>({publicKey:pushKeys.publicKey}));
   app.post('/api/push/subscribe',{preHandler:need()},async(req,reply)=>{
     const target=push_.validSubscription((req.body as any)?.subscription);
