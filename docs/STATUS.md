@@ -18,7 +18,9 @@ were real and are fixed on branch `fix/security-findings-1223`. Regression tests
   backup is private (0600) from its first byte and removed on failure.
 - **F-010:** the source archiver never includes `DATA_DIR` or runtime files (`pgdata`, `dev-secret`, `kiosk-keys.json`).
 - **F-004 / F-009:** the retired `docs/archive/inherited-smoke.sh` was removed (superseded by `scripts/http-smoke.mjs`).
-Not deployed.
+Deployed to staging as `e98897d` on 27 December (PR #61). The fixes are covered by automated tests; they were not tried by hand on
+staging. The backup and archiver fixes only take effect where those scripts are run.
+
 ## Quicker page swipes — 15 December 2026
 
 After a swipe is released, pages now arrive about a quarter sooner (`apps/web/src/components/gesture.ts`):
@@ -94,10 +96,10 @@ also pushed. 175/175 tests including an encrypt/decrypt round trip and VAPID sig
 
 ## Current state — 30 November 2026 (showcase day)
 
-Live staging runs release `70108dc` (`main`, PR #57: quicker page swipes; on top of PR #53's direct dock taps and PRs #49–#52's swipe and rotation fixes;
-on top of PR #46's service worker takeover and PR #44's phone notifications; deployed 15 December 2026, see
+Live staging runs release `e98897d` (`main`, PR #61: security fixes; on top of PR #57's quicker page swipes, PR #53's direct dock taps and PRs #49–#52's swipe and rotation fixes;
+on top of PR #46's service worker takeover and PR #44's phone notifications; deployed 27 December 2026, see
 [AWS-STAGING-RESULTS.md](AWS-STAGING-RESULTS.md)) on the AWS Free plan, on top of PR #41's hostel-only bus drop and PR #39's bus
-module and phone-network 403 fix. Database migrations 001–015 are all applied. Automated tests: 189 pass. The bus module, the
+module and phone-network 403 fix. Database migrations 001–015 are all applied. Automated tests: 194 pass. The bus module, the
 phone-network fix and the swipe fixes are not yet checked on a physical phone (phone notifications were checked on an iPhone).
 The sections below are a dated log; where they disagree with this section, this section wins.
 
@@ -217,7 +219,7 @@ Refreshed 16 December 2026 against the code, the migrations applied on staging (
 named outpasses, complaints and service contacts, OS push, the durable mess queue and announcement corrections as missing; those
 are now built and live on staging (issues #1, #2 and #3 are closed). What is still open:
 
-1. **Physical-phone checks.** Not yet confirmed on a real phone: the quicker swipes and direct dock taps (70108dc), the bus module,
+1. **Physical-phone checks.** Not yet confirmed on a real phone: the quicker swipes and direct dock taps (live since 70108dc), the bus module,
    the phone-network 403 fix and the outpass form. Phone notifications are verified on an iPhone only; Android is untried.
 2. **Features not built.** Food-collection logging; Google sign-in; college source import/connection, approved roster updates,
    hostel/year transfers, graduation and biometric provisioning/deletion (issue #4). Service contacts are demo placeholders until
