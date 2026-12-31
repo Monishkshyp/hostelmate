@@ -3,6 +3,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import net from 'node:net';
 import { fileURLToPath } from 'node:url';
+import { validateCollegeNetworks } from './clientNetwork.ts';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 
@@ -16,10 +17,14 @@ export interface Config {
   devMailboxEnabled: boolean;
   publicOrigin?: string;
   trustedProxies?: string[];
+  /** Public address ranges the college's own network uses; many students share them, so they get higher per-network limits. */
+  collegeNetworks?: string[];
   /** Temporary staging diagnostic only (see docs/CLIENT-IP-CHECK.md). Absent in normal releases. */
   ipProbeKey?: string;
   databaseCaFile?: string;
   emailFrom?: string;
+  /** Emails started per second. Keep at or below the SES account's own maximum send rate (1 in the SES sandbox). */
+  emailMaxPerSecond?: number;
   awsRegion?: string;
   webDist?: string;
   // Business constants (settled in the handoff unless noted)
@@ -48,6 +53,7 @@ export function loadConfig(over: Partial<Config> = {}): Config {
     databaseUrl: process.env.DATABASE_URL, dataDir, secret, emailProvider: (process.env.EMAIL_PROVIDER ?? 'dev') as Config['emailProvider'],
     devMailboxEnabled: process.env.DEV_MAILBOX_ENABLED === 'true',
     publicOrigin:process.env.PUBLIC_ORIGIN,trustedProxies:process.env.TRUSTED_PROXIES?.split(',').map(s=>s.trim()).filter(Boolean),ipProbeKey:process.env.STAGING_IP_PROBE_KEY||undefined,
+    collegeNetworks:process.env.COLLEGE_NETWORKS?.split(',').map(s=>s.trim()).filter(Boolean),emailMaxPerSecond:Number(process.env.EMAIL_MAX_PER_SECOND||1),
     databaseCaFile:process.env.DB_CA_FILE,emailFrom:process.env.EMAIL_FROM,awsRegion:process.env.AWS_REGION??'ap-southeast-2',
     webDist: fs.existsSync(webDist) ? webDist : undefined,
     enrolmentCodeTtlMs: 5 * 60_000, enrolmentSessionTtlMs: 30 * 60_000,
@@ -63,6 +69,8 @@ export function validateConfig(cfg:Config){
     const [ip,bits,...extra]=cidr.split('/'),family=net.isIP(ip),n=Number(bits);
     if(!family||extra.length||(bits!==undefined&&(!/^\d+$/.test(bits)||n<(family===4?16:48)||n>(family===4?32:128))))throw new Error('TRUSTED_PROXIES requires explicit addresses or CIDRs no wider than /16 (IPv4) or /48 (IPv6)');
   }
+  validateCollegeNetworks(cfg.collegeNetworks??[]);
+  if(cfg.emailMaxPerSecond!==undefined&&(!Number.isInteger(cfg.emailMaxPerSecond)||cfg.emailMaxPerSecond<1||cfg.emailMaxPerSecond>50))throw new Error('EMAIL_MAX_PER_SECOND must be a whole number from 1 to 50');
   if(cfg.emailProvider==='ses'&&(!cfg.emailFrom||!/^\S+@\S+\.\S+$/.test(cfg.emailFrom)||/[\r\n]/.test(cfg.emailFrom)||!cfg.awsRegion))throw new Error('SES requires EMAIL_FROM and AWS_REGION');
   if(cfg.ipProbeKey&&!/^[A-Za-z0-9]{32,128}$/.test(cfg.ipProbeKey))throw new Error('STAGING_IP_PROBE_KEY must be 32-128 random letters/digits');
   if(cfg.env!=='production')return;

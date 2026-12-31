@@ -32,6 +32,9 @@ def main():
         'EMAIL_PROVIDER':'ses','EMAIL_FROM':cfg['senderEmail'],'AWS_REGION':region,
         'DEV_MAILBOX_ENABLED':'false','DATA_DIR':'/var/lib/hostelmate'
     }
+    # Optional, so a host config without them writes exactly the same file as before.
+    if cfg.get('collegeNetworks'): env['COLLEGE_NETWORKS']=','.join(cfg['collegeNetworks'])
+    if cfg.get('emailMaxPerSecond'): env['EMAIL_MAX_PER_SECOND']=str(cfg['emailMaxPerSecond'])
     protected=pathlib.Path('/etc/hostelmate');protected.mkdir(mode=0o700,exist_ok=True)
     envfile=protected/'app.env'
     envfile.write_text(''.join(k+'='+shlex.quote(v)+'\n' for k,v in env.items()));envfile.chmod(0o600)

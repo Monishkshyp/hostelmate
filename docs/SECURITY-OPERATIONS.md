@@ -20,7 +20,7 @@ catch-all trusted range. The production smoke test exercises a configured proxy 
 the forwarded client IP and HTTPS cookie behavior.
 
 Login admission is decided BEFORE any password hashing. Every attempt counts against a 300-per-10-minute
-source-IP budget. Bad passwords then count against a 10-failure per-(email, IP) rolling-day budget (progressive
+source-IP budget (3,000 on a configured college network). Bad passwords then count against a 10-failure per-(email, IP) rolling-day budget (progressive
 15-second-to-30-minute locks) and a 15-failure per-email rolling-day budget (progressive 30-second-to-one-hour
 locks). While either lock is active, a request is refused with 429 without verifying the password, so a
 correct guess cannot slip through a lockout and a locked caller costs no password work. A browser that has
@@ -35,6 +35,28 @@ attestation. Its value is account/credential-epoch bound, rather than unique to 
 value remains usable until the epoch changes. The browser retains it for 90 days; there is no separate
 server-side age check. The IP admission quota and password-work capacity limit still apply to trusted
 browsers, including users sharing a college NAT. Do not promise uninterrupted access during an attack.
+
+### Shared college networks
+
+Many students share one public IP on campus. `COLLEGE_NETWORKS` lists the college's **public** ranges (comma-separated; no wider than
+/16 for IPv4 or /32 for IPv6; internal ranges such as 10.x are refused at startup, because the server never sees them). Per IP and
+ten minutes:
+
+| | Any other network | College network |
+| --- | --- | --- |
+| Code requests | 60 | 1,500 |
+| Code checks | 200 | 3,000 |
+| Logins | 300 | 3,000 |
+
+Unset means nobody gets the higher limits. An IPv6 /64 counts as one source, so if the campus Wi-Fi has IPv6, list its IPv6 range too:
+otherwise a whole Wi-Fi network shares the ordinary limit. Accepted trade-off: someone on campus can try one common password against
+up to ten times more accounts than before; per-email limits and locks are unchanged. The code-request limit is applied before the
+roster lookup, so it does not reveal who is approved. List only networks the college controls, never a mobile operator's range.
+
+`EMAIL_MAX_PER_SECOND` (1–50, default 1) sets how fast queued emails start. Read the account's maximum send rate in the SES console and
+stay at or below it, leaving room for other senders. Codes expire after ten minutes, so the rate limits how many students can sign up
+at once: about 600 per ten minutes at 1 a second. On staging, set `collegeNetworks` (list) and `emailMaxPerSecond` (number) in the
+protected host config; `host-install.py` writes them, and leaves the environment file unchanged when they are absent.
 
 OTP requests are capped at 5 per email per 10 minutes and 10 per email per rolling day, in addition to
 source-IP quotas. Verification is capped at 5 attempts per issued code, 30 attempts per email per 10-minute

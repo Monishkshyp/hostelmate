@@ -22,16 +22,18 @@ export function sesSender(cfg:Config):{send:MailSender;close:()=>void}{
 /** Leases make worker restarts recoverable. A crash after SES acceptance may duplicate a message. */
 export async function deliverNext(db:Db,master:string,send:MailSender):Promise<boolean>{
  const lease=crypto.randomUUID();
- const row=await db.tx(async q=>{
+ const claim=()=>db.tx(async q=>{
   await q.query("UPDATE email_outbox SET status='expired',payload=NULL,completed_at=clock_timestamp() WHERE status IN ('pending','sending') AND expires_at<=clock_timestamp()");
   const r=(await q.query(`SELECT * FROM email_outbox WHERE (status='pending' OR (status='sending' AND lease_until<=clock_timestamp())) AND available_at<=clock_timestamp() ORDER BY created_at LIMIT 1 FOR UPDATE SKIP LOCKED`)).rows[0];
-  if(!r)return null;
+  if(!r)return 'empty' as const;
   const live=(await q.query(r.credential_kind==='notice'?`SELECT 1 WHERE $1::uuid IS NOT NULL`:r.credential_kind==='otp'?`SELECT 1 FROM email_otps WHERE id=$1 AND consumed_at IS NULL AND attempts<5 AND expires_at>clock_timestamp()`:
    `SELECT 1 FROM gate_pins gp JOIN enrolment_sessions es ON es.id=gp.enrolment_session_id WHERE gp.id=$1 AND gp.status='pending' AND es.status='authorised' AND es.expires_at>clock_timestamp()`,[r.credential_id])).rows.length;
-  if(!live||r.attempts>=5){await q.query("UPDATE email_outbox SET status=$2,payload=NULL,completed_at=clock_timestamp() WHERE id=$1",[r.id,live?'failed':'expired']);return null;}
+  if(!live||r.attempts>=5){await q.query("UPDATE email_outbox SET status=$2,payload=NULL,completed_at=clock_timestamp() WHERE id=$1",[r.id,live?'failed':'expired']);return 'skipped' as const;}
   await q.query("UPDATE email_outbox SET status='sending',attempts=attempts+1,lease_token=$2,lease_until=clock_timestamp()+interval '60 seconds' WHERE id=$1",[r.id,lease]);return r;
  });
- if(!row)return false;
+ // A code replaced by a resend is dropped here without using up a sending slot.
+ let row=await claim();while(row==='skipped')row=await claim();
+ if(row==='empty')return false;
  try{
   const message=JSON.parse(unseal(master,'mail-queue',row.id,row.payload)) as Message;
   await send(message,AbortSignal.timeout(15000));
@@ -43,9 +45,17 @@ export async function deliverNext(db:Db,master:string,send:MailSender):Promise<b
  }
  return true;
 }
-export function startMailWorker(db:Db,master:string,send:MailSender,onFailure:()=>void){
- let running:Promise<unknown>|null=null;
- const tick=()=>{if(!running)running=deliverNext(db,master,send).catch(onFailure).finally(()=>{running=null;});};
- const timer=setInterval(tick,1000);timer.unref();tick();
- return async()=>{clearInterval(timer);if(running)await running;};
+/**
+ * Starts at most `perSecond` emails each second, a few at a time because each one waits on the network.
+ * An empty queue is checked once a second, whatever the rate.
+ */
+export function startMailWorker(db:Db,master:string,send:MailSender,onFailure:()=>void,perSecond=1){
+ const every=1000/perSecond,together=Math.min(5,perSecond),running=new Set<Promise<unknown>>();let quietUntil=0;
+ const tick=()=>{
+  const now=performance.now();if(running.size>=together||now+every/2<quietUntil)return;
+  const work:Promise<unknown>=deliverNext(db,master,send).then(found=>{if(!found)quietUntil=now+1000;}).catch(onFailure).finally(()=>{running.delete(work);});
+  running.add(work);
+ };
+ const timer=setInterval(tick,every);timer.unref();tick();
+ return async()=>{clearInterval(timer);await Promise.all(running);};
 }
