@@ -11,17 +11,23 @@ async function boundedFetch(url:string,options:RequestInit={}){
   return {ok:response.ok,status:response.status,data};
  }finally{clearTimeout(timer);}
 }
+// The server answers `auth_busy` when every password-checking slot is taken, before it changes anything, so these
+// two requests are safe to send again. Waits grow and are randomised so a crowd does not come back all at once.
+const BUSY_RETRY=new Set(['/api/auth/login','/api/auth/password']),BUSY_TRIES=3;
+const busyWait=(tries:number)=>new Promise<void>(resolve=>setTimeout(resolve,1000*2**tries*(1+Math.random())));
 let csrf:Promise<string>|null=null;
 const token=()=>csrf??=boundedFetch('/api/auth/csrf',{credentials:'same-origin'}).then(async r=>{if(!r.ok)throw new Error('Could not prepare request.');if(typeof r.data?.token!=='string')throw new Error('Could not prepare request.');return r.data.token as string;}).catch(e=>{csrf=null;throw e;});
 export function api<T=any>(method:string,url:string,body?:unknown,headers:Record<string,string>={}):Promise<T>{
  const pending=(async()=>{
  const mutating=!['GET','HEAD','OPTIONS'].includes(method.toUpperCase());
+ let busy=0;
  for(let attempt=0;attempt<2;attempt++){
   const proof=mutating?await token():undefined;
   const res=await boundedFetch(url,{method,credentials:'same-origin',headers:{...(body!==undefined?{'Content-Type':'application/json'}:{}),...(proof?{'X-CSRF-Token':proof}:{}),...headers},body:body!==undefined?JSON.stringify(body):undefined});
   const data=res.data;
   // Only retry a CSRF rejection: the server rejects it before any application side effect.
   if(res.status===403&&data?.error==='csrf_invalid'&&attempt===0){csrf=null;continue;}
+  if(res.status===503&&data?.error==='auth_busy'&&BUSY_RETRY.has(url)&&busy<BUSY_TRIES){await busyWait(busy++);attempt--;continue;}
   if(!res.ok){if(res.status===401&&url!=='/api/me'&&url!=='/api/auth/login')authChanged();throw new ApiError(res.status,data?.error??'error',data?.message??'Something went wrong.');}return data as T;
  }
  throw new Error('Refresh the page and try again.');

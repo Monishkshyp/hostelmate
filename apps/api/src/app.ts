@@ -19,6 +19,7 @@ import { STATUSES, GUARD_TRANSITIONS, MAX_REOPENS, MAX_OPEN_PER_STUDENT, MAX_NEW
 import * as bus_ from './transport.ts';
 import * as push_ from './push.ts';
 import { movementLock } from './movementLock.ts';
+import { visitorNetwork, collegeNetworks, NETWORK_LIMITS, NETWORK_WINDOW_MS } from './clientNetwork.ts';
 import { clock, dayAt, at, validDay, dailyRoster, processDaily, createNotice } from './daily.ts';
 import { OutpassError, validId, listOutpasses, openOutpass, outpassDto, createOutpass, cancelOutpass, transitionOutpass } from './outpasses.ts';
 import { enrolmentCode, gatePin, hashPassword, passwordNeedsUpgrade, PASSWORD_MAX_LENGTH, hmac, normaliseCode, numericCode, randomToken, verifyPassword } from './crypto.ts';
@@ -211,6 +212,10 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
   }
 
   // ---------- registration / sign-in ----------
+  const fromCollege=collegeNetworks(cfg.collegeNetworks);
+  /** Per-network admission. The same limit applies to approved and unknown emails, so it cannot reveal who is on the roster. */
+  const networkQuota=(q:Q,req:FastifyRequest,purpose:string,kind:keyof typeof NETWORK_LIMITS)=>
+    consumeOtpQuota(q,H(purpose,visitorNetwork(req.ip)),NETWORK_LIMITS[kind][fromCollege(req.ip)?'college':'other'],NETWORK_WINDOW_MS);
   app.post('/api/auth/otp/request', async (req, reply) => {
     const raw=(req.body as any)?.email;
     const e=typeof raw==='string'?normEmail(raw):'';
@@ -218,7 +223,7 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
     if(!emailAvailable)return err(reply,503,'email_unavailable','Email verification is not available yet.');
     const allowed=await db.tx(async q=>{
       // Always take quota locks in IP then subject order; no raw address/IP is stored in quota keys.
-      const ip=await consumeOtpQuota(q,H('otp-request-ip',req.ip),60,600_000);
+      const ip=await networkQuota(q,req,'otp-request-ip','otpRequest');
       if(!ip)return false;
       if(!await consumeOtpQuota(q,H('otp-request-email',e),5,600_000))return false;
       if(!await consumeOtpQuota(q,H('otp-request-daily-email',e),10,86_400_000))return false;
@@ -246,7 +251,7 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
     if(e.length>254 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e))return bad();
     if(!emailAvailable)return err(reply,503,'email_unavailable','Email verification is not available yet.');
     const outcome=await db.tx(async q=>{
-      if(!await consumeOtpQuota(q,H('otp-verify-ip',req.ip),200,600_000))return 'limited';
+      if(!await networkQuota(q,req,'otp-verify-ip','otpVerify'))return 'limited';
       if(!await consumeOtpQuota(q,H('otp-verify-email',e),30,600_000))return 'limited';
       if(!await consumeOtpQuota(q,H('otp-verify-daily-email',e),30,86_400_000))return 'limited';
       // Unknown emails consume the same quotas but never create unbounded subject-lock rows.
@@ -309,14 +314,14 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
     const generic = () => err(reply, 401, 'invalid_credentials', 'Email or password is incorrect.');
     const acc = (await db.query(`SELECT id, password_hash, status, session_epoch FROM accounts WHERE email=$1`, [e])).rows[0];
     const password=typeof pw==='string'?pw:'',email=e.slice(0,254);
-    const pairKey=H('login-pair',`${email.length}:${email}${req.ip}`),globalKey=H('login-email-global',email);
+    const pairKey=H('login-pair',`${email.length}:${email}${visitorNetwork(req.ip)}`),globalKey=H('login-email-global',email);
     const deviceName=deviceCookie(cfg,H,email),deviceValue=acc?H('login-device',`${acc.id}:${acc.session_epoch}`):null;
     // A signed cookie from this account's last successful sign-in on this browser; it cannot be minted without the password.
     const trustedDevice=!!acc&&typeof req.cookies[deviceName]==='string'&&req.cookies[deviceName]===deviceValue;
     // Admission control happens BEFORE any password hashing, so a locked or flooded caller never spends password work
     // and a correct password cannot be used to keep guessing through a lockout.
     const gate=await db.tx(async q=>{
-      if(!await consumeOtpQuota(q,H('login-ip',req.ip),300,600_000))return {allowed:false,retry:600};
+      if(!await networkQuota(q,req,'login-ip','login'))return {allowed:false,retry:600};
       const pair=await progressiveFailureBudget(q,pairKey,10,86_400_000,15_000,30*60_000);
       const global=await progressiveFailureBudget(q,globalKey,15,86_400_000,30_000,60*60_000);
       if((pair.blocked||global.blocked)&&!trustedDevice)return {allowed:false,retry:Math.max(pair.retryAfterSeconds,global.retryAfterSeconds,1)};
@@ -350,7 +355,7 @@ export async function buildApp(cfg: Config, db: Db, email: EmailProvider = devOu
   });
 
   const mfaQuota=async(q:Q,req:FastifyRequest,purpose='verify',limit=8)=>{
-    if(!await consumeOtpQuota(q,H('mfa-ip',req.ip),100,600_000))return false;
+    if(!await consumeOtpQuota(q,H('mfa-ip',visitorNetwork(req.ip)),100,600_000))return false;
     return consumeOtpQuota(q,H('mfa-'+purpose,req.auth!.accountId),limit,600_000);
   };
   app.post('/api/auth/mfa/password',{preHandler:needAuth('admin')},async(req,reply)=>{

@@ -9,7 +9,7 @@ const db = await openDb(cfg);
 if(cfg.env==='production')await checkProductionDb(db);else await migrate(db);
 const mail=cfg.emailProvider==='ses'?sesSender(cfg):null;
 const app = await buildApp(cfg, db,mail?queuedMail(cfg):undefined);
-if(mail){const stop=startMailWorker(db,cfg.secret,mail.send,()=>app.log.error('Mail worker failed'));app.addHook('onClose',async()=>{await stop();mail.close();});}
+if(mail){const stop=startMailWorker(db,cfg.secret,mail.send,()=>app.log.error('Mail worker failed'),cfg.emailMaxPerSecond);app.addHook('onClose',async()=>{await stop();mail.close();});}
 // Phone notifications: keys come from APP_SECRET; the host only needs outbound HTTPS (already allowed).
 const stopPush=startPushWorker(db,await webPushSender(vapidKeys(cfg.secret),cfg.publicOrigin??'mailto:admin@example.com'),()=>app.log.error('Push worker failed'));
 app.addHook('onClose',stopPush);

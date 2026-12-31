@@ -45,6 +45,9 @@ Persistent, atomic fixed-window quotas apply to both approved and unknown email 
 | Request/resend | 5 | 60 |
 | Verify | 30 | 200 |
 
+Since 31 December 2026, configured college networks have higher per-IP limits and an IPv6 /64 counts as one source; see
+[SECURITY-OPERATIONS](SECURITY-OPERATIONS.md#shared-college-networks).
+
 Keys are purpose-separated HMACs, without raw email/IP in the counter table. A resend, another application
 instance or a restart cannot reset quotas. Unknown addresses receive the same request response body and
 status, without account/challenge creation. These are fixed windows, not sliding windows; boundary bursts

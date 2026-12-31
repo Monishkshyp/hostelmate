@@ -105,3 +105,11 @@
   or changed, and test isolation is unchanged. The server, seed and backup commands do not use it.
 - Remove the flag once the Node release pinned in `.nvmrc` contains the backport, after the suite passes without it
   repeatedly. Switching to another Node 24 patch release does not help until then.
+
+## Shared campus network limits (31 December 2026)
+
+- Higher per-IP sign-in limits apply only to the college's configured public ranges; raising them for everyone would weaken protection
+  on the open internet. Per-email and per-account limits are never raised.
+- The limit is the same for approved and unknown emails, because a difference would reveal who is on the roster.
+- An IPv6 /64 is one source. IPv4 addresses still count individually.
+- The browser repeats only sign-in and password creation, and only for `auth_busy`, which the server sends before changing anything.

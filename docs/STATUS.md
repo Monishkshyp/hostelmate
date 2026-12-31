@@ -1,5 +1,20 @@
 # Implementation status
 
+## Shared campus Wi-Fi limits — 31 December 2026
+
+A simulated rush (fictional students, one public IP) showed the 61st sign-up code request and the 301st login in ten minutes refused,
+email leaving at one a second at most, simultaneous logins refused beyond 20, and one IPv6 device escaping the per-IP limits by
+changing address. Changes, in `apps/api/src/clientNetwork.ts`, `mailQueue.ts` and `apps/web/src/api.ts`:
+- **College networks** (`COLLEGE_NETWORKS`, unset by default): 1,500 code requests, 3,000 code checks and 3,000 logins per IP per ten
+  minutes. Every other network keeps 60 / 200 / 300. Per-email and per-account limits are the same everywhere.
+- **IPv6:** a whole /64 counts as one visitor for these limits, the admin MFA limit and the per-(email, IP) login lock.
+- **Email rate** (`EMAIL_MAX_PER_SECOND`, default 1 as before): must not exceed the SES account's own rate. Codes replaced by a resend
+  no longer use up a sending slot.
+- **Busy sign-in:** the app waits and retries up to three times on `auth_busy`, for sign-in and password creation only.
+
+After: 100 of 100 code requests and 320 of 320 logins from one college IP, and 139 emails in 10 s at 14 a second with an instant
+provider. 203 tests, build and the HTTP smoke test pass. **Not deployed.** Not tested with real SES, on the staging host or under real
+load. It has no effect on the limits until the college's public ranges are set, and SES must leave its sandbox before launch.
 
 ## Security findings fixed — 23 December 2026
 

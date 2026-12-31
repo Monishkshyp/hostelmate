@@ -21,3 +21,17 @@ test('browser acquires CSRF proofs, refreshes once after session rotation and ne
   mode='stalled-body';t.mock.timers.enable({apis:['setTimeout']});const stalled=api('GET','/api/fixture');const rejected=assert.rejects(stalled,{name:'AbortError'});await Promise.resolve();await Promise.resolve();t.mock.timers.tick(15001);await rejected;t.mock.timers.reset();
  }finally{globalThis.fetch=original;}
 });
+test('sign-in waits and tries again when the server is busy, but only where that is safe',async t=>{
+ const original=globalThis.fetch,realTimeout=globalThis.setTimeout;let calls=0,busyFor=2,error='auth_busy';const waits:number[]=[];
+ t.after(()=>{globalThis.fetch=original;globalThis.setTimeout=realTimeout;});
+ globalThis.setTimeout=((fn:()=>void,ms:number)=>{if(ms===15000)return realTimeout(fn,ms);waits.push(ms);return realTimeout(fn,0);}) as typeof setTimeout;
+ globalThis.fetch=async input=>{
+  if(input==='/api/auth/csrf')return Response.json({token:'proof'});
+  return ++calls<=busyFor?Response.json({error,message:'Sign-in is busy. Try again shortly.'},{status:503}):Response.json({ok:true});
+ };
+ assert.deepEqual(await api('POST','/api/auth/login',{}),{ok:true});assert.equal(calls,3);
+ assert.ok(waits[0]>=1000&&waits[0]<=2000&&waits[1]>=2000&&waits[1]<=4000,'waits grow');
+ calls=0;busyFor=99;await assert.rejects(api('POST','/api/auth/login',{}),(e:ApiError)=>e.code==='auth_busy');assert.equal(calls,4,'gives up after three more tries');
+ calls=0;await assert.rejects(api('POST','/api/auth/mfa/password',{}),ApiError);assert.equal(calls,1,'other requests are never repeated');
+ calls=0;error='email_unavailable';await assert.rejects(api('POST','/api/auth/login',{}),ApiError);assert.equal(calls,1,'other failures are never repeated');
+});
