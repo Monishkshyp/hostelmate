@@ -441,3 +441,25 @@ commands, including the `test` script in `apps/api/package.json`) and #55 (strea
   0 "Push worker failed" lines.
 - Rollback target: `17f7b07`. **Not verified:** how the quicker swipes feel on a physical phone.
 
+## Security fixes release e98897d deployed on 27 December 2026
+
+Source: Claude Code on the owner's Mac with the owner's `hostelmate` profile (staging account, plan FREE / ACTIVE); the owner asked for
+this commit to be deployed and approved the install step. Every item below was observed directly in that session's command output.
+API code, tests, docs and local scripts only: no migration, dependency, Nginx, `infra/` or AWS change, and no web change.
+
+- Commit `e98897dc1dfb75d8850ab82d5e6cdfdfe3b9655b` (`main`, merge of PR #61: the 11 CodeRabbit findings of 23 December; see STATUS).
+- Tests on Node 24.22.3 from a clean worktree: **194/194** on the first run, none skipped. PR CI passed. `npm ci`, `check:repo`,
+  `typecheck`, `build` passed. The HTTP smoke test was not run for this release.
+- Artifact SHA-256 `d73fe5f9750c280048ad60e401cd9bbfcadde8d1702f7fc17bbc098f7d4e4eda` (62 files), uploaded as
+  `releases/e98897d-20261223.tar.gz` (+ `.json`; built 23 December) and hash-verified on the host before unpacking.
+- Preflight (read-only): live `70108dc`, 0 restarts; 15 of 15 migrations; S3 and local host configs identical.
+- Host: `host-install.py` switched `current` to `e98897d`, restarted the API (17:05:47 UTC) and reloaded Nginx; `nginx -t` passed.
+  Hashes of `nginx.conf`, the systemd unit and the app environment file identical before and after. Release ID updated in S3
+  `config/host.json` (versioned), the local private host config and `/etc/hostelmate/staging-config.json` (differed only in `releaseId`);
+  previous copies kept with a `70108dc` suffix.
+- Public checks: `/api/health` and `/api/ready` 200 `{"ok":true}`; `/` 200; plain HTTP 403; IP probe 404; served `index.html`, both
+  assets and `sw.js` byte-identical to the build. The web files did not change, so they do not show which API is running.
+- Host check at 17:07:57 UTC: the API process runs from the `e98897d` directory and its `apps/api/src` matches the tested commit; active,
+  0 restarts, 15 of 15 migrations (`015_push.sql`), 0 "Push worker failed" lines.
+- Rollback target: `70108dc`. **Not verified:** the sign-out, outpass, gate and push changes by hand on staging, and a real push sent
+  after the switch (so 0 failed lines does not prove delivery).
